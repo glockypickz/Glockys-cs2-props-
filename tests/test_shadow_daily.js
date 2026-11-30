@@ -73,5 +73,22 @@ test('without the option nothing changes (other callers keep Map 1)', () => {
 });
 test('the Scout record block in the Shadow tab skips Map 1 props', () => {
   const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8');
-  assert.match(app, /var sAll=\[\],sUp=0;[^\n]*if\(x\.skipped\)|var x=e\.shadow_s;if\(!x\|\|x\.skipped\)return;if\(GPModel\.isMap1Period\(e\.period\)\)return;/);
+  // one helper builds both records; the Maps 1-2 one is scoutRec(false), the Map 1 one is scoutRec(true)
+  assert.match(app, /function scoutRec\(m1\)\{[^\n]*if\(!!GPModel\.isMap1Period\(e\.period\)!==m1\)return;/);
+  assert.match(app, /var S12=scoutRec\(false\),sAll=S12\.all,sUp=S12\.up,S1=scoutRec\(true\);/);
+});
+
+// Separate Map 1 record for Scout (admin Shadow tab): map1Only keeps only Map 1 props.
+test('map1Only keeps just the Map 1 props, and the two views add up to everything', () => {
+  const m1 = M.shadowDaily(MIX, 'shadow_s', CT, NOW, { map1Only: true });
+  const m12 = M.shadowDaily(MIX, 'shadow_s', CT, NOW, { maps12Only: true });
+  assert.equal(m1.total.n, 2);
+  assert.equal(m1.total.hn, 1);                // the Map 1 headshot prop
+  assert.equal(m1.total.n + m12.total.n, M.shadowDaily(MIX, 'shadow_s', CT, NOW).total.n);
+});
+test('the Shadow tab has a separate Scout Map 1 record and its letter table lists every letter', () => {
+  const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8');
+  assert.match(app, /Shadow S \(Scout\) · Map 1 track record \(separate\)/);
+  assert.match(app, /shadowDaily\(HIST,'shadow_s',cday,NOW\(\),\{map1Only:true\}\)/);
+  assert.match(app, /\['A\+','A','B\+','B','C\+','C','D','F'\]/);
 });
