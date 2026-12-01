@@ -1,8 +1,8 @@
 {
- "model": "shadow-scout-v1",
+ "model": "shadow-scout-v2",
  "fit_window": [
-  "2026-04-01",
-  "2026-10-20"
+  "2026-08-01",
+  "2026-11-17"
  ],
  "rounds": {
   "rd_a": 12.9293,
@@ -26,38 +26,42 @@
   "k_hs": 40.0,
   "hl_hs": 30.0,
   "k_blow": 150.0,
-  "L_bw": 1.2494,
-  "L_bl": 0.7477,
-  "L_cl": 0.9953,
+  "L_bw": 1.2513,
+  "L_bl": 0.7512,
+  "L_cl": 0.996,
   "blow_thr": 8,
   "bw_c": [
-   -1.9089,
-   4.3319,
-   -0.859
+   -1.9326,
+   4.0501,
+   -2.1002
   ],
   "bl_c": [
-   -2.049,
-   -4.3101,
-   -1.0044
+   -2.0566,
+   -3.8507,
+   0.2324
   ]
  },
  "coefs": {
   "Maps 1-2|kills": {
-   "b0": 0.0013,
-   "b_opp": 0.9456
+   "b0": 0.0048,
+   "b_opp": 0.7931,
+   "b_blowp": 0.4461
   },
   "Maps 1-2|hs": {
-   "b0": 0.007,
-   "b_opp": 0.8352
+   "b0": 0.0064,
+   "b_opp": 0.7454,
+   "b_blowp": 0.4836
   },
   "Map 1|kills": {
-   "b0": 0.0006,
-   "b_opp": 1.0898
+   "b0": 0.0052,
+   "b_opp": 0.9326,
+   "b_blowp": 0.5558
   },
   "Map 1|hs": {
-   "b0": 0.0052,
-   "b_opp": 0.8787
+   "b0": 0.0057,
+   "b_opp": 0.8073,
+   "b_blowp": 0.6120
   }
  },
- "note": "Fitted by scout_backtest.py (fit). Kept factors only; 0 = factor off."
+ "note": "Shadow S v2: player-specific blowout-KPR factor (b_blowp) on; b_blow and b_elo left at 0. b0, b_opp, b_blowp fitted on player series 2026-08-01 to 2026-11-17. Blowout sigmoid / league KPR ratios (bw_c, bl_c, L_*) refit on maps 2026-04-01 to 2026-11-17. Rounds coefficients and the rest of hyper unchanged. Existing saved shadow_s entries are not regraded."
 }

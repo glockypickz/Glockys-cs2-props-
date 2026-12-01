@@ -74,6 +74,8 @@ class ScoutTests(unittest.TestCase):
     def test_owner_rules(self):
         cfg = SM.load_params()
         self.assertIsNotNone(cfg, "scout_params.json missing")
+        self.assertEqual(SM.MODEL, "shadow-scout-v2")
+        self.assertEqual(cfg["model"], "shadow-scout-v2")
         self.assertGreater(cfg["hyper"]["w_szn"], 0)          # season window always counts
         self.assertGreater(cfg["hyper"]["w_h2h"], 0)
         # one prior meeting is enough for head-to-head
@@ -99,6 +101,36 @@ class ScoutTests(unittest.TestCase):
         self.assertAlmostEqual(f1["x_blow"], f2["x_blow"], places=9)
         self.assertEqual(f1["blow"], f2["blow"])
 
+
+    def test_blowp_on_blow_and_elo_off(self):
+        """v2 turns on only the player-specific blowout-KPR term; b_blow and b_elo stay 0."""
+        cfg = SM.load_params()
+        self.assertIsNotNone(cfg, "scout_params.json missing")
+        for key in ("Maps 1-2|kills", "Maps 1-2|hs", "Map 1|kills", "Map 1|hs"):
+            c = cfg["coefs"][key]
+            self.assertGreater(c["b_blowp"], 0)
+            self.assertEqual(c.get("b_blow", 0), 0)
+            self.assertEqual(c.get("b_elo", 0), 0)
+            self.assertGreater(c["b_opp"], 0)
+        p = self.pl[0]
+        f = SM.features(self.S, p, "Alpha", "Beta", "2026-10-12", "Maps 1-2")
+        P = SM.ScoutGrader(self.gr, players=self.pl).P("Maps 1-2", "kills")
+        self.assertGreater(P["b_blowp"], 0)
+        self.assertEqual(P["b_blow"], 0)
+        self.assertEqual(P["b_elo"], 0)
+        on, steps = SM.project(f, "kills", P)
+        P0 = dict(P, b_blowp=0.0)
+        off, _ = SM.project(f, "kills", P0)
+        # x_blowp is typically nonzero; if this sample is exactly 0 the projections still match and that's ok
+        if abs(f["x_blowp"]) > 1e-12:
+            self.assertNotAlmostEqual(on, off, places=6)
+            labels = [lbl for lbl, _ in steps]
+            self.assertIn("Blowout (player)", labels)
+        # live lock / model tag must be untouched by this file
+        import fetch_lines, grader
+        self.assertEqual(fetch_lines.REGRADE_TAG, "h2h-2")
+        self.assertEqual(grader.MODEL_VERSION, "v1f")
+
     def test_map1_scope(self):
         p = self.pl[0]
         f12 = SM.features(self.S, p, "Alpha", "Beta", "2026-10-12", "Maps 1-2")
@@ -121,6 +153,7 @@ class ScoutTests(unittest.TestCase):
         s = e.get("shadow_s")
         self.assertIsNotNone(s)
         if not s.get("skipped"):
+            self.assertEqual(s["model"], "shadow-scout-v2")
             self.assertIn(s["grade"], ("A+", "B", "C", "D", "F"))
             self.assertTrue(s["steps"])
         first = copy.deepcopy(s)

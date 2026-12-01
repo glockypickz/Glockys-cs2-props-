@@ -145,11 +145,12 @@ def apply(gr, e, now, t0):
     _apply_s(gr, e, now)
 
 
-# Shadow S (e["shadow_s"]): Scout-style factor projection (scout_model.py, coefficients in scout_params.json):
-# kills per round (recency-weighted + season + head-to-head) x expected rounds x maps, then the opponent adjustment
-# (deaths per player-round the opponent gives up vs the opponents he faced). Headshots = that x his headshots per kill.
-# Same letters as live (v1 cutoffs + Under break-even rule). Saved once before the start with a "what moved it" list and
-# the likely maps (veto estimate, context only). Never changes the live lock, pick or letter.
+# Shadow S (e["shadow_s"]): Scout-style factor projection (scout_model.py, coefficients in scout_params.json,
+# model tag shadow-scout-v2): kills per round (recency-weighted + season + head-to-head) x expected rounds x maps,
+# then the opponent adjustment and the player-specific blowout-KPR factor (b_blowp; b_blow and Elo KPR stay off).
+# Headshots = that x his headshots per kill. Same letters as live (v1 cutoffs + Under break-even rule). Saved once
+# before the start with a "what moved it" list and the likely maps (veto estimate, context only). Never changes the
+# live lock, pick or letter. Existing saved shadow_s entries are not overwritten or regraded.
 _SCOUT = {}
 
 

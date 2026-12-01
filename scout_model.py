@@ -363,7 +363,7 @@ def features(S, p, team, opp, D, period=None, ev=None, P=None, bo=3):
 
 
 FACTORS = ("lan", "opp", "maps", "mapr", "elo", "maps_pool", "mapr_pool", "blow", "blowp")
-MODEL = "shadow-scout-v1"
+MODEL = "shadow-scout-v2"
 PARAMS_FILE = "scout_params.json"
 
 
@@ -489,7 +489,7 @@ class ScoutGrader:
                              "maps_in_sample": f["n_maps_sample"], "team_win_elo": round(f["pw"], 3),
                              "lan_data": f["lan_data"], "lan_maps": f["n_lan_maps"]}
             out["likely_maps"] = likely_maps(f)
-            out["blowout"] = f["blow"]   # context only (did not pass the holdout test; not in the projection)
+            out["blowout"] = f["blow"]   # p_win / p_loss context; b_blowp (player-specific) is in the projection, b_blow / b_elo stay off
             out["bo"] = bo
         else:
             out["combo"] = True
