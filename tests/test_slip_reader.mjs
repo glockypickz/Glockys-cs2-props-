@@ -134,3 +134,58 @@ test("parseGeminiJson accepts fenced JSON and rejects junk", () => {
   assert.equal(ok.readable, true);
   assert.equal(S.parseGeminiJson("not json"), null);
 });
+
+
+test("slip grading uses a player's current team after a roster move (FL1T / PARIVISION vs FlyQuest)", () => {
+  const store = storeWithLines([
+    { player: "FL1T", team: "PARIVISION", stat: "Kills", line: 35.5, period: "Maps 1-2", opponent: "FlyQuest", book: "PrizePicks", starts_at: "2026-11-28T00:00:00Z" },
+    { player: "jks", team: "FlyQuest", stat: "Kills", line: 28.5, period: "Maps 1-2", opponent: "PARIVISION", book: "PrizePicks", starts_at: "2026-11-28T00:00:00Z" }
+  ]);
+  store.games = (store.games || []).concat([
+    { id: 139999, start: "2026-11-28T00:00:00.000+00:00", team1: "FlyQuest", team2: "PARIVISION", status: "upcoming", ev: "lan" }
+  ]);
+  const flit = store.players.find((p) => /fl1t/i.test(p.name));
+  assert.ok(flit, "FL1T is in our data");
+  // Simulate a stale stored team after the move to PARIVISION.
+  flit.team = "Virtus.pro";
+  delete flit._currentTeam;
+  delete store._boardTeams;
+
+  assert.equal(L.currentTeam(store, flit), "PARIVISION");
+  const byTeam = L.findPlayer(store, "FL1T", "PARIVISION");
+  assert.ok(byTeam, "findPlayer still finds FL1T when asking for the current team");
+  assert.equal(byTeam.name, "FL1T x LUKOIL");
+
+  const extracted = S.parseExtracted({
+    readable: true, cs2: true, book: "PrizePicks",
+    picks: [
+      { player: "FL1T", stat: "kills", line: 35.5, period: "Maps 1-2", side: "over", opponent: "FlyQuest" },
+      { player: "jks", stat: "kills", line: 28.5, period: "Maps 1-2", side: "under", opponent: "PARIVISION" }
+    ]
+  });
+  const graded = S.gradePicks(store, extracted.picks);
+  const a = graded[0], b = graded[1];
+  assert.equal(a.pick.player, "FL1T x LUKOIL");
+  assert.equal(a.pick.team, "PARIVISION");
+  assert.equal(a.pick.opponent, "FlyQuest");
+  assert.ok(!a.error, a.error);
+  assert.ok(a.grade, "FL1T leg should grade");
+  assert.equal(b.pick.player, "jks");
+  assert.equal(b.pick.team, "FlyQuest");
+  assert.equal(b.pick.opponent, "PARIVISION");
+  assert.ok(!b.error, b.error);
+  assert.ok(b.grade, "jks leg should grade");
+});
+
+test("current team is inferred from recent logs and teammates when the board is empty", () => {
+  const store = storeWithLines([]);
+  const flit = store.players.find((p) => /fl1t/i.test(p.name));
+  assert.ok(flit);
+  const real = flit.team;
+  flit.team = "Virtus.pro";
+  delete flit._currentTeam;
+  delete store._boardTeams;
+  const cur = L.currentTeam(store, flit);
+  // Teammates who logged the same recent match should still be on PARIVISION.
+  assert.equal(cur, "PARIVISION", "got " + cur + " (stored field was stale, live field is " + real + ")");
+});

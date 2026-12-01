@@ -57,6 +57,126 @@ export function hydratePlayer(store, p) {
   return d;
 }
 
+function boardTeamsByName(store) {
+  if (store && store._boardTeams) return store._boardTeams;
+  const map = new Map();
+  for (const l of (store && store.lines) || []) {
+    if (!l || !l.team || !l.player) continue;
+    const at = String(l.starts_at || l.start || "");
+    for (const k of playerNameKeys(l.player)) {
+      const cur = map.get(k);
+      if (!cur || at > cur.at) map.set(k, { team: l.team, at });
+    }
+  }
+  if (store) store._boardTeams = map;
+  return map;
+}
+
+function boardTeamFor(store, name) {
+  const map = boardTeamsByName(store);
+  for (const k of playerNameKeys(name)) {
+    const hit = map.get(k);
+    if (hit && hit.team) return hit.team;
+  }
+  return "";
+}
+
+function teamFromGames(store, player) {
+  const GM = M();
+  const hyd = hydratePlayer(store, player) || player;
+  const logs = (hyd.logs || []).slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  if (!logs.length) return "";
+  const latest = logs[0];
+  const opp = latest.opp || "";
+  const mid = latest.mid;
+  const day = String(latest.date || "").slice(0, 10);
+  for (const g of (store && store.games) || []) {
+    const idOk = mid != null && g.id != null && String(g.id) === String(mid);
+    const dayOk = day && String(g.start || "").slice(0, 10) === day &&
+      ((opp && (GM.teq(g.team1, opp) || GM.teq(g.team2, opp))) || !opp);
+    if (!idOk && !dayOk) continue;
+    if (opp && GM.teq(g.team1, opp) && g.team2) return g.team2;
+    if (opp && GM.teq(g.team2, opp) && g.team1) return g.team1;
+  }
+  return "";
+}
+
+function teamFromTeammates(store, mid, opp, day) {
+  if (mid == null && !(day && opp)) return "";
+  const GM = M();
+  const compact = store && store._compact;
+  const S = (compact && compact.s) || [];
+  const cols = (compact && compact.cols) || [];
+  const iMid = cols.indexOf("mid");
+  const iOpp = cols.indexOf("opp");
+  const iDate = cols.indexOf("date");
+  const counts = new Map();
+  for (const stub of (store && store.players) || []) {
+    if (!stub.team || (opp && GM.teq(stub.team, opp))) continue;
+    let hit = false;
+    const rows = stub._src && stub._src.rows;
+    if (rows && compact) {
+      for (const r of rows) {
+        const rMid = iMid >= 0 ? r[iMid] : null;
+        const rOpp = iOpp >= 0 && r[iOpp] != null ? S[r[iOpp]] : "";
+        const rDate = iDate >= 0 && r[iDate] != null ? String(S[r[iDate]] || "").slice(0, 10) : "";
+        if (mid != null && rMid != null && String(rMid) === String(mid) && (!opp || GM.teq(rOpp, opp))) { hit = true; break; }
+        if ((mid == null || rMid == null) && day && rDate === day && opp && GM.teq(rOpp, opp)) { hit = true; break; }
+      }
+    } else {
+      for (const l of stub.logs || []) {
+        if (mid != null && l.mid != null && String(l.mid) === String(mid) && (!opp || GM.teq(l.opp, opp))) { hit = true; break; }
+        if ((mid == null || l.mid == null) && day && String(l.date || "").slice(0, 10) === day && opp && GM.teq(l.opp, opp)) { hit = true; break; }
+      }
+    }
+    if (!hit) continue;
+    const k = GM.tn(stub.team);
+    if (!k) continue;
+    const rec = counts.get(k) || { n: 0, label: stub.team };
+    rec.n++;
+    counts.set(k, rec);
+  }
+  let best = null;
+  for (const rec of counts.values()) {
+    if (!best || rec.n > best.n) best = rec;
+  }
+  return (best && best.n >= 2) ? best.label : "";
+}
+
+// The stored player.team field can lag a roster move. Prefer the live board,
+// then the other side of the player's most recent logged match in games.json,
+// then a majority vote of teammates in that same match, then the field.
+export function currentTeam(store, player) {
+  if (!player) return "";
+  if (player._currentTeam) return player._currentTeam;
+  const fromBoard = boardTeamFor(store, player.name);
+  if (fromBoard) { player._currentTeam = fromBoard; return fromBoard; }
+  const fromGames = teamFromGames(store, player);
+  if (fromGames) { player._currentTeam = fromGames; return fromGames; }
+  const hyd = hydratePlayer(store, player) || player;
+  const logs = (hyd.logs || []).slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  if (logs.length) {
+    const latest = logs[0];
+    const fromMates = teamFromTeammates(store, latest.mid, latest.opp, String(latest.date || "").slice(0, 10));
+    if (fromMates) { player._currentTeam = fromMates; return fromMates; }
+  }
+  const fallback = player.team || (hyd && hyd.team) || "";
+  player._currentTeam = fallback;
+  return fallback;
+}
+
+export function playerOnTeam(store, player, team, cheap) {
+  if (!team) return true;
+  if (!player) return false;
+  const GM = M();
+  if (player.team && (GM.teq(player.team, team) || GM.tn(player.team).includes(GM.tn(team)) || GM.tn(team).includes(GM.tn(player.team)))) return true;
+  const hint = boardTeamFor(store, player.name);
+  if (hint && (GM.teq(hint, team) || GM.tn(hint).includes(GM.tn(team)) || GM.tn(team).includes(GM.tn(hint)))) return true;
+  if (cheap) return false;
+  const cur = currentTeam(store, player);
+  return !!(cur && (GM.teq(cur, team) || GM.tn(cur).includes(GM.tn(team)) || GM.tn(team).includes(GM.tn(cur))));
+}
+
 // Elo / team context from compact rows, one player at a time, so the Worker stays under 128 MB.
 // Same math as GPModel.build, but it does not keep every player's decoded logs or series cache.
 function buildCtx(store) {
@@ -252,13 +372,13 @@ export function findPlayer(store, name, team) {
   if (!k) return null;
   const ix = store.index;
   let pool = ix.exact.get(k) || [];
-  if (team) pool = pool.filter((p) => GM.teq(p.team, team));
+  if (team) pool = pool.filter((p) => playerOnTeam(store, p, team));
   if (pool.length === 1) return hydratePlayer(store, pool[0]);
   if (pool.length > 1) return hydratePlayer(store, pickBest(pool));
   const al = aliasFor(name);
   if (al) {
     let ap = ix.exact.get(GM.norm(al)) || [];
-    if (team) ap = ap.filter((p) => GM.teq(p.team, team));
+    if (team) ap = ap.filter((p) => playerOnTeam(store, p, team));
     if (ap.length) return hydratePlayer(store, pickBest(ap));
   }
   if (k.length < 3) return null;
@@ -266,7 +386,7 @@ export function findPlayer(store, name, team) {
   for (const [nk, arr] of ix.exact) {
     if (nk.includes(k) || k.includes(nk)) {
       for (const p of arr) {
-        if (!team || GM.teq(p.team, team)) loose.push(p);
+        if (!team || playerOnTeam(store, p, team)) loose.push(p);
       }
     }
   }
@@ -377,11 +497,12 @@ export function parseQuestion(q, store) {
   // opponent: a team that isn't the player's team, or the second team mentioned
   let opp = null;
   if (player) {
-    opp = teams.find((t) => !M().teq(t, player.team)) || null;
+    const cur = currentTeam(store, player) || player.team;
+    opp = teams.find((t) => !M().teq(t, cur)) || null;
   } else if (teams.length >= 2) {
     opp = teams[1];
   }
-  const team = player ? player.team : (teams[0] || null);
+  const team = player ? (currentTeam(store, player) || player.team) : (teams[0] || null);
   const grade = isGradeQuestion(text, line) && (player || /[+]/.test(text));
   if (grade && !stat) stat = "kills";
   if (stat === "hs" && grade) stat = "hs";
@@ -578,7 +699,9 @@ export function findBoardLine(store, player, stat, period, opp) {
     if (lst !== st) continue;
     const lp = findPlayer(store, l.player, l.team) || (GM.norm(l.player) === GM.norm(player.name) ? player : null);
     if (!lp || GM.norm(lp.name) !== GM.norm(player.name)) continue;
-    if (l.team && player.team && !GM.teq(l.team, player.team) && !GM.teq(lp.team, player.team)) continue;
+    const pTeam = currentTeam(store, player) || player.team;
+    const lpTeam = lp ? (currentTeam(store, lp) || lp.team) : "";
+    if (l.team && pTeam && !GM.teq(l.team, pTeam) && !GM.teq(lpTeam, pTeam) && !GM.teq(l.team, player.team) && !GM.teq(lp.team, player.team)) continue;
     const lper = periodOf(l.period || "Maps 1-2") || l.period || "Maps 1-2";
     if (lper !== per) continue;
     if (opp && l.opponent && !GM.teq(l.opponent, opp)) continue;
@@ -615,13 +738,14 @@ export function gradeIntent(intent, store) {
     }
   }
   if (line == null || isNaN(line)) return { missing: true, reason: "no line" };
-  const evr = evFor(store, p.team, opp, start || intent.start);
+  const team = currentTeam(store, p) || p.team;
+  const evr = evFor(store, team, opp, start || intent.start);
   const startAt = start || intent.start || "";
   const before = startAt ? String(startAt).slice(0, 10) : undefined;
   let maps;
-  try { maps = (M().confirmedMaps && opp) ? (M().confirmedMaps(ensureCtx(store), p.team, opp, startAt) || []) : []; } catch (e) { maps = []; }
+  try { maps = (M().confirmedMaps && opp) ? (M().confirmedMaps(ensureCtx(store), team, opp, startAt) || []) : []; } catch (e) { maps = []; }
   const m = M().grade(ensureCtx(store), p, stat, line, opp, {
-    team: p.team, book, odds, period, ev: evr[0], before, maps
+    team, book, odds, period, ev: evr[0], before, maps
   });
   if (!m) return { missing: true, reason: "could not grade" };
   const lan = m.v1 && m.v1.lan && m.v1.lan.used ? { n: m.v1.lan.n, adr: m.v1.lan.adrLan, ev: evr[0] } : null;
@@ -634,7 +758,7 @@ export function gradeIntent(intent, store) {
     source,
     board: board && source === "board" ? { book: board.book, line: +board.line, odds: board.odds, opponent: board.opponent, period: board.period, starts_at: board.starts_at } : (board ? { book: board.book, line: +board.line, note: "board line differs from the line that was asked" } : null),
     player: p.name,
-    team: p.team,
+    team: team,
     stat,
     line,
     period: m.period || period,
@@ -972,4 +1096,4 @@ export function makeStore(raw) {
   return store;
 }
 
-export const _test = { parseLine, parseWindow, parseEv, parseStat, periodOf, hsPct, filterLogs, findBoardLine, formatFacts, methodFacts, MAPS, playerNameKeys };
+export const _test = { currentTeam, playerOnTeam, parseLine, parseWindow, parseEv, parseStat, periodOf, hsPct, filterLogs, findBoardLine, formatFacts, methodFacts, MAPS, playerNameKeys };
