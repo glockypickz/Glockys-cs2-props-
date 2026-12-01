@@ -1,6 +1,6 @@
 // Slip reader: turn extracted slip picks into matched, graded legs using OUR grader
 // (ask_lookup.gradeIntent / GPModel). Gemini is only allowed to extract text from the image.
-import { findPlayer, findTeam, findBoardLine, gradeIntent } from "./ask_lookup.js";
+import { findPlayer, findTeam, findBoardLine, gradeIntent, currentTeam, playerOnTeam } from "./ask_lookup.js";
 
 const PLAY_GRADES = new Set(["A+", "A", "B", "F"]);
 
@@ -77,7 +77,7 @@ export function fuzzyFindPlayer(store, name, team) {
       const id = GM.norm(p.name) + "|" + GM.tn(p.team);
       if (seen.has(id)) continue;
       seen.add(id);
-      if (team && p.team && !GM.teq(p.team, team) && !GM.tn(p.team).includes(GM.tn(team)) && !GM.tn(team).includes(GM.tn(p.team))) continue;
+      if (team && !playerOnTeam(store, p, team, true)) continue;
       const nk = GM.norm(p.name);
       if (!nk) continue;
       const dist = levenshtein(k, nk);
@@ -138,9 +138,10 @@ export function matchPick(store, pick) {
     out.error = "couldn't match this player in our data";
     return out;
   }
-  out.matched = { name: hit.player.name, team: hit.player.team, match: hit.match, score: hit.score };
+  const team = currentTeam(store, hit.player) || hit.player.team;
+  out.matched = { name: hit.player.name, team, match: hit.match, score: hit.score };
   out.player = hit.player.name;
-  out.team = hit.player.team;
+  out.team = team;
   let opp = pick.opponent || "";
   if (opp) {
     const t = findTeam(store, opp);
