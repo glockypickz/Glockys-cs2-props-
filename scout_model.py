@@ -16,7 +16,7 @@ Pipeline (one prop = one player, one stat, one scope: "Maps 1-2" = 2 maps, "Map 
 Only data dated strictly before the match day is used.
 """
 import bisect, math
-from grader import tn, teq, winp, is_map1
+from grader import tn, teq, winp, is_map1, residual_probs, letter_from_edge, break_even, apply_grade_cap
 
 LEAGUE_KPR = 0.68
 DEF = {"lan_data": 1, "lan_k_rd": 150.0, "hl": 30.0, "m": 80.0, "w_szn": 0.2, "m_h2h": 60.0, "w_h2h": 0.15,
@@ -409,6 +409,35 @@ def likely_maps(f):
     return [[m, round(100 * w)] for m, w in rows]
 
 
+
+def pick_from_proj(mu, line):
+    """Simple Shadow S pick, same rule as the out-of-sample backtest: Over when the
+    unrounded projection is at or above the line, Under when it is below. A tie is Over."""
+    return "OVER" if float(mu) >= float(line) else "UNDER"
+
+
+def scout_result(mu, line, st, book, odds, period=None, n_players=1, ev=None, bait=False):
+    """Shadow S letter and pick. Used only by ScoutGrader.grade_entry.
+
+    Pick is pick_from_proj (simple mu-vs-line rule). Letter and stake come from the
+    calibrated P(chosen side) vs the book break-even, then the existing C+ caps
+    (bait / LAN kills). Does not call or change Grader._v1_result.
+    """
+    if line is None or (isinstance(line, float) and (line != line)) or float(line) == 0:
+        return None
+    pick = pick_from_proj(mu, line)
+    po, p_push, pu = residual_probs(mu, float(line), st, period, n_players)
+    p_pick = po if pick == "OVER" else pu
+    be = break_even(book, odds)
+    epp = (p_pick - be) * 100
+    g, stake = letter_from_edge(epp)
+    r = {"grade": g, "pick": pick, "stake": stake,
+         "p_over": round(po, 4), "p_push": round(p_push, 4), "p_pick": round(p_pick, 4),
+         "be": round(be, 4), "edge_pp": round(epp, 2)}
+    apply_grade_cap(r, st, ev=ev, bait=bool(bait), det=None)
+    return r
+
+
 class ScoutGrader:
     """Shadow S: the Scout-style factor projection with the coefficients saved in scout_params.json."""
     def __init__(self, gr, players=None, params=None):
@@ -446,7 +475,8 @@ class ScoutGrader:
         return mu, f, steps
 
     def grade_entry(self, e, day=None):
-        """Shadow grade for one lines_history entry (single player or combo). Returns a dict, or {"skipped": reason}."""
+        """Shadow grade for one lines_history entry (single player or combo). Returns a dict, or {"skipped": reason}.
+        Pick uses pick_from_proj (Over when unrounded mu >= line); letters use scout_result, not _v1_result."""
         if not self.cfg or self.S is None:
             return {"skipped": "scout_params.json missing"}
         stl = str(e.get("stat", "")).lower()
@@ -473,7 +503,15 @@ class ScoutGrader:
             mu += m
             if f0 is None:
                 f0, steps0 = f, steps
-        r = self.gr._v1_result(mu, line, st, e.get("book"), e.get("odds"))
+        bait = False
+        if len(names) == 1 and f0 is not None:
+            p0 = self.gr.find(names[0], team)
+            if p0:
+                bait = self.gr.bait(p0, st, line, day, period=e.get("period"))
+        r = scout_result(mu, line, st, e.get("book"), e.get("odds"),
+                         period=e.get("period"), n_players=len(names), ev=ev, bait=bait)
+        if not r:
+            return {"skipped": "no grade for line"}
         out = {"model": MODEL, "line": line, "proj": round(mu, 1), "edge": round(mu - line, 1),
                "edge_pct": round((mu - line) / line, 4) if line else None, "grade": r["grade"], "pick": r["pick"],
                "period": "Map 1" if is_map1(e) else "Maps 1-2", "ev": ev}

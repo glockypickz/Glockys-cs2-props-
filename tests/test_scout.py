@@ -141,6 +141,40 @@ class ScoutTests(unittest.TestCase):
         m1, _ = SM.project(f1, "kills")
         self.assertAlmostEqual(m12, 2 * m1, places=6)
 
+    def test_scout_pick_is_simple_proj_rule(self):
+        """Shadow S pick is Over when unrounded mu >= line (tie = Over); letters use P(chosen side)."""
+        self.assertEqual(SM.pick_from_proj(30.5, 30.5), "OVER")
+        self.assertEqual(SM.pick_from_proj(30.6, 30.5), "OVER")
+        self.assertEqual(SM.pick_from_proj(30.47, 30.5), "UNDER")
+        self.assertEqual(SM.pick_from_proj(30.4, 30.5), "UNDER")
+        # mu just under the line rounds to the line for display, but the backtest / Scout pick is Under.
+        # Live _v1_result is unchanged: it still uses the rounded proj and residual P(side) and takes Over.
+        r = SM.scout_result(30.47, 30.5, "kills", "PrizePicks", None, period="Maps 1-2")
+        self.assertEqual(r["pick"], "UNDER")
+        from grader import residual_probs
+        po, _, pu = residual_probs(30.47, 30.5, "kills", "Maps 1-2")
+        self.assertAlmostEqual(r["p_pick"], pu, places=4)
+        self.assertNotAlmostEqual(r["p_pick"], po, places=4)
+        live = self.gr._v1_result(30.47, 30.5, "kills", "PrizePicks", None, period="Maps 1-2")
+        self.assertEqual(live["pick"], "OVER")
+        # existing C+ cap still applies on the scout letter path (LAN kills)
+        capped = SM.scout_result(40.0, 30.5, "kills", "PrizePicks", None, period="Maps 1-2", ev="lan")
+        self.assertEqual(capped["pick"], "OVER")
+        self.assertEqual(capped["grade"], "C+")
+        self.assertTrue(capped["grade_cap"]["applied"])
+        uncapped = SM.scout_result(40.0, 30.5, "kills", "PrizePicks", None, period="Maps 1-2", ev="online")
+        self.assertEqual(uncapped["pick"], "OVER")
+        self.assertIn(uncapped["grade"], ("A+", "A", "B+", "B", "C+", "C", "D", "F"))
+        self.assertNotEqual(uncapped["grade"], "C+")  # 40 vs 30.5 is a large Over edge
+        # live path must still be _v1_result (not scout_result); REGRADE_TAG / live model stay put
+        import fetch_lines, grader, inspect
+        src = inspect.getsource(grader.Grader._v1_result)
+        self.assertIn("po > pu", src)
+        self.assertNotIn("pick_from_proj", src)
+        self.assertNotIn("scout_result", src)
+        self.assertEqual(fetch_lines.REGRADE_TAG, "h2h-2")
+        self.assertEqual(grader.MODEL_VERSION, "v1f")
+
     def test_shadow_s_never_touches_lock(self):
         e = {"book": "PrizePicks", "player": "a0", "team": "Alpha", "opponent": "Beta", "stat": "Kills",
              "start": "2026-10-20T18:00:00Z", "line": 30.5,
@@ -154,7 +188,7 @@ class ScoutTests(unittest.TestCase):
         self.assertIsNotNone(s)
         if not s.get("skipped"):
             self.assertEqual(s["model"], "shadow-scout-v2")
-            self.assertIn(s["grade"], ("A+", "B", "C", "D", "F"))
+            self.assertIn(s["grade"], ("A+", "A", "B+", "B", "C+", "C", "D", "F"))
             self.assertTrue(s["steps"])
         first = copy.deepcopy(s)
         e["line"] = 40.5
