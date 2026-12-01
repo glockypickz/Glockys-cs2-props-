@@ -150,7 +150,7 @@ def apply(gr, e, now, t0):
 # then the opponent adjustment and the player-specific blowout-KPR factor (b_blowp; b_blow and Elo KPR stay off).
 # Headshots = that x his headshots per kill. Pick is Over when the unrounded projection is at or
 # above the line, Under when below (a tie is Over), not the live residual-probability pick.
-# Letters use calibrated P(chosen side) vs book break-even, then the existing C+ caps. Saved once
+# Letters use a Scout-only logistic z-score P(side) vs book break-even, then the existing C+ caps. Saved once
 # before the start with a "what moved it" list and the likely maps (veto estimate, context only).
 # Never changes the live lock, pick or letter. Existing saved shadow_s entries are not overwritten or regraded.
 _SCOUT = {}

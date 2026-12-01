@@ -16,7 +16,7 @@ Pipeline (one prop = one player, one stat, one scope: "Maps 1-2" = 2 maps, "Map 
 Only data dated strictly before the match day is used.
 """
 import bisect, math
-from grader import tn, teq, winp, is_map1, residual_probs, letter_from_edge, break_even, apply_grade_cap
+from grader import tn, teq, winp, is_map1, letter_from_edge, break_even, apply_grade_cap
 
 LEAGUE_KPR = 0.68
 DEF = {"lan_data": 1, "lan_k_rd": 150.0, "hl": 30.0, "m": 80.0, "w_szn": 0.2, "m_h2h": 60.0, "w_h2h": 0.15,
@@ -410,29 +410,81 @@ def likely_maps(f):
 
 
 
+
+# Default Scout letter calibration (overridden by scout_params.json letter_calib).
+# P(over) = sigmoid(a + b * (mu-line)/sd). Fit: reconstructed Shadow S on settled
+# singles 2026-11-13 ≤ start < 2026-11-24. Map 1 sd from pre-test first-map residuals.
+LETTER_CALIB_DEF = {
+    "method": "logistic_z",
+    "sd": {"kills|Maps 1-2": 8.1338, "kills|Map 1": 5.4810,
+           "hs|Maps 1-2": 5.1062, "hs|Map 1": 3.4573},
+    "logistic": {"a": 0.04026, "b": 0.186556},
+}
+
+
+def letter_calib(cfg=None):
+    """Scout letter calibration from scout_params.json, else LETTER_CALIB_DEF."""
+    if cfg is None:
+        cfg = load_params() or {}
+    out = dict(LETTER_CALIB_DEF)
+    saved = (cfg or {}).get("letter_calib") or {}
+    if saved:
+        out = dict(out)
+        out.update(saved)
+        if saved.get("sd"):
+            out["sd"] = dict(LETTER_CALIB_DEF["sd"], **saved["sd"])
+        if saved.get("logistic"):
+            out["logistic"] = dict(LETTER_CALIB_DEF["logistic"], **saved["logistic"])
+    return out
+
+
+def _scout_sd(st, period, calib=None):
+    calib = calib or LETTER_CALIB_DEF
+    per = "Map 1" if is_map1(period) else "Maps 1-2"
+    sdmap = calib.get("sd") or {}
+    v = sdmap.get("%s|%s" % (st, per)) or sdmap.get("%s|Maps 1-2" % st)
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        v = 8.1338 if st == "kills" else 5.1062
+    return v if v > 1e-6 else 1.0
+
+
+def scout_p_over(mu, line, st="kills", period=None, calib=None):
+    """Calibrated P(actual > line) for Shadow S: sigmoid(a + b * (mu-line)/sd)."""
+    calib = calib or LETTER_CALIB_DEF
+    lg = calib.get("logistic") or LETTER_CALIB_DEF["logistic"]
+    a, b = float(lg.get("a") or 0.0), float(lg.get("b") or 0.0)
+    z = (float(mu) - float(line)) / _scout_sd(st, period, calib)
+    x = a + b * z
+    x = 30.0 if x > 30 else -30.0 if x < -30 else x
+    return 1.0 / (1.0 + math.exp(-x))
+
+
 def pick_from_proj(mu, line):
     """Simple Shadow S pick, same rule as the out-of-sample backtest: Over when the
     unrounded projection is at or above the line, Under when it is below. A tie is Over."""
     return "OVER" if float(mu) >= float(line) else "UNDER"
 
 
-def scout_result(mu, line, st, book, odds, period=None, n_players=1, ev=None, bait=False):
+def scout_result(mu, line, st, book, odds, period=None, n_players=1, ev=None, bait=False, calib=None):
     """Shadow S letter and pick. Used only by ScoutGrader.grade_entry.
 
-    Pick is pick_from_proj (simple mu-vs-line rule). Letter and stake come from the
-    calibrated P(chosen side) vs the book break-even, then the existing C+ caps
+    Pick is pick_from_proj (simple mu-vs-line rule). P(side) is the Scout logistic
+    z-score calibration (not live residual_probs). Letter and stake come from
+    P(chosen side) vs the book break-even, then the existing C+ caps
     (bait / LAN kills). Does not call or change Grader._v1_result.
     """
     if line is None or (isinstance(line, float) and (line != line)) or float(line) == 0:
         return None
     pick = pick_from_proj(mu, line)
-    po, p_push, pu = residual_probs(mu, float(line), st, period, n_players)
-    p_pick = po if pick == "OVER" else pu
+    po = scout_p_over(mu, line, st, period, calib)
+    p_pick = po if pick == "OVER" else (1.0 - po)
     be = break_even(book, odds)
     epp = (p_pick - be) * 100
     g, stake = letter_from_edge(epp)
     r = {"grade": g, "pick": pick, "stake": stake,
-         "p_over": round(po, 4), "p_push": round(p_push, 4), "p_pick": round(p_pick, 4),
+         "p_over": round(po, 4), "p_push": 0.0, "p_pick": round(p_pick, 4),
          "be": round(be, 4), "edge_pp": round(epp, 2)}
     apply_grade_cap(r, st, ev=ev, bait=bool(bait), det=None)
     return r
@@ -509,11 +561,13 @@ class ScoutGrader:
             if p0:
                 bait = self.gr.bait(p0, st, line, day, period=e.get("period"))
         r = scout_result(mu, line, st, e.get("book"), e.get("odds"),
-                         period=e.get("period"), n_players=len(names), ev=ev, bait=bait)
+                         period=e.get("period"), n_players=len(names), ev=ev, bait=bait,
+                         calib=letter_calib(self.cfg))
         if not r:
             return {"skipped": "no grade for line"}
         out = {"model": MODEL, "line": line, "proj": round(mu, 1), "edge": round(mu - line, 1),
                "edge_pct": round((mu - line) / line, 4) if line else None, "grade": r["grade"], "pick": r["pick"],
+               "p_pick": r.get("p_pick"), "edge_pp": r.get("edge_pp"),
                "period": "Map 1" if is_map1(e) else "Maps 1-2", "ev": ev}
         if len(names) == 1:
             f = f0

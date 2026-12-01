@@ -151,27 +151,37 @@ class ScoutTests(unittest.TestCase):
         # Live _v1_result is unchanged: it still uses the rounded proj and residual P(side) and takes Over.
         r = SM.scout_result(30.47, 30.5, "kills", "PrizePicks", None, period="Maps 1-2")
         self.assertEqual(r["pick"], "UNDER")
-        from grader import residual_probs
-        po, _, pu = residual_probs(30.47, 30.5, "kills", "Maps 1-2")
-        self.assertAlmostEqual(r["p_pick"], pu, places=4)
-        self.assertNotAlmostEqual(r["p_pick"], po, places=4)
+        po = SM.scout_p_over(30.47, 30.5, "kills", "Maps 1-2")
+        self.assertAlmostEqual(r["p_over"], po, places=4)
+        self.assertAlmostEqual(r["p_pick"], 1.0 - po, places=4)
         live = self.gr._v1_result(30.47, 30.5, "kills", "PrizePicks", None, period="Maps 1-2")
         self.assertEqual(live["pick"], "OVER")
-        # existing C+ cap still applies on the scout letter path (LAN kills)
-        capped = SM.scout_result(40.0, 30.5, "kills", "PrizePicks", None, period="Maps 1-2", ev="lan")
+        # Recalibrated P(side) is nearly 0.5 at a typical line, so a PrizePicks prop
+        # (break-even 57.7%) with mu at the line is F — not a mid letter from the live residual P.
+        at_line = SM.scout_result(30.5, 30.5, "kills", "PrizePicks", None, period="Maps 1-2")
+        self.assertEqual(at_line["pick"], "OVER")
+        self.assertEqual(at_line["grade"], "F")
+        self.assertLess(at_line["p_pick"], at_line["be"])
+        self.assertAlmostEqual(SM.scout_p_over(30.5, 30.5, "kills", "Maps 1-2"), 0.51006, places=4)
+        # existing C+ cap still applies when the calibrated letter would be A/B (extreme z)
+        capped = SM.scout_result(80.0, 30.5, "kills", "PrizePicks", None, period="Maps 1-2", ev="lan")
         self.assertEqual(capped["pick"], "OVER")
         self.assertEqual(capped["grade"], "C+")
         self.assertTrue(capped["grade_cap"]["applied"])
-        uncapped = SM.scout_result(40.0, 30.5, "kills", "PrizePicks", None, period="Maps 1-2", ev="online")
+        uncapped = SM.scout_result(80.0, 30.5, "kills", "PrizePicks", None, period="Maps 1-2", ev="online")
         self.assertEqual(uncapped["pick"], "OVER")
-        self.assertIn(uncapped["grade"], ("A+", "A", "B+", "B", "C+", "C", "D", "F"))
-        self.assertNotEqual(uncapped["grade"], "C+")  # 40 vs 30.5 is a large Over edge
+        self.assertIn(uncapped["grade"], ("A+", "A", "B+", "B"))
         # live path must still be _v1_result (not scout_result); REGRADE_TAG / live model stay put
         import fetch_lines, grader, inspect
         src = inspect.getsource(grader.Grader._v1_result)
         self.assertIn("po > pu", src)
         self.assertNotIn("pick_from_proj", src)
         self.assertNotIn("scout_result", src)
+        self.assertNotIn("scout_p_over", src)
+        import inspect as _insp
+        ssrc = _insp.getsource(SM.scout_result)
+        self.assertIn("scout_p_over", ssrc)
+        self.assertNotIn("residual_probs(", ssrc)
         self.assertEqual(fetch_lines.REGRADE_TAG, "h2h-2")
         self.assertEqual(grader.MODEL_VERSION, "v1f")
 
