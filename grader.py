@@ -107,6 +107,26 @@ BOOK_BE = {"prizepicks": 0.577, "underdog": 0.53}   # break-even per pick when n
 DEFAULT_BE = 0.577                                  # unknown book / manual line: assume PrizePicks
 MODEL_VERSION = "v1f"
 
+# Soft-opponent rule (owner, Dec 1): when the opponent gives up a lot of kills the live pick is never Under, it is Over.
+# x_opp = log(opponent's deaths per player-round / the average of the teams this player faced), the same measure Shadow S
+# uses (scout_model.ScoutData.conc / conc_ev, strictly before the match day; LAN match -> LAN maps shrunk to all maps).
+# "Gives up a lot" = x_opp >= x_opp_min, the 80th percentile of x_opp over settled singles before 2026-11-24.
+# Single props only (combos are unchanged). The projection is not changed, only the pick, then P(side) / edge / letter for Over.
+# SOFT_OPP["tag"] is stored on a lock as lock["sopp"]; fetch_lines.needs_regrade regrades an UNSTARTED, UNSETTLED lock that
+# lacks it, once. MODEL_VERSION and REGRADE_TAG are NOT changed, and started / settled locks are never touched.
+SOFT_OPP = {"on": True, "x_opp_min": 0.0162, "tag": "sopp1"}
+
+# Sweep rule (owner, Dec 2; ported from Shadow S shadow-scout-v3-under): on a best-of-3, a pick that is Over becomes Under when
+# P(the player's team is swept 0-2) >= p_swept_min. P comes from scout_sweep.SweepPredictor (walk-forward ridge logistics on completed
+# Bo3 series dated strictly before the match day). The check runs AFTER the soft-opponent rule, so on a conflict the sweep rule wins.
+# Exception (single props only): the Over stays when his per-round rate on the likely maps (top 3 from the veto estimate) is >= map_rel_min
+# above his own average (>= map_need maps with >= map_nmin rows each) AND he cleared today's line in >= sweep_hit_min of >= sweep_nmin
+# past series where his team was swept. Combos have no exception. Projection unchanged; only the pick, P(side), edge and letter change.
+# SWEEP["tag"] is stored on a lock as lock["swp"]; fetch_lines.needs_regrade regrades an UNSTARTED, UNSETTLED lock that lacks it, once.
+# MODEL_VERSION and REGRADE_TAG are NOT changed, and started / settled locks are never touched.
+SWEEP = {"on": True, "tag": "sweep1", "p_swept_min": 0.30, "map_nmin": 5, "map_need": 2, "map_rel_min": 0.03,
+         "sweep_nmin": 5, "sweep_hit_min": 0.50}
+
 # Calibrated residual of (actual - v1 projection). Fit on walk-forward series dated before
 # FIT_CUTOFF (2026-10-20) only; see calib_fit.py. Keys are (stat, period). "scale" is the Normal
 # stddev or the Laplace scale b. Combo props use bias * n and scale * sqrt(n).
@@ -1406,6 +1426,133 @@ class Grader:
         d = self.v1_project_parts(p, st, opp, before, period=period, ev=ev, maps=maps)
         return None if d is None else d["proj"]
 
+    def soft_opp_x(self, p, opp, before="9999", ev=None):
+        """x_opp for one player vs this opponent, strictly before `before` (None when unknown). Same math as scout_model.features."""
+        o = tn(opp) if opp else None
+        if not o:
+            return None
+        from scout_model import DEF
+        S, D = self._scout(), str(before or "9999")[:10] or "9999"
+        pr = [r for r in S.prior(p, D) if r["rd"] and r["k"] is not None]
+        if not pr:
+            return None
+        lan_on = ev == "lan" and bool(DEF.get("lan_data", 1))
+        prl = [r for r in pr if r["ev"] == "lan"] if lan_on else []
+        KL = float(DEF.get("lan_k_rd", 150.0))
+        cfun = (lambda t: S.conc_ev(t, D, DEF, "lan", KL)) if lan_on else (lambda t: S.conc(t, D, DEF))
+        c_o = cfun(o)
+        if not c_o:
+            return None
+        cs = [c for c in (cfun(r["opp"]) for r in (prl if lan_on and prl else pr)[-60:]) if c]
+        return math.log(c_o / (sum(cs) / len(cs))) if cs else None
+
+    def apply_soft_opp(self, r, p, st, opp, before, ev, book, odds):
+        """Soft-opponent rule on a single-prop result r (mutates). Under -> Over when x_opp >= SOFT_OPP["x_opp_min"]."""
+        if not SOFT_OPP.get("on") or not r:
+            return r
+        try:
+            x = self.soft_opp_x(p, opp, before, ev)
+        except Exception:
+            x = None
+        soft = x is not None and x >= SOFT_OPP["x_opp_min"]
+        r["soft_opp"] = {"x_opp": None if x is None else round(x, 4), "min": SOFT_OPP["x_opp_min"], "soft": soft,
+                         "applied": False, "pre_pick": r["pick"], "pre_grade": r["grade"]}
+        if soft and r["pick"] == "UNDER":
+            epp = (r["p_over"] - r["be"]) * 100
+            g, stake = letter_from_edge(epp)
+            r.update({"pick": "OVER", "model_pick": "OVER", "p_pick": r["p_over"], "edge_pp": round(epp, 2),
+                      "grade": g, "model_grade": g, "stake": stake})
+            r["soft_opp"]["applied"] = True
+            note = "Soft opponent: gives up a lot of kills, so Over instead of Under"
+            r["reasons"] = list(r.get("reasons") or []) + [note]
+            r["flag"] = "; ".join(r["reasons"])
+        return r
+
+    def sweep_pred(self):
+        """The walk-forward Bo3 sweep predictor (built once per Grader, from the same ScoutData as the soft-opponent rule)."""
+        if getattr(self, "_sweep_pred", None) is None:
+            from scout_model import DEF, veto_top
+            from scout_sweep import SweepPredictor
+            S = self._scout()
+            self._sweep_pred = SweepPredictor(S, self, {"sweep": {k: v for k, v in SWEEP.items() if k not in ("on", "tag")}},
+                                              veto_top=veto_top, hyper=dict(DEF))
+        return self._sweep_pred
+
+    def best_of(self, team, opp, before="9999"):
+        """Match format from games.json (bo field) for this pair within a day of the match day; 3 when unknown."""
+        import datetime as _dt
+        if not hasattr(self, "_games"):
+            try:
+                import json as _j
+                self._games = _j.load(open("games.json", encoding="utf-8")).get("games") or []
+            except Exception:
+                self._games = []
+        try:
+            d0 = _dt.date.fromisoformat(str(before)[:10])
+        except Exception:
+            d0 = None
+        for g in self._games or []:
+            if not isinstance(g.get("bo"), int):
+                continue
+            if not ((teq(g.get("team1"), team) and teq(g.get("team2"), opp)) or (teq(g.get("team2"), team) and teq(g.get("team1"), opp))):
+                continue
+            if d0 is not None:
+                try:
+                    if abs((_dt.date.fromisoformat(str(g.get("start"))[:10]) - d0).days) > 1:
+                        continue
+                except Exception:
+                    continue
+            return g["bo"]
+        return 3
+
+    def apply_sweep(self, r, names, st, team, opp, before, ev, line, period, p0=None):
+        """Sweep rule on a single or combo result r (mutates), after the soft-opponent rule. Over -> Under when P(team swept) >= p_swept_min,
+        unless a single player passes the map-and-sweep exception. Bo3 only; needs a past-only fit, else r is unchanged."""
+        if not SWEEP.get("on") or not r:
+            return r
+        info = {"p_swept": None, "min": SWEEP["p_swept_min"], "bo": None, "under": False, "exception": False,
+                "pre_pick": r["pick"], "pre_grade": r["grade"]}
+        r["sweep"] = info
+        try:
+            bo = self.best_of(team, opp, before)
+            info["bo"] = bo
+            if bo != 3 or not team or not opp:
+                return r
+            pred = self.sweep_pred().predict(team, opp, before, ev, bo)
+            if not pred:
+                return r
+            info["p_swept"] = round(pred["p_swept"], 4)
+            from scout_sweep import is_sweep_skip, sweep_cfg
+            cfg = sweep_cfg({"sweep": {k: v for k, v in SWEEP.items() if k not in ("on", "tag")}})
+            if r["pick"] != "OVER" or not is_sweep_skip(pred["p_swept"], cfg):
+                return r
+            keep = False
+            if len(names) == 1:
+                from scout_model import DEF, veto_top
+                S = self._scout()
+                p0 = p0 or self.find(names[0], team)
+                vt = veto_top(S.veto(tn(team), tn(opp), str(before)[:10], DEF) or {}, bo)
+                ex = self.sweep_pred().exception(p0, team, str(before)[:10], vt, st, 1 if is_map1(period) else 2, float(line), cfg)
+                info["ex"] = {k: (round(ex[k], 3) if isinstance(ex[k], float) else ex[k])
+                              for k in ("keep", "map_rel", "map_n", "map_ok", "sweep_hit", "sweep_n", "sweep_mean")}
+                keep = bool(ex and ex.get("keep"))
+        except Exception:
+            return r
+        if keep:
+            info["exception"] = True
+            r["reasons"] = list(r.get("reasons") or []) + ["Likely-swept team (P swept %.0f%%) but he is above his average on the likely maps and cleared the line in past swept series: Over kept" % (100 * info["p_swept"])]
+            r["flag"] = "; ".join(r["reasons"])
+            return r
+        pu = 1.0 - r["p_over"]
+        epp = (pu - r["be"]) * 100
+        g, stake = letter_from_edge(epp)
+        r.update({"pick": "UNDER", "model_pick": "UNDER", "p_pick": round(pu, 4), "edge_pp": round(epp, 2),
+                  "grade": g, "model_grade": g, "stake": stake})
+        info["under"] = True
+        r["reasons"] = list(r.get("reasons") or []) + ["Likely-swept team (P swept %.0f%%): Under instead of Over" % (100 * info["p_swept"])]
+        r["flag"] = "; ".join(r["reasons"])
+        return r
+
     def _v1_result(self, mu, line, st, book, odds, reasons=None, period=None, n_players=1):
         """v1 projection + calibrated P(side), edge vs book break-even, letter and stake. New locks only."""
         if line is None or (isinstance(line, float) and math.isnan(line)) or float(line) == 0:
@@ -1464,6 +1611,8 @@ class Grader:
         else:
             r.update({"kd": None, "kpm": empty_kpm, "hsp": empty_hsp})
         r["bait"] = self.bait(p, st, float(line), before, period=period)
+        self.apply_soft_opp(r, p, st, opp, before, ev, book, odds)
+        self.apply_sweep(r, [p.get("name") or ""], st, team or p.get("team"), opp, before, ev, line, period, p0=p)
         apply_grade_cap(r, st, ev=ev, bait=r["bait"], det=det)
         return r
 
@@ -1492,5 +1641,6 @@ class Grader:
         r["n"] = nmin
         r["period"] = period_of(period)
         r["bait"] = False
+        self.apply_sweep(r, names, st, team, opp, before, ev, line, period)
         apply_grade_cap(r, st, ev=ev, bait=False, det=None)
         return r
