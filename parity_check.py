@@ -85,9 +85,9 @@ def run(d, extra, strength=None):
             bad += 1; print("one side None", c, g, j); continue
         if g is None:
             continue
-        # Soft-opponent rule (grader.SOFT_OPP) is Python-only (model.js has no opponent-concession data port yet): for a flipped
+        # Soft-opponent rule (grader.SOFT_OPP) and sweep rule (grader.SWEEP) are Python-only (model.js has no opponent-concession data port yet): for a flipped
         # prop the projection and P(over) must still match, but pick / letter / stake / reasons are expected to differ.
-        sopp = bool((g.get("soft_opp") or {}).get("applied"))
+        sopp = bool((g.get("soft_opp") or {}).get("applied")) or bool((g.get("sweep") or {}).get("under") or (g.get("sweep") or {}).get("exception"))   # sweep rule (grader.SWEEP) is Python-only too
         if sopp:
             soft_cases = globals().setdefault("_SOFT_CASES", [0]); soft_cases[0] += 1
         if abs(g["mu_model"] - j["proj"]) > 0.01 or abs(g["p_over"] - j["p_over"]) > 1e-3 or (not sopp and (g["grade"] != j["grade"] or g["pick"] != j["pick"] or abs((g.get("stake") or 0) - (j.get("stake") or 0)) > 1e-9 or g["reasons"] != j["reasons"] or g["flag"] != j["flag"])) \

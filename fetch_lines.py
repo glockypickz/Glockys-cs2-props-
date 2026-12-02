@@ -163,6 +163,12 @@ def needs_regrade(e):
             return True
     except Exception:
         pass
+    try:   # sweep rule (grader.SWEEP): same, once
+        from grader import SWEEP
+        if SWEEP.get("on") and lock.get("swp") != SWEEP["tag"]:
+            return True
+    except Exception:
+        pass
     try:
         from grader import MODEL_VERSION
         return lock.get("model") != MODEL_VERSION
@@ -201,6 +207,14 @@ def _sopp_tag():
         return None
 
 
+def _swp_tag():
+    try:
+        from grader import SWEEP
+        return SWEEP["tag"] if SWEEP.get("on") else None
+    except Exception:
+        return None
+
+
 def _lock(gr, e, now, regrade=False):
     try:
         st = "hs" if "head" in e["stat"].lower() else "kills" if "kill" in e["stat"].lower() else None
@@ -226,7 +240,11 @@ def _lock(gr, e, now, regrade=False):
                          "hits": g.get("hits"),   # [over, series] vs this line: l5 / l10 / l20 / szn / h2h (single props only)
                          "stake": g.get("stake"),
                          "sopp": _sopp_tag(),
+                         "swp": _swp_tag(),
                          "at": now.isoformat(timespec="seconds"), "stats_updated": STATS_STAMP}
+            sw = g.get("sweep") or {}
+            if sw.get("p_swept") is not None:
+                e["lock"]["sw"] = {"p": sw["p_swept"], "under": bool(sw.get("under")), "ex": bool(sw.get("exception"))}
             cap = g.get("grade_cap") or {}
             if cap.get("applied"):
                 e["lock"]["cap"] = cap.get("reason")

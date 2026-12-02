@@ -70,7 +70,7 @@ class SoftOppLive(unittest.TestCase):
 
     def test_regrade_only_upcoming_unsettled(self):
         tag = grader.SOFT_OPP["tag"]
-        old = {"model": grader.MODEL_VERSION, "rg": fl.REGRADE_TAG, "pick": "UNDER", "grade": "F"}
+        old = {"model": grader.MODEL_VERSION, "rg": fl.REGRADE_TAG, "pick": "UNDER", "grade": "F", "swp": grader.SWEEP["tag"]}
         self.assertTrue(fl.needs_regrade({"lock": dict(old)}))                       # upcoming, no tag: regrade once
         self.assertFalse(fl.needs_regrade({"lock": dict(old, sopp=tag)}))            # already tagged
         self.assertFalse(fl.needs_regrade({"lock": dict(old), "result": {"act": 33}}))   # settled: never
