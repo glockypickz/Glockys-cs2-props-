@@ -203,6 +203,26 @@ class ScoutTests(unittest.TestCase):
         import grader, inspect
         self.assertNotIn("x_opp", inspect.getsource(grader.Grader._v1_result))
 
+    def test_soft_opp_regrades_only_upcoming_shadow_s(self):
+        """Old-tag shadow_s on an upcoming prop is regraded once; started/settled and current-tag entries are untouched."""
+        old = {"model": "shadow-scout-v2", "pick": "UNDER", "grade": "F"}
+        base = {"book": "PrizePicks", "player": "a0", "team": "Alpha", "opponent": "Beta", "stat": "Kills",
+                "start": "2026-10-20T18:00:00Z", "line": 30.5}
+        now = datetime.datetime(2026, 10, 20, 12, tzinfo=datetime.timezone.utc)
+        t0 = datetime.datetime(2026, 10, 20, 18, tzinfo=datetime.timezone.utc)
+        e = dict(base, shadow_s=dict(old))
+        shadow.apply(self.gr, e, now, t0)
+        self.assertNotEqual(e["shadow_s"].get("model"), "shadow-scout-v2")
+        cur = dict(e["shadow_s"]); mark = dict(cur, marker=1); e2 = dict(base, shadow_s=mark)
+        shadow.apply(self.gr, e2, now, t0)
+        self.assertEqual(e2["shadow_s"], mark)                       # already on the current tag: left alone
+        e3 = dict(base, shadow_s=dict(old), result={"act": 33.0})    # settled: never regraded
+        shadow.apply(self.gr, e3, now, t0)
+        self.assertEqual(e3["shadow_s"], old)
+        e4 = dict(base, shadow_s=dict(old))                          # started: apply() returns before touching it
+        shadow.apply(self.gr, e4, t0, t0)
+        self.assertEqual(e4["shadow_s"], old)
+
     def test_shadow_s_never_touches_lock(self):
         e = {"book": "PrizePicks", "player": "a0", "team": "Alpha", "opponent": "Beta", "stat": "Kills",
              "start": "2026-10-20T18:00:00Z", "line": 30.5,
