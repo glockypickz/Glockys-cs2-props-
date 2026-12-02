@@ -136,6 +136,63 @@ def known_event_types():
         return {}
 
 
+def listed_maps(m):
+    """Real map names bo3.gg lists for a match, in map-number order (empty until the veto is published).
+    A gap (Map 1 unknown but Map 2 listed) stops the list, so index 0 is always Map 1."""
+    by = {}
+    for g in m.get("games") or []:
+        nm = str(g.get("map_name") or "").strip()
+        if nm.lower().startswith("de_"):
+            nm = nm[3:]
+        if not nm or nm.lower() in ("tba", "tbd", "default", "unknown"):
+            continue
+        try:
+            by[int(g.get("number"))] = nm[0].upper() + nm[1:]
+        except (TypeError, ValueError):
+            continue
+    out = []
+    for n in range(1, 6):
+        if n not in by:
+            break
+        out.append(by[n])
+    return out
+
+
+MATCH_MAPS_FILE = "match_maps.json"
+MATCH_MAPS_KEEP_DAYS = 45
+
+
+def save_match_maps(games, now):
+    """Remember listed maps per match with the first time we saw each map (match_maps.json, committed with games.json).
+    The grader reads it as confirmed maps; first_seen shows whether the maps were out before a prop was locked."""
+    try:
+        old = json.load(open(MATCH_MAPS_FILE, encoding="utf-8")).get("matches") or []
+    except Exception:
+        old = []
+    by = {str(r.get("id")): r for r in old if r.get("id") is not None}
+    stamp = now.isoformat(timespec="seconds")
+    for g in games:
+        mp = g.get("maps") or []
+        if not mp:
+            continue
+        r = by.setdefault(str(g["id"]), {"id": g["id"], "t1": g["team1"], "t2": g["team2"], "start": g["start"],
+                                          "bo": g.get("bo"), "maps": [], "seen": [], "src": "bo3"})
+        r["start"] = g["start"]
+        for i, nm in enumerate(mp):
+            if i < len(r["maps"]):
+                if r["maps"][i] != nm:   # corrected listing: keep the new name, restamp it
+                    r["maps"][i], r["seen"][i] = nm, stamp
+                continue
+            r["maps"].append(nm)
+            r["seen"].append(stamp)
+    cut = (now - datetime.timedelta(days=MATCH_MAPS_KEEP_DAYS)).isoformat()
+    rows = sorted((r for r in by.values() if str(r.get("start") or "") >= cut), key=lambda r: str(r.get("start")))
+    json.dump({"note": "Maps bo3.gg listed per match (map-number order) and when each was first seen (UTC). "
+                       "Written by update_games.py; read by the grader as confirmed maps.",
+               "matches": rows}, open(MATCH_MAPS_FILE, "w"), separators=(",", ":"), ensure_ascii=False)
+    return sum(1 for r in rows if r["maps"])
+
+
 async def fill_streams(session, jobs):
     """jobs: list of (game dict, slug). Fetches match detail and sets game['streams']."""
     sem = asyncio.Semaphore(STREAM_CONCURRENCY)
@@ -199,6 +256,9 @@ async def main():
                 ev = _ev(tour.get("event_type")) or evmap.get(str(tour.get("id")))
                 if ev:
                     g["ev"] = ev
+                mp = listed_maps(m)
+                if mp:
+                    g["maps"] = mp   # map names bo3.gg already lists (veto done), in map-number order
                 games.append(g)
                 slug = m.get("slug")
                 # List payload only has stream names; live matches and any row with stream names get a detail fetch.
@@ -211,6 +271,10 @@ async def main():
         return print("no games returned, keeping the old games.json")
     out = {"updated": now.isoformat(timespec="seconds"), "games": games}
     json.dump(out, open("games.json", "w"), separators=(",", ":"), ensure_ascii=False)
+    try:
+        print("match_maps.json:", save_match_maps(games, now), "matches with listed maps")
+    except Exception as e:
+        print("match_maps.json not updated:", e)
     nstream = sum(1 for g in games if g["streams"])
     print("wrote games.json:", len(games), "games,", sum(g["status"] == "live" for g in games), "live,",
           nstream, "with streams")

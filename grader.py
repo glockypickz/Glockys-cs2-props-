@@ -41,7 +41,7 @@ PARAMS = {"m": 100, "half_life": 8, "n_max": 200, "m_team": 1500, "elo_k": 16, "
           "w_l5": 0.1, "w_l10": 0.05, "w_l20": 0.05, "w_szn": 0.05, "w_kd": 0.1, "k_kd": 40.0,
           "w_hs5": 0.3, "w_hs10": 0.2, "w_hs20": 0.15, "w_hsszn": 0.1,
           "w_khs5": 0.1, "w_khs10": 0.05, "w_khs15": 0.025, "w_khsszn": 0.0, "k_hsp": 30.0, "w_hkd": -0.1,
-          "lan_data": 1, "lan_k": 5.0, "lan_adr_min": 3, "map_data": 1, "map_k": 5.0}
+          "lan_data": 1, "lan_k": 5.0, "lan_adr_min": 3, "map_data": 1, "map_k": 5.0, "veto_v2": 0}
 # LAN data (owner, Nov 24): when the match is LAN, every v1 input (L10, season, h2h, same tier, L3, ADR nudge) is computed from
 #   the player's LAN series only (Map 1 scope: LAN Map 1s), same weights. Thin samples are blended with the overall value:
 #   L10 / L3: the n LAN series fill n of the 10 / 3 slots, overall fills the rest: (n * LAN + (N - n) * overall) / N.
@@ -53,6 +53,9 @@ PARAMS = {"m": 100, "half_life": 8, "n_max": 200, "m_team": 1500, "elo_k": 16, "
 #   names, TBA ignored), use those. Otherwise the expected map average uses scout veto full-pool weights (both teams'
 #   recent map shares). Map 1 uses one map average; Maps 1-2 is the sum of two (known maps) or 2 x the expected
 #   per-map average (veto). map_data 0 = off. Letters stay the v1e edge scale; LAN kills and bait caps unchanged.
+# veto_v2 (map_veto.py, off = 0): expected-map weights from the simulated veto (real picks / bans + Maps 1-2 history,
+#   LAN / online history). Better map prediction in backtest_veto.py, but the walk-forward hit rate of this shrink did not
+#   improve with it (or even with the actual maps), so it stays off until the owner decides.
 # Kill-model form inputs (kills props only; series before the match only; tuned by backtest.py --tune-form):
 #   w_l5 / w_l10 / w_l20 / w_szn: the per-round kill rate moves toward the player's raw rate over his last 5 / 10 / 20
 #           series / this season: rate += w * (window rate - rate). 0 = not used.
@@ -1218,7 +1221,7 @@ class Grader:
         if adr_used:
             adr_mult = max(0.95, min(1.05, 1 + 0.5 * (adr5 / adrc - 1)))
             proj *= adr_mult
-        mb = self.map_blend(p, st, opp, before, period, maps) if self.P.get("map_data") else None
+        mb = self.map_blend(p, st, opp, before, period, maps, ev) if self.P.get("map_data") else None
         if mb and mb.get("avg") is not None and mb.get("n"):
             k = float(self.P.get("map_k") or 5.0)
             mb = dict(mb)
@@ -1295,8 +1298,12 @@ class Grader:
         return self._scout_data
 
     def confirmed_maps(self, team, opp, start, days=1):
-        """Known maps for this team pair (completed veto or listed map names). TBA rows are omitted."""
+        """Known maps for this team pair (completed veto or listed map names). TBA rows are omitted.
+        Sources: match_maps.json (bo3.gg listed maps, saved every ~10 min by update_games.py), games.json "maps", and
+        team_strength.json match_maps (Cito). Set use_confirmed = False for backtests (those files hold played maps)."""
         import datetime as _dt
+        if not getattr(self, "use_confirmed", True):
+            return []
         day = str(start or "")[:10]
         if not day or not team or not opp:
             return []
@@ -1304,8 +1311,22 @@ class Grader:
             d0 = _dt.date.fromisoformat(day)
         except Exception:
             return []
+        if not hasattr(self, "_mm_rows"):
+            rows = []
+            try:
+                import json as _j
+                rows += _j.load(open("match_maps.json", encoding="utf-8")).get("matches") or []
+            except Exception:
+                pass
+            try:
+                import json as _j
+                rows += [{"t1": g.get("team1"), "t2": g.get("team2"), "start": g.get("start"), "maps": g.get("maps")}
+                         for g in (_j.load(open("games.json", encoding="utf-8")).get("games") or []) if g.get("maps")]
+            except Exception:
+                pass
+            self._mm_rows = rows
         best, best_dt = [], None
-        for r in (self.S or {}).get("match_maps") or []:
+        for r in list(self._mm_rows) + list((self.S or {}).get("match_maps") or []):
             if not ((teq(r.get("t1"), team) and teq(r.get("t2"), opp)) or (teq(r.get("t2"), team) and teq(r.get("t1"), opp))):
                 continue
             try:
@@ -1316,7 +1337,7 @@ class Grader:
             if dt > days:
                 continue
             maps = [norm_map(x) for x in (r.get("maps") or []) if norm_map(x)]
-            if maps and (best_dt is None or dt < best_dt):
+            if maps and (best_dt is None or dt < best_dt or (dt == best_dt and len(maps) > len(best))):
                 best, best_dt = maps, dt
         return best
 
@@ -1338,11 +1359,48 @@ class Grader:
             return None, 0
         return sum(vals) / len(vals), len(vals)
 
-    def veto_weights(self, team, opp, before):
-        """Scout veto full-pool weights (sum to 1), or {} if none. Logs before `before` only."""
+    def _veto_model(self):
+        if getattr(self, "_vm", None) is None:
+            from map_veto import VetoModel, load_vetoes
+            self._vm = VetoModel(self._scout(), load_vetoes())
+        return self._vm
+
+    def _games_rows(self):
+        if not hasattr(self, "_games"):
+            try:
+                import json as _j
+                self._games = _j.load(open("games.json", encoding="utf-8")).get("games") or []
+            except Exception:
+                self._games = []
+        return self._games
+
+    def veto_weights(self, team, opp, before, period=None, ev=None, bo=None):
+        """Map weights (sum to 1) the per-map shrink uses, or {} if none. Logs before `before` only.
+        veto_v2 (map_veto.py): simulated veto from real picks / bans + Maps 1-2 history, LAN / online history for LAN /
+        online matches; Map 1 props get the Map 1 slot chances, Maps 1-2 props the Map 1 + Map 2 chances.
+        Off: the scout full-pool shares (old)."""
+        D = str(before or "9999")[:10] or "9999"
+        if self.P.get("veto_v2"):
+            try:
+                from map_veto import match_order
+                g = self._games_rows()
+                if bo is None:
+                    bo = 3
+                    for x in g:
+                        if ((teq(x.get("team1"), team) and teq(x.get("team2"), opp)) or (teq(x.get("team2"), team) and teq(x.get("team1"), opp))) \
+                                and isinstance(x.get("bo"), int):
+                            bo = x["bo"]
+                            break
+                pr = self._veto_model().predict(team, opp, D, bo, ev, order=match_order(g, team, opp, D))
+                w = (pr["slots"].get(1) if is_map1(period) else pr["w12"]) or {}
+                tw = sum(w.values())
+                if tw > 0:
+                    return {m: v / tw for m, v in w.items() if v > 0}
+            except Exception:
+                pass
         try:
             from scout_model import DEF
-            return self._scout().veto(tn(team), tn(opp) if opp else None, str(before or "9999")[:10] or "9999", DEF) or {}
+            return self._scout().veto(tn(team), tn(opp) if opp else None, D, DEF) or {}
         except Exception:
             return {}
 
@@ -1364,7 +1422,7 @@ class Grader:
             return None, 0, 0
         return num / den, int(round(nsum / used)), used
 
-    def map_blend(self, p, st, opp, before="9999", period=None, maps=None):
+    def map_blend(self, p, st, opp, before="9999", period=None, maps=None, ev=None):
         """Target average the v1 projection shrinks toward, plus the source (known maps or veto weights)."""
         team = p.get("team")
         known = [norm_map(x) for x in (maps or []) if norm_map(x)]
@@ -1384,7 +1442,7 @@ class Grader:
                 pieces.append(a)
                 ns.append(n)
             if len(pieces) == 1:
-                ev, en, _ = self.expected_map_avg(p, st, self.veto_weights(team, opp, before), before)
+                ev, en, _ = self.expected_map_avg(p, st, self.veto_weights(team, opp, before, period, ev), before)
                 if ev is not None:
                     pieces.append(ev)
                     ns.append(en or ns[0])
@@ -1394,7 +1452,7 @@ class Grader:
             if len(pieces) == 1:
                 return {"avg": pieces[0] * 2, "n": ns[0], "src": "known", "maps": known[:1], "weights": None}
             return {"avg": None, "n": 0, "src": "known", "maps": known, "weights": None}
-        w = self.veto_weights(team, opp, before)
+        w = self.veto_weights(team, opp, before, period, ev)
         per, n, used = self.expected_map_avg(p, st, w, before)
         if per is None:
             return {"avg": None, "n": 0, "src": "veto", "maps": [], "weights": w}
