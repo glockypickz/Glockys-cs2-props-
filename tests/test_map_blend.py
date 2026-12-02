@@ -190,7 +190,8 @@ class RegradeRule(unittest.TestCase):
         e = {"lock": {"model": "v1e", "rg": fl.REGRADE_TAG, "proj": 10}, "start": "2026-12-01T12:00:00Z"}
         self.assertEqual(fl.REGRADE_TAG, "h2h-2")
         self.assertTrue(fl.needs_regrade(e))
-        e2 = {"lock": {"model": MODEL_VERSION, "rg": fl.REGRADE_TAG, "proj": 10}}
+        from grader import SOFT_OPP
+        e2 = {"lock": {"model": MODEL_VERSION, "rg": fl.REGRADE_TAG, "proj": 10, "sopp": SOFT_OPP["tag"]}}
         self.assertFalse(fl.needs_regrade(e2))
         settled = {"lock": {"model": "v1e", "rg": fl.REGRADE_TAG}, "result": {"act": 12}}
         self.assertFalse(fl.needs_regrade(settled))

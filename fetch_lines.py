@@ -157,6 +157,12 @@ def needs_regrade(e):
     lock = e["lock"]
     if lock.get("rg") != REGRADE_TAG:
         return True
+    try:   # soft-opponent rule (grader.SOFT_OPP): an unstarted, unsettled lock without its tag is regraded once
+        from grader import SOFT_OPP
+        if SOFT_OPP.get("on") and lock.get("sopp") != SOFT_OPP["tag"]:
+            return True
+    except Exception:
+        pass
     try:
         from grader import MODEL_VERSION
         return lock.get("model") != MODEL_VERSION
@@ -187,6 +193,14 @@ def try_lock(gr, e, now, t0):
 REGRADE_TAG = "h2h-2"   # bump to regrade every not-yet-started prop once more (the grader changed); started props are never touched
 
 
+def _sopp_tag():
+    try:
+        from grader import SOFT_OPP
+        return SOFT_OPP["tag"] if SOFT_OPP.get("on") else None
+    except Exception:
+        return None
+
+
 def _lock(gr, e, now, regrade=False):
     try:
         st = "hs" if "head" in e["stat"].lower() else "kills" if "kill" in e["stat"].lower() else None
@@ -211,6 +225,7 @@ def _lock(gr, e, now, regrade=False):
                          "reasons": g["reasons"], "flag": g.get("flag", ""), "model": g["model"], "odds": e.get("odds"),
                          "hits": g.get("hits"),   # [over, series] vs this line: l5 / l10 / l20 / szn / h2h (single props only)
                          "stake": g.get("stake"),
+                         "sopp": _sopp_tag(),
                          "at": now.isoformat(timespec="seconds"), "stats_updated": STATS_STAMP}
             cap = g.get("grade_cap") or {}
             if cap.get("applied"):

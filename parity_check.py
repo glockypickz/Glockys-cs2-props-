@@ -85,7 +85,12 @@ def run(d, extra, strength=None):
             bad += 1; print("one side None", c, g, j); continue
         if g is None:
             continue
-        if abs(g["mu_model"] - j["proj"]) > 0.01 or abs(g["p_over"] - j["p_over"]) > 1e-3 or g["grade"] != j["grade"] or g["pick"] != j["pick"] or abs((g.get("stake") or 0) - (j.get("stake") or 0)) > 1e-9 or g["reasons"] != j["reasons"] or g["flag"] != j["flag"] \
+        # Soft-opponent rule (grader.SOFT_OPP) is Python-only (model.js has no opponent-concession data port yet): for a flipped
+        # prop the projection and P(over) must still match, but pick / letter / stake / reasons are expected to differ.
+        sopp = bool((g.get("soft_opp") or {}).get("applied"))
+        if sopp:
+            soft_cases = globals().setdefault("_SOFT_CASES", [0]); soft_cases[0] += 1
+        if abs(g["mu_model"] - j["proj"]) > 0.01 or abs(g["p_over"] - j["p_over"]) > 1e-3 or (not sopp and (g["grade"] != j["grade"] or g["pick"] != j["pick"] or abs((g.get("stake") or 0) - (j.get("stake") or 0)) > 1e-9 or g["reasons"] != j["reasons"] or g["flag"] != j["flag"])) \
                 or g["hits"] != j["hits"] or abs(g["p_hr"] - j["p_hr"]) > 1e-4 or bool(g.get("bait")) != bool(j.get("bait")) \
                 or (g["kd"] is None) != (j["kd"] is None) or (g["kd"] is not None and abs(g["kd"] - j["kd"]) > 1e-3) \
                 or any((g["kpm"][k] is None) != (j["kpm"][k] is None) or (g["kpm"][k] is not None and abs(g["kpm"][k] - j["kpm"][k]) > 0.01) for k in g["kpm"]) \
@@ -93,6 +98,7 @@ def run(d, extra, strength=None):
             bad += 1
             if bad < 10:
                 print("MISMATCH", c, {k: g[k] for k in ("mu_model", "p_over", "grade", "pick", "reasons", "hits", "p_hr", "bait")}, j)
+    print("soft-opponent flips skipped for pick/letter/reasons compare: %d" % globals().get("_SOFT_CASES", [0])[0])
     print("parity (strength %s, param overrides %s): %d cases, %d mismatches, LAN-data grades %d, grades %s" % (strength or "none", extra, len(cases), bad,
           sum(1 for j in js["out"] if j and j["lan"]),
           dict(__import__("collections").Counter(j["grade"] for j in js["out"] if j))))
