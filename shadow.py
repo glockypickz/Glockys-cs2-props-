@@ -146,10 +146,10 @@ def apply(gr, e, now, t0):
 
 
 # Shadow S (e["shadow_s"]): Scout-style factor projection (scout_model.py, coefficients in scout_params.json,
-# model tag shadow-scout-v3-opp): kills per round (recency-weighted + season + head-to-head) x expected rounds x maps,
+# model tag shadow-scout-v3-sweep): kills per round (recency-weighted + season + head-to-head) x expected rounds x maps,
 # then the opponent adjustment and the player-specific blowout-KPR factor (b_blowp; b_blow and Elo KPR stay off).
 # Headshots = that x his headshots per kill. Pick is Over when the unrounded projection is at or
-# above the line, Under when below (a tie is Over), not the live residual-probability pick.
+# above the line, Under when below (a tie is Over), not the live residual-probability pick. Soft opponent: always Over. Sweep skip: an Over on a team with P(swept) >= 0.30 is a no-pick (skip wins over soft-opponent).
 # Letters use a Scout-only logistic z-score P(side) vs book break-even, then the existing C+ caps. Saved once
 # before the start with a "what moved it" list and the likely maps (veto estimate, context only).
 # Never changes the live lock, pick or letter. A saved shadow_s on an older Scout tag is regraded once while the prop is still
@@ -168,8 +168,8 @@ def _scout(gr):
 
 def _s_stale(e):
     """True when an UPCOMING prop carries a shadow_s from an older Scout tag: it is regraded once with the current tag
-    (soft-opponent rule, shadow-scout-v3-opp). apply() only runs before the start; a settled prop is never touched,
-    and an entry already on the current tag, or a skipped one, is left as is."""
+    (shadow-scout-v3-sweep). apply() only runs before the start; a settled prop is never touched,
+    and an entry already on the current tag, or a skipped one (ungradeable, not a sweep no-pick), is left as is."""
     s = e.get("shadow_s")
     if not s or e.get("result") or s.get("skipped") or not s.get("model"):
         return False

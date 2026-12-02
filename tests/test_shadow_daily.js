@@ -46,7 +46,21 @@ test('works with no history', () => {
   const z = M.shadowDaily(null, 'shadow_s', CT, NOW);
   assert.deepEqual([z.days.length, z.total.n], [0, 0]);
 });
+test('sweep no-picks (null pick) are left out of the daily Scout record', () => {
+  const H2 = [
+    e('2026-11-25T08:00:00Z', { s: { pick: 'OVER', line: 13.5, grade: 'F' } }),
+    e('2026-11-25T08:00:00Z', { s: { pick: null, grade: 'no pick', sweep_skip: true, line: 13.5, p_swept: 0.4 } }),
+  ];
+  const D2 = M.shadowDaily(H2, 'shadow_s', CT, NOW);
+  assert.equal(D2.total.n, 1);
+  assert.equal(D2.total.w, 1);
+});
+test('the Shadow tab has a sweep-skip tracker', () => {
+  const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8');
+  assert.match(app, /Shadow S · sweep skips/);
+});
 test('the helper is wired into the Shadow tab', () => {
+
   const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8');
   assert.match(app, /GPModel\.shadowDaily\(HIST,'shadow_s',cday,NOW\(\),\{maps12Only:true\}\)/);
   assert.match(app, /Shadow S \(Scout\) · hit rate by day/);
@@ -73,5 +87,5 @@ test('without the option nothing changes (other callers keep Map 1)', () => {
 });
 test('the Scout record block in the Shadow tab skips Map 1 props', () => {
   const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8');
-  assert.match(app, /var sAll=\[\],sUp=0;[^\n]*if\(x\.skipped\)|var x=e\.shadow_s;if\(!x\|\|x\.skipped\)return;if\(GPModel\.isMap1Period\(e\.period\)\)return;/);
+  assert.match(app, /var sAll=\[\],sUp=0;[^\n]*if\(!x\|\|x\.skipped\|\|!x\.pick\)return;if\(GPModel\.isMap1Period\(e\.period\)\)return;/);
 });

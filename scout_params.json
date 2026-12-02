@@ -1,5 +1,5 @@
 {
- "model": "shadow-scout-v3-opp",
+ "model": "shadow-scout-v3-sweep",
  "fit_window": [
   "2026-08-01",
   "2026-11-17"
@@ -90,5 +90,14 @@
    "2026-11-24"
   ],
   "note": "Against an opponent whose x_opp (log of his deaths per player-round vs the average of the teams the player faced) is at or above x_opp_min (80th percentile over settled singles before 2026-11-24), Shadow S picks Over instead of Under. Projection unchanged. Existing saved shadow_s entries are not regraded."
+ },
+ "sweep": {
+  "p_swept_min": 0.3,
+  "rule": "skip",
+  "min_train": 200,
+  "l2": 1.0,
+  "p20_prior": 0.585,
+  "sweep_prior": 0.29,
+  "note": "Walk-forward Bo3 predictor (Elo, form, historical sweep rates, likely-map win rates, LAN/online, h2h) fit on completed series strictly before the match day. When P(the player's team is swept 0-2) is at or above p_swept_min, an Over is a no-pick (not flipped to Under). The skip wins if the soft-opponent rule would also have made it Over. Projection unchanged. Combos on that team are included. Not applied to Bo1/Bo5. Existing saved shadow_s entries are not regraded except an upcoming prop on an older Scout tag, once."
  }
 }
