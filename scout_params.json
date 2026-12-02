@@ -1,5 +1,5 @@
 {
- "model": "shadow-scout-v2",
+ "model": "shadow-scout-v3-opp",
  "fit_window": [
   "2026-08-01",
   "2026-11-17"
@@ -81,5 +81,14 @@
    "b": 0.186556
   },
   "note": "Scout P(over) = sigmoid(a + b * (mu-line)/sd), sd by stat and period. Fitted on reconstructed Shadow S projections vs settled singles with start 2026-11-13 to 2026-11-24 (exclusive). Map 1 sd from pre-test first-map residuals (no book lines in that window). Letters use edge = P(chosen side)-BE and the same GRADE_SCALE as live, then C+ caps. Live residual_probs is not used."
+ },
+ "soft_opp": {
+  "x_opp_min": 0.0162,
+  "rule": "over",
+  "fit_window": [
+   "2026-11-13",
+   "2026-11-24"
+  ],
+  "note": "Against an opponent whose x_opp (log of his deaths per player-round vs the average of the teams the player faced) is at or above x_opp_min (80th percentile over settled singles before 2026-11-24), Shadow S picks Over instead of Under. Projection unchanged. Existing saved shadow_s entries are not regraded."
  }
 }

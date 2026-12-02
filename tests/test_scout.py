@@ -74,8 +74,8 @@ class ScoutTests(unittest.TestCase):
     def test_owner_rules(self):
         cfg = SM.load_params()
         self.assertIsNotNone(cfg, "scout_params.json missing")
-        self.assertEqual(SM.MODEL, "shadow-scout-v2")
-        self.assertEqual(cfg["model"], "shadow-scout-v2")
+        self.assertEqual(SM.MODEL, "shadow-scout-v3-opp")
+        self.assertEqual(cfg["model"], "shadow-scout-v3-opp")
         self.assertGreater(cfg["hyper"]["w_szn"], 0)          # season window always counts
         self.assertGreater(cfg["hyper"]["w_h2h"], 0)
         # one prior meeting is enough for head-to-head
@@ -185,6 +185,24 @@ class ScoutTests(unittest.TestCase):
         self.assertEqual(fetch_lines.REGRADE_TAG, "h2h-2")
         self.assertEqual(grader.MODEL_VERSION, "v1f")
 
+    def test_soft_opponent_rule_is_scout_only(self):
+        """Soft opponent (x_opp >= x_opp_min) -> Shadow S picks Over, never Under. Projection and live grader unchanged."""
+        T = SM.soft_opp()["x_opp_min"]
+        self.assertEqual(SM.pick_from_proj(20.0, 30.5), "UNDER")
+        self.assertEqual(SM.pick_from_proj(20.0, 30.5, T - 0.001), "UNDER")
+        self.assertEqual(SM.pick_from_proj(20.0, 30.5, T), "OVER")
+        self.assertEqual(SM.pick_from_proj(20.0, 30.5, T + 0.1), "OVER")
+        self.assertEqual(SM.pick_from_proj(40.0, 30.5, T + 0.1), "OVER")
+        self.assertEqual(SM.pick_from_proj(20.0, 30.5, None), "UNDER")   # combos / unknown opponent: unchanged
+        r = SM.scout_result(20.0, 30.5, "kills", "PrizePicks", None, period="Maps 1-2", x_opp=T + 0.05)
+        self.assertEqual(r["pick"], "OVER")
+        self.assertTrue(r["soft_opp"])
+        r2 = SM.scout_result(20.0, 30.5, "kills", "PrizePicks", None, period="Maps 1-2", x_opp=T - 0.05)
+        self.assertEqual(r2["pick"], "UNDER")
+        self.assertFalse(r2.get("soft_opp"))
+        import grader, inspect
+        self.assertNotIn("x_opp", inspect.getsource(grader.Grader._v1_result))
+
     def test_shadow_s_never_touches_lock(self):
         e = {"book": "PrizePicks", "player": "a0", "team": "Alpha", "opponent": "Beta", "stat": "Kills",
              "start": "2026-10-20T18:00:00Z", "line": 30.5,
@@ -197,7 +215,7 @@ class ScoutTests(unittest.TestCase):
         s = e.get("shadow_s")
         self.assertIsNotNone(s)
         if not s.get("skipped"):
-            self.assertEqual(s["model"], "shadow-scout-v2")
+            self.assertEqual(s["model"], "shadow-scout-v3-opp")
             self.assertIn(s["grade"], ("A+", "A", "B+", "B", "C+", "C", "D", "F"))
             self.assertTrue(s["steps"])
         first = copy.deepcopy(s)

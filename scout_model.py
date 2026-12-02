@@ -363,7 +363,7 @@ def features(S, p, team, opp, D, period=None, ev=None, P=None, bo=3):
 
 
 FACTORS = ("lan", "opp", "maps", "mapr", "elo", "maps_pool", "mapr_pool", "blow", "blowp")
-MODEL = "shadow-scout-v2"
+MODEL = "shadow-scout-v3-opp"
 PARAMS_FILE = "scout_params.json"
 
 
@@ -461,13 +461,36 @@ def scout_p_over(mu, line, st="kills", period=None, calib=None):
     return 1.0 / (1.0 + math.exp(-x))
 
 
-def pick_from_proj(mu, line):
-    """Simple Shadow S pick, same rule as the out-of-sample backtest: Over when the
-    unrounded projection is at or above the line, Under when it is below. A tie is Over."""
+# Soft-opponent rule (owner, Dec 1): when the opponent gives up a lot of kills the Scout never picks Under, it picks Over.
+# "Gives up a lot" = x_opp = log(opponent's deaths per player-round / the average of the teams he faced) at or above
+# SOFT_OPP_DEF["x_opp_min"], the 80th percentile of x_opp over settled singles before 2026-11-24 (scout_params.json soft_opp).
+SOFT_OPP_DEF = {"x_opp_min": 0.0162, "rule": "over"}
+
+
+def soft_opp(cfg=None):
+    """Soft-opponent settings from scout_params.json, else SOFT_OPP_DEF."""
+    if cfg is None:
+        cfg = load_params() or {}
+    return dict(SOFT_OPP_DEF, **((cfg or {}).get("soft_opp") or {}))
+
+
+def is_soft_opp(x_opp, soft=None):
+    soft = soft or SOFT_OPP_DEF
+    try:
+        return x_opp is not None and float(x_opp) >= float(soft.get("x_opp_min", SOFT_OPP_DEF["x_opp_min"]))
+    except (TypeError, ValueError):
+        return False
+
+
+def pick_from_proj(mu, line, x_opp=None, soft=None):
+    """Simple Shadow S pick, same rule as the out-of-sample backtest: Over when the unrounded projection is at
+    or above the line, Under when it is below. A tie is Over. Against a soft opponent (is_soft_opp) it is always Over."""
+    if x_opp is not None and is_soft_opp(x_opp, soft):
+        return "OVER"
     return "OVER" if float(mu) >= float(line) else "UNDER"
 
 
-def scout_result(mu, line, st, book, odds, period=None, n_players=1, ev=None, bait=False, calib=None):
+def scout_result(mu, line, st, book, odds, period=None, n_players=1, ev=None, bait=False, calib=None, x_opp=None, soft=None):
     """Shadow S letter and pick. Used only by ScoutGrader.grade_entry.
 
     Pick is pick_from_proj (simple mu-vs-line rule). P(side) is the Scout logistic
@@ -477,7 +500,7 @@ def scout_result(mu, line, st, book, odds, period=None, n_players=1, ev=None, ba
     """
     if line is None or (isinstance(line, float) and (line != line)) or float(line) == 0:
         return None
-    pick = pick_from_proj(mu, line)
+    pick = pick_from_proj(mu, line, x_opp, soft)
     po = scout_p_over(mu, line, st, period, calib)
     p_pick = po if pick == "OVER" else (1.0 - po)
     be = break_even(book, odds)
@@ -486,6 +509,8 @@ def scout_result(mu, line, st, book, odds, period=None, n_players=1, ev=None, ba
     r = {"grade": g, "pick": pick, "stake": stake,
          "p_over": round(po, 4), "p_push": 0.0, "p_pick": round(p_pick, 4),
          "be": round(be, 4), "edge_pp": round(epp, 2)}
+    if pick == "OVER" and float(mu) < float(line):
+        r["soft_opp"] = True   # the soft-opponent rule flipped an Under to Over
     apply_grade_cap(r, st, ev=ev, bait=bool(bait), det=None)
     return r
 
@@ -560,14 +585,15 @@ class ScoutGrader:
             p0 = self.gr.find(names[0], team)
             if p0:
                 bait = self.gr.bait(p0, st, line, day, period=e.get("period"))
+        xo = f0.get("x_opp") if (len(names) == 1 and f0 is not None) else None
         r = scout_result(mu, line, st, e.get("book"), e.get("odds"),
                          period=e.get("period"), n_players=len(names), ev=ev, bait=bait,
-                         calib=letter_calib(self.cfg))
+                         calib=letter_calib(self.cfg), x_opp=xo, soft=soft_opp(self.cfg))
         if not r:
             return {"skipped": "no grade for line"}
         out = {"model": MODEL, "line": line, "proj": round(mu, 1), "edge": round(mu - line, 1),
                "edge_pct": round((mu - line) / line, 4) if line else None, "grade": r["grade"], "pick": r["pick"],
-               "p_pick": r.get("p_pick"), "edge_pp": r.get("edge_pp"),
+               "p_pick": r.get("p_pick"), "edge_pp": r.get("edge_pp"), "soft_opp": bool(r.get("soft_opp")),
                "period": "Map 1" if is_map1(e) else "Maps 1-2", "ev": ev}
         if len(names) == 1:
             f = f0
