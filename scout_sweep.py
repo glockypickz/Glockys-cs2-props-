@@ -4,6 +4,12 @@ Fits two ridge logistics on completed best-of-3 series dated strictly before the
 match day: P(the series is 2-0) and P(the player's team is the sweeper | 2-0).
 P(team is swept) = P(2-0) * (1 - P(team sweeps | 2-0)).
 
+When that probability is at or above p_swept_min, Shadow S picks Under.
+Exception: a player who is above his own average on the likely maps and who
+has cleared today's line often enough in past series where his team was swept
+keeps the Over. Both checks use only maps and series dated before the match
+day, with sample minimums.
+
 Every input (Elo, recent form, historical sweep rates, likely-map win rates,
 LAN/online, head-to-head) is taken from maps and series before that day.
 Coefficients are refit from those earlier series only and cached by day.
@@ -17,7 +23,7 @@ from grader import tn, winp
 # do not leak the test window's 2-0 rate.
 DEF = {
     "p_swept_min": 0.30,
-    "rule": "skip",
+    "rule": "under",
     "min_train": 200,
     "min_sweep_train": 40,
     "l2": 1.0,
@@ -27,6 +33,14 @@ DEF = {
     "hist_k": 10.0,
     "h2h_k": 3.0,
     "map_k": 10.0,
+    # Exception: keep Over when the player is above his own average on the likely
+    # maps AND has cleared today's line often enough in past series where his team
+    # was swept. Thresholds from a grid on Nov 13-23 and Nov 24-Dec 2; past data only.
+    "map_nmin": 5,
+    "map_need": 2,
+    "map_rel_min": 0.03,
+    "sweep_nmin": 5,
+    "sweep_hit_min": 0.50,
 }
 
 
@@ -36,7 +50,7 @@ def sweep_cfg(cfg=None):
 
 
 def is_sweep_skip(p_swept, cfg=None):
-    """True when an Over should be a no-pick: P(team is swept) is at or above the cutoff."""
+    """True when P(the player's team is swept 0-2) is at or above the cutoff."""
     cfg = cfg or DEF
     try:
         return p_swept is not None and float(p_swept) >= float(cfg.get("p_swept_min", DEF["p_swept_min"]))
@@ -175,7 +189,15 @@ class SweepPredictor:
         self.hyper = hyper or {}
         self.series = build_series(S, getattr(gr, "players", None))
         self._hist = collections.defaultdict(list)  # team -> (date, won, swept_for, swept_against, opp, is_20)
+        self._series_mids = collections.defaultdict(list)  # team -> (date, mid)
+        self._swept_mids = collections.defaultdict(list)   # team -> (date, mid) when that team was swept
         for r in self.series:
+            self._series_mids[r["a"]].append((r["date"], r["mid"]))
+            self._series_mids[r["b"]].append((r["date"], r["mid"]))
+            if r["outcome"] == "b20":
+                self._swept_mids[r["a"]].append((r["date"], r["mid"]))
+            elif r["outcome"] == "a20":
+                self._swept_mids[r["b"]].append((r["date"], r["mid"]))
             for t, o, won in ((r["a"], r["b"], r["a_won"]), (r["b"], r["a"], not r["a_won"])):
                 swept_for = (r["outcome"] == "a20" and t == r["a"]) or (r["outcome"] == "b20" and t == r["b"])
                 swept_ag = (r["outcome"] == "b20" and t == r["a"]) or (r["outcome"] == "a20" and t == r["b"])
@@ -298,3 +320,82 @@ class SweepPredictor:
         p_sweep = p20 * p_side
         p_swept = p20 * (1.0 - p_side)
         return {"p_20": p20, "p_sweep": p_sweep, "p_swept": p_swept, "pw": pw}
+
+    def exception(self, p, team, day, veto, stat_key, nmaps, line, cfg=None):
+        """Whether a single player keeps an Over on a likely-swept team.
+
+        Past-only. keep=True when both the likely-map rate (kills or HS per round
+        vs his own average) and his totals in past swept series clear the
+        configured bars. keep=False when a sample is too thin or a bar is missed.
+        """
+        cfg = cfg or self.cfg
+        out = {"keep": False, "map_rel": None, "map_n": 0, "map_ok": 0,
+               "sweep_hit": None, "sweep_n": 0, "sweep_mean": None}
+        if p is None or not team or not day:
+            return out
+        key = "hs" if stat_key == "hs" else "k"
+        nmaps = 1 if nmaps == 1 else 2
+        pr = [r for r in self.S.prior(p, day) if r.get("rd")]
+        ms = _map_sig(pr, veto or {}, key, int(cfg.get("map_nmin", 5)), int(cfg.get("map_need", 2)))
+        sw = _sweep_sig(pr, tn(team), day, key, nmaps, line, self._series_mids, self._swept_mids)
+        if ms:
+            out["map_rel"], out["map_n"], out["map_ok"] = ms
+        if sw:
+            out["sweep_hit"], out["sweep_n"], out["sweep_mean"] = sw["hit"], sw["n"], sw["mean"]
+        map_ok = ms is not None and ms[0] >= float(cfg.get("map_rel_min", 0.03))
+        sw_ok = (sw is not None and sw["n"] >= int(cfg.get("sweep_nmin", 5))
+                 and sw["hit"] >= float(cfg.get("sweep_hit_min", 0.50)))
+        out["keep"] = bool(map_ok and sw_ok)
+        return out
+
+
+def _map_sig(pr, vt, key, nmin, need_maps):
+    ok = [r for r in pr if r.get("rd") and r.get(key) is not None and r.get("map")]
+    if not ok or not vt:
+        return None
+    base_r = sum(r["rd"] for r in ok)
+    if base_r <= 0:
+        return None
+    base = sum(r[key] for r in ok) / base_r
+    if base <= 0:
+        return None
+    rels, wts, ntot, n_ok = [], [], 0, 0
+    for m, w in vt.items():
+        rs = [r for r in ok if r["map"] == m]
+        if len(rs) < nmin:
+            continue
+        rd = sum(r["rd"] for r in rs)
+        if rd <= 0:
+            continue
+        rels.append(sum(r[key] for r in rs) / rd / base - 1.0)
+        wts.append(w)
+        ntot += len(rs)
+        n_ok += 1
+    if n_ok < need_maps or not wts:
+        return None
+    return sum(a * b for a, b in zip(rels, wts)) / sum(wts), ntot, n_ok
+
+
+def _series_tot(rows, mid, key, nmaps):
+    want = (1,) if nmaps == 1 else (1, 2)
+    ms = [r for r in rows if r["mid"] == mid and r["n"] in want and r.get(key) is not None]
+    if len({r["n"] for r in ms}) < nmaps:
+        return None
+    return sum(r[key] for r in ms)
+
+
+def _sweep_sig(pr, team, D, key, nmaps, line, series_mids, swept_mids):
+    sw_t = []
+    for dt, mid in swept_mids.get(team, []):
+        if dt < D:
+            v = _series_tot(pr, mid, key, nmaps)
+            if v is not None:
+                sw_t.append(v)
+    if not sw_t:
+        return None
+    try:
+        line = float(line)
+    except (TypeError, ValueError):
+        return None
+    return dict(n=len(sw_t), mean=sum(sw_t) / len(sw_t),
+                hit=sum(v > line for v in sw_t) / len(sw_t))

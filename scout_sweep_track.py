@@ -1,13 +1,15 @@
-"""Daily record of Shadow S sweep skips (Overs on a likely-swept team, no pick).
+"""Daily record of Shadow S likely-swept Unders and map-and-sweep exception Overs.
 
 Read-only: never writes lines_history or regrades. Run after results have settled:
 
     python scout_sweep_track.py
     python scout_sweep_track.py --file lines_history.json
 
-Each day is the Central (America/Chicago) date of the match start. A skipped Over
-"would have hit" when the actual is above the saved Scout line. These props are
-not in the main Scout record. Watch this for a week after shipping shadow-scout-v3-sweep.
+Each day is the Central (America/Chicago) date of the match start. Flipped
+Unders hit when actual < Scout line. Exception Overs hit when actual > line.
+Old no-pick (sweep_skip) entries are counted with the Unders, using whether
+the skipped Over would have missed (actual < line). Watch this for a week
+after shipping shadow-scout-v3-under.
 """
 import argparse, datetime, json, sys
 from collections import defaultdict
@@ -41,11 +43,15 @@ def main(argv=None):
         return 1
     if isinstance(hist, dict):
         hist = hist.get("lines") or hist.get("history") or hist.get("entries") or []
-    by, tot = defaultdict(lambda: {"n": 0, "w": 0, "soft": 0}), {"n": 0, "w": 0, "soft": 0, "up": 0, "wait": 0}
+    def blank():
+        return {"un": 0, "uw": 0, "en": 0, "ew": 0}
+    by, tot = defaultdict(blank), blank()
+    tot.update(up=0, wait=0)
     now = datetime.datetime.now(datetime.timezone.utc)
     for e in hist:
         s = e.get("shadow_s") or {}
-        if not s.get("sweep_skip"):
+        kind = "ex" if s.get("sweep_ex") else ("under" if (s.get("sweep_under") or s.get("sweep_skip")) else None)
+        if not kind:
             continue
         start = e.get("start")
         try:
@@ -66,26 +72,29 @@ def main(argv=None):
             continue
         if act == line:
             continue
-        hit = act > line  # skipped Over would have hit
         d = cday(start)
         if not d:
             continue
+        hit = (act > line) if kind == "ex" else (act < line)
         for row in (by[d], tot):
-            row["n"] += 1
-            if hit:
-                row["w"] += 1
-            if s.get("soft_opp"):
-                row["soft"] += 1
-    print("Shadow S sweep skips · Overs on a likely-swept team, no pick")
-    print("Days are America/Chicago. Would-have-hit = actual > Scout line (the skipped Over).")
-    print("%-12s %5s %-18s %s" % ("Day", "n", "would-have-hit", "also soft-opp"))
+            if kind == "ex":
+                row["en"] += 1
+                if hit:
+                    row["ew"] += 1
+            else:
+                row["un"] += 1
+                if hit:
+                    row["uw"] += 1
+    print("Shadow S likely-swept Unders and exception Overs")
+    print("Days are America/Chicago. Under hit = actual < Scout line. Exception Over hit = actual > line.")
+    print("%-12s %6s %-18s %6s %-18s" % ("Day", "n Under", "Under hit", "n Ex-O", "Over hit"))
     for d in sorted(by):
         r = by[d]
-        print("%-12s %5d %-18s %d" % (d, r["n"], rec(r["w"], r["n"]), r["soft"]))
-    print("%-12s %5d %-18s %d" % ("All settled", tot["n"], rec(tot["w"], tot["n"]), tot["soft"]))
+        print("%-12s %6d %-18s %6d %-18s" % (d, r["un"], rec(r["uw"], r["un"]), r["en"], rec(r["ew"], r["en"])))
+    print("%-12s %6d %-18s %6d %-18s" % ("All settled", tot["un"], rec(tot["uw"], tot["un"]), tot["en"], rec(tot["ew"], tot["en"])))
     print("Upcoming (not started): %d   waiting for a result: %d" % (tot["up"], tot["wait"]))
-    if tot["n"] == 0 and tot["up"] == 0:
-        print("No sweep_skip entries in %s yet (new tag grades upcoming props only)." % args.file)
+    if tot["un"] == 0 and tot["en"] == 0 and tot["up"] == 0:
+        print("No sweep_under / sweep_ex entries in %s yet (new tag grades upcoming props only)." % args.file)
     return 0
 
 

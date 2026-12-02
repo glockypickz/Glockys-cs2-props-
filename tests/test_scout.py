@@ -74,8 +74,8 @@ class ScoutTests(unittest.TestCase):
     def test_owner_rules(self):
         cfg = SM.load_params()
         self.assertIsNotNone(cfg, "scout_params.json missing")
-        self.assertEqual(SM.MODEL, "shadow-scout-v3-sweep")
-        self.assertEqual(cfg["model"], "shadow-scout-v3-sweep")
+        self.assertEqual(SM.MODEL, "shadow-scout-v3-under")
+        self.assertEqual(cfg["model"], "shadow-scout-v3-under")
         self.assertGreater(cfg["hyper"]["w_szn"], 0)          # season window always counts
         self.assertGreater(cfg["hyper"]["w_h2h"], 0)
         # one prior meeting is enough for head-to-head
@@ -235,7 +235,7 @@ class ScoutTests(unittest.TestCase):
         s = e.get("shadow_s")
         self.assertIsNotNone(s)
         if not s.get("skipped"):
-            self.assertEqual(s["model"], "shadow-scout-v3-sweep")
+            self.assertEqual(s["model"], "shadow-scout-v3-under")
             self.assertIn(s["grade"], ("A+", "A", "B+", "B", "C+", "C", "D", "F"))
             self.assertTrue(s["steps"])
         first = copy.deepcopy(s)
@@ -250,7 +250,7 @@ class ScoutTests(unittest.TestCase):
 
 
 class SweepSkipTests(unittest.TestCase):
-    """Sweep skip: Overs on a likely-swept team are no-picks; skip wins over soft-opponent."""
+    """Likely-swept Under: Overs on a likely-swept team flip to Under, unless the map-and-sweep exception keeps Over."""
 
     def setUp(self):
         self.gr = Grader(world(), {"Alpha": 10, "Beta": 20})
@@ -258,114 +258,135 @@ class SweepSkipTests(unittest.TestCase):
 
     def test_params_and_live_untouched(self):
         cfg = SM.load_params()
-        self.assertEqual(SM.MODEL, "shadow-scout-v3-sweep")
-        self.assertEqual(cfg["model"], "shadow-scout-v3-sweep")
+        self.assertEqual(SM.MODEL, "shadow-scout-v3-under")
+        self.assertEqual(cfg["model"], "shadow-scout-v3-under")
         self.assertEqual(cfg["sweep"]["p_swept_min"], 0.30)
-        self.assertEqual(cfg["sweep"]["rule"], "skip")
-        import fetch_lines, grader
+        self.assertEqual(cfg["sweep"]["rule"], "under")
+        self.assertEqual(cfg["sweep"]["map_rel_min"], 0.03)
+        self.assertEqual(cfg["sweep"]["sweep_hit_min"], 0.50)
+        import fetch_lines, grader, inspect
         self.assertEqual(fetch_lines.REGRADE_TAG, "h2h-2")
         self.assertEqual(grader.MODEL_VERSION, "v1f")
-        import inspect
         self.assertNotIn("p_swept", inspect.getsource(grader.Grader._v1_result))
         self.assertNotIn("is_sweep_skip", inspect.getsource(grader.Grader._v1_result))
 
-    def test_over_on_likely_swept_is_no_pick(self):
+    def test_over_on_likely_swept_becomes_under(self):
         self.assertEqual(SM.pick_from_proj(40.0, 30.5), "OVER")
-        self.assertIsNone(SM.pick_from_proj(40.0, 30.5, p_swept=0.30))
-        self.assertIsNone(SM.pick_from_proj(40.0, 30.5, p_swept=0.50))
+        self.assertEqual(SM.pick_from_proj(40.0, 30.5, p_swept=0.30), "UNDER")
+        self.assertEqual(SM.pick_from_proj(40.0, 30.5, p_swept=0.50), "UNDER")
         self.assertEqual(SM.pick_from_proj(40.0, 30.5, p_swept=0.299), "OVER")
         self.assertEqual(SM.pick_from_proj(40.0, 30.5, p_swept=None), "OVER")
-        # Unders are never skipped
+        # Exception keeps the Over
+        self.assertEqual(SM.pick_from_proj(40.0, 30.5, p_swept=0.50, keep_over=True), "OVER")
+        # Unders that were already Under stay Under
         self.assertEqual(SM.pick_from_proj(20.0, 30.5, p_swept=0.80), "UNDER")
         r = SM.scout_result(40.0, 30.5, "kills", "PrizePicks", None, period="Maps 1-2", p_swept=0.35)
-        self.assertIsNone(r["pick"])
-        self.assertEqual(r["grade"], "no pick")
-        self.assertTrue(r["sweep_skip"])
+        self.assertEqual(r["pick"], "UNDER")
+        self.assertTrue(r["sweep_under"])
+        self.assertFalse(r.get("sweep_ex"))
         self.assertEqual(r["raw_pick"], "OVER")
         self.assertAlmostEqual(r["p_swept"], 0.35)
-        self.assertIsNone(r["p_pick"])
-        # projection-side P(over) is still stored; no letter cap is applied
-        self.assertNotIn("grade_cap", r)
+        self.assertEqual(r["grade"], "F")  # P(under) near 0.5, below PrizePicks break-even
         r2 = SM.scout_result(40.0, 30.5, "kills", "PrizePicks", None, period="Maps 1-2", p_swept=0.20)
         self.assertEqual(r2["pick"], "OVER")
-        self.assertFalse(r2.get("sweep_skip"))
+        self.assertFalse(r2.get("sweep_under"))
+        rex = SM.scout_result(40.0, 30.5, "kills", "PrizePicks", None, period="Maps 1-2",
+                              p_swept=0.35, keep_over=True)
+        self.assertEqual(rex["pick"], "OVER")
+        self.assertTrue(rex["sweep_ex"])
+        self.assertFalse(rex.get("sweep_under"))
 
-    def test_skip_wins_over_soft_opponent(self):
+    def test_under_wins_over_soft_opponent_unless_exception(self):
         T = self.T
-        # soft-opp alone flips Under -> Over
         self.assertEqual(SM.pick_from_proj(20.0, 30.5, T), "OVER")
-        # both rules: skip wins, no pick
-        self.assertIsNone(SM.pick_from_proj(20.0, 30.5, T, p_swept=0.30))
+        self.assertEqual(SM.pick_from_proj(20.0, 30.5, T, p_swept=0.30), "UNDER")
         r = SM.scout_result(20.0, 30.5, "kills", "PrizePicks", None, period="Maps 1-2",
                             x_opp=T + 0.05, p_swept=0.40)
-        self.assertIsNone(r["pick"])
-        self.assertEqual(r["grade"], "no pick")
-        self.assertTrue(r["sweep_skip"])
-        self.assertTrue(r["soft_opp"])  # would have flipped; skip wins
-        # soft-opp Over with a low P(swept) stays Over
+        self.assertEqual(r["pick"], "UNDER")
+        self.assertTrue(r["sweep_under"])
+        self.assertTrue(r["soft_opp"])  # would have been Over; Under wins
+        # Exception keeps Over even against a likely-swept + soft opponent
         r2 = SM.scout_result(20.0, 30.5, "kills", "PrizePicks", None, period="Maps 1-2",
-                             x_opp=T + 0.05, p_swept=0.10)
+                             x_opp=T + 0.05, p_swept=0.40, keep_over=True)
         self.assertEqual(r2["pick"], "OVER")
+        self.assertTrue(r2["sweep_ex"])
         self.assertTrue(r2["soft_opp"])
-        self.assertFalse(r2.get("sweep_skip"))
+        self.assertFalse(r2.get("sweep_under"))
+        # soft-opp Over with a low P(swept) stays Over
+        r3 = SM.scout_result(20.0, 30.5, "kills", "PrizePicks", None, period="Maps 1-2",
+                             x_opp=T + 0.05, p_swept=0.10)
+        self.assertEqual(r3["pick"], "OVER")
+        self.assertTrue(r3["soft_opp"])
+        self.assertFalse(r3.get("sweep_under"))
 
     def test_predictor_uses_only_past_data_and_thin_fit_is_none(self):
         import scout_sweep as SW
         S = SM.ScoutData(self.gr.players, self.gr)
         pred = SW.SweepPredictor(S, self.gr, {"sweep": {"min_train": 200}})
-        # mock world has a few dozen series: below min_train, no prediction, so no skip
         self.assertTrue(pred.series)
         self.assertIsNone(pred.predict("Alpha", "Beta", "2026-10-20", "online", 3))
         self.assertIsNone(pred.predict("Alpha", "Beta", "2026-10-20", "online", 1))  # not Bo3
-        # With a tiny min_train the fit runs and returns probabilities in (0, 1)
         pred2 = SW.SweepPredictor(S, self.gr, {"sweep": {"min_train": 5, "min_sweep_train": 5}})
         out = pred2.predict("Alpha", "Beta", "2026-10-20", "online", 3)
         self.assertIsNotNone(out)
         self.assertTrue(0 < out["p_swept"] < 1)
         self.assertAlmostEqual(out["p_20"], out["p_sweep"] + out["p_swept"], places=9)
-        # Features for a day D must not see that day's maps: compare to D+1 after adding a later sweep
         f20 = pred2.features("Alpha", "Beta", "2026-10-15", "online")
         f15 = pred2.features("Alpha", "Beta", "2026-10-14", "online")
-        # 2026-10-14 is the last mock map day; inputs for 10-15 may use it, inputs for 10-14 must not
-        self.assertNotEqual(f20[0], f15[0])  # form / history is allowed to move after that day
-        # No look-ahead: a series on 2026-10-20 is not in the 10-20 training prefix
-        days = [r["date"] for r in pred2.series]
-        self.assertTrue(all(d < "2026-10-20" for d in days) or pred2._fit_before("2026-10-20"))
+        self.assertNotEqual(f20[0], f15[0])
         coef = pred2._fit_before("2026-10-15")
         n = sum(1 for r in pred2.series if r["date"] < "2026-10-15")
         self.assertGreaterEqual(n, 5)
         self.assertIsNotNone(coef)
+        # Exception on the mock world should be defined and past-only (no crash)
+        p0 = self.gr.find("a0", "Alpha")
+        ex = pred2.exception(p0, "Alpha", "2026-10-20", {"Mirage": 0.4, "Nuke": 0.3, "Inferno": 0.3},
+                             "k", 2, 30.5, pred2.cfg)
+        self.assertIn("keep", ex)
+        self.assertFalse(ex["keep"] and ex["map_rel"] is None and ex["sweep_n"] < 5)
 
-    def test_grade_entry_skip_sets_no_pick_not_skipped(self):
-        """A sweep no-pick keeps the projection and is not an ungradeable {skipped: ...}."""
+    def test_grade_entry_flips_over_to_under_not_skipped(self):
+        """A likely-swept Over becomes Under and keeps the projection; it is not {skipped: ...}."""
         sg = SM.ScoutGrader(self.gr)
-        # Force the cutoff so this Over is skipped regardless of the thin mock fit
         e = {"book": "PrizePicks", "player": "a0", "team": "Alpha", "opponent": "Beta", "stat": "Kills",
-             "start": "2026-10-20T18:00:00Z", "line": 1.5}  # very low line -> Over
-        # Inject p_swept via a stub predictor
+             "start": "2026-10-20T18:00:00Z", "line": 1.5}  # very low line -> would be Over
         class Stub:
             def predict(self, *a, **k):
                 return {"p_swept": 0.42, "p_sweep": 0.20, "p_20": 0.62, "pw": 0.5}
+            def exception(self, *a, **k):
+                return {"keep": False, "map_rel": 0.0, "map_n": 0, "map_ok": 0,
+                        "sweep_hit": 0.2, "sweep_n": 6, "sweep_mean": 20.0}
         sg.sweep = Stub()
         out = sg.grade_entry(e)
         self.assertNotIn("skipped", out)
-        self.assertIsNone(out["pick"])
-        self.assertEqual(out["grade"], "no pick")
-        self.assertTrue(out["sweep_skip"])
-        self.assertEqual(out["model"], "shadow-scout-v3-sweep")
+        self.assertEqual(out["pick"], "UNDER")
+        self.assertTrue(out["sweep_under"])
+        self.assertFalse(out["sweep_ex"])
+        self.assertEqual(out["model"], "shadow-scout-v3-under")
         self.assertAlmostEqual(out["p_swept"], 0.42)
         self.assertTrue(out["steps"])
         self.assertIsNotNone(out["proj"])
-        # An Under is not skipped even with a high P(swept)
+        # Exception stub keeps the Over
+        class StubEx(Stub):
+            def exception(self, *a, **k):
+                return {"keep": True, "map_rel": 0.08, "map_n": 16, "map_ok": 2,
+                        "sweep_hit": 0.6, "sweep_n": 8, "sweep_mean": 34.0}
+        sg.sweep = StubEx()
+        out_e = sg.grade_entry(e)
+        self.assertEqual(out_e["pick"], "OVER")
+        self.assertTrue(out_e["sweep_ex"])
+        self.assertFalse(out_e["sweep_under"])
+        # An Under is not flipped (already Under) even with a high P(swept)
         e_u = dict(e, line=80.5)
+        sg.sweep = Stub()
         out_u = sg.grade_entry(e_u)
         self.assertEqual(out_u["pick"], "UNDER")
-        self.assertFalse(out_u["sweep_skip"])
+        self.assertFalse(out_u["sweep_under"])
         self.assertAlmostEqual(out_u["p_swept"], 0.42)
 
-    def test_sweep_no_pick_is_regraded_when_tag_is_old_upcoming_only(self):
-        """A no-pick shadow_s still has a model tag, so an upcoming old-tag entry is regraded; settled/started are not."""
-        old = {"model": "shadow-scout-v3-opp", "pick": None, "grade": "no pick", "sweep_skip": True, "proj": 31.0}
+    def test_sweep_change_is_regraded_when_tag_is_old_upcoming_only(self):
+        """Old-tag no-picks (and any old tag) are regraded once if upcoming; settled/started are not."""
+        old = {"model": "shadow-scout-v3-sweep", "pick": None, "grade": "no pick", "sweep_skip": True, "proj": 31.0}
         base = {"book": "PrizePicks", "player": "a0", "team": "Alpha", "opponent": "Beta", "stat": "Kills",
                 "start": "2026-10-20T18:00:00Z", "line": 30.5}
         now = datetime.datetime(2026, 10, 20, 12, tzinfo=datetime.timezone.utc)
@@ -373,14 +394,13 @@ class SweepSkipTests(unittest.TestCase):
         e = dict(base, shadow_s=dict(old))
         self.assertTrue(shadow._s_stale(e))
         shadow.apply(self.gr, e, now, t0)
-        self.assertEqual(e["shadow_s"].get("model"), "shadow-scout-v3-sweep")
+        self.assertEqual(e["shadow_s"].get("model"), "shadow-scout-v3-under")
         e3 = dict(base, shadow_s=dict(old), result={"act": 33.0})
         shadow.apply(self.gr, e3, now, t0)
         self.assertEqual(e3["shadow_s"], old)
         e4 = dict(base, shadow_s=dict(old))
         shadow.apply(self.gr, e4, t0, t0)
         self.assertEqual(e4["shadow_s"], old)
-        # ungradeable skipped entries stay stale-false (not regraded)
         skipped = {"skipped": "only 2 earlier series (need 5)"}
         e5 = dict(base, shadow_s=dict(skipped))
         self.assertFalse(shadow._s_stale(e5))

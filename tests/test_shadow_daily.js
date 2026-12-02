@@ -55,9 +55,9 @@ test('sweep no-picks (null pick) are left out of the daily Scout record', () => 
   assert.equal(D2.total.n, 1);
   assert.equal(D2.total.w, 1);
 });
-test('the Shadow tab has a sweep-skip tracker', () => {
+test('the Shadow tab has a likely-swept Under tracker', () => {
   const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8');
-  assert.match(app, /Shadow S · sweep skips/);
+  assert.match(app, /Shadow S · likely-swept Unders/);
 });
 test('the helper is wired into the Shadow tab', () => {
 

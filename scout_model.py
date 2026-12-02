@@ -364,7 +364,7 @@ def features(S, p, team, opp, D, period=None, ev=None, P=None, bo=3):
 
 
 FACTORS = ("lan", "opp", "maps", "mapr", "elo", "maps_pool", "mapr_pool", "blow", "blowp")
-MODEL = "shadow-scout-v3-sweep"
+MODEL = "shadow-scout-v3-under"
 PARAMS_FILE = "scout_params.json"
 
 
@@ -483,44 +483,37 @@ def is_soft_opp(x_opp, soft=None):
         return False
 
 
-def pick_from_proj(mu, line, x_opp=None, soft=None, p_swept=None, sweep=None):
+def pick_from_proj(mu, line, x_opp=None, soft=None, p_swept=None, sweep=None, keep_over=False):
     """Simple Shadow S pick: Over when the unrounded projection is at or above the line, Under when it is below.
     A tie is Over. Against a soft opponent (is_soft_opp) it is Over. If that pick is Over and the player's team
-    is likely to be swept (is_sweep_skip), return None (no pick). The skip wins when both rules apply."""
+    is likely to be swept (is_sweep_skip), flip to Under, unless keep_over (the map-and-sweep exception).
+    The Under flip wins over the soft-opponent rule; the exception keeps the Over."""
     if x_opp is not None and is_soft_opp(x_opp, soft):
         pick = "OVER"
     else:
         pick = "OVER" if float(mu) >= float(line) else "UNDER"
     if pick == "OVER" and is_sweep_skip(p_swept, sweep):
-        return None
+        return "OVER" if keep_over else "UNDER"
     return pick
 
 
-def scout_result(mu, line, st, book, odds, period=None, n_players=1, ev=None, bait=False, calib=None, x_opp=None, soft=None, p_swept=None, sweep=None):
+def scout_result(mu, line, st, book, odds, period=None, n_players=1, ev=None, bait=False, calib=None, x_opp=None, soft=None, p_swept=None, sweep=None, keep_over=False):
     """Shadow S letter and pick. Used only by ScoutGrader.grade_entry.
 
     Pick is pick_from_proj (simple mu-vs-line rule, plus soft-opponent Over and
-    the sweep skip). P(side) is the Scout logistic z-score calibration (not live
-    residual_probs). Letter and stake come from P(chosen side) vs the book
-    break-even, then the existing C+ caps (bait / LAN kills). A sweep skip is a
-    no-pick (no letter). Does not call or change Grader._v1_result.
+    the likely-swept Under, with the map-and-sweep exception). P(side) is the
+    Scout logistic z-score calibration (not live residual_probs). Letter and
+    stake come from P(chosen side) vs the book break-even, then the existing C+
+    caps (bait / LAN kills). Does not call or change Grader._v1_result.
     """
     if line is None or (isinstance(line, float) and (line != line)) or float(line) == 0:
         return None
-    pick = pick_from_proj(mu, line, x_opp, soft, p_swept, sweep)
+    pick = pick_from_proj(mu, line, x_opp, soft, p_swept, sweep, keep_over)
     po = scout_p_over(mu, line, st, period, calib)
     be = break_even(book, odds)
     soft_flip = (x_opp is not None and is_soft_opp(x_opp, soft) and float(mu) < float(line))
-    if pick is None:
-        r = {"grade": "no pick", "pick": None, "stake": 0,
-             "p_over": round(po, 4), "p_push": 0.0, "p_pick": None,
-             "be": round(be, 4), "edge_pp": None,
-             "sweep_skip": True, "raw_pick": "OVER"}
-        if p_swept is not None:
-            r["p_swept"] = round(float(p_swept), 4)
-        if soft_flip:
-            r["soft_opp"] = True   # soft-opponent would have flipped Under to Over; skip wins
-        return r
+    likely = is_sweep_skip(p_swept, sweep)
+    would_over = (x_opp is not None and is_soft_opp(x_opp, soft)) or (float(mu) >= float(line))
     p_pick = po if pick == "OVER" else (1.0 - po)
     epp = (p_pick - be) * 100
     g, stake = letter_from_edge(epp)
@@ -528,11 +521,18 @@ def scout_result(mu, line, st, book, odds, period=None, n_players=1, ev=None, ba
          "p_over": round(po, 4), "p_push": 0.0, "p_pick": round(p_pick, 4),
          "be": round(be, 4), "edge_pp": round(epp, 2)}
     if soft_flip:
-        r["soft_opp"] = True   # the soft-opponent rule flipped an Under to Over
+        r["soft_opp"] = True   # soft-opponent would have made this Over
     if p_swept is not None:
         r["p_swept"] = round(float(p_swept), 4)
+    if likely and would_over:
+        r["raw_pick"] = "OVER"
+        if keep_over and pick == "OVER":
+            r["sweep_ex"] = True
+        elif pick == "UNDER":
+            r["sweep_under"] = True
     apply_grade_cap(r, st, ev=ev, bait=bool(bait), det=None)
     return r
+
 
 
 class ScoutGrader:
@@ -577,8 +577,8 @@ class ScoutGrader:
 
     def grade_entry(self, e, day=None):
         """Shadow grade for one lines_history entry (single player or combo). Returns a dict, or {"skipped": reason}.
-        Pick uses pick_from_proj (Over when unrounded mu >= line, soft-opponent Over, sweep skip = no pick);
-        letters use scout_result, not _v1_result. {"skipped": ...} is only for ungradeable props, not sweep skips."""
+        Pick uses pick_from_proj (Over when unrounded mu >= line, soft-opponent Over, likely-swept Under with a map-and-sweep exception);
+        letters use scout_result, not _v1_result. {"skipped": ...} is only for ungradeable props."""
         if not self.cfg or self.S is None:
             return {"skipped": "scout_params.json missing"}
         stl = str(e.get("stat", "")).lower()
@@ -612,27 +612,37 @@ class ScoutGrader:
                 bait = self.gr.bait(p0, st, line, day, period=e.get("period"))
         xo = f0.get("x_opp") if (len(names) == 1 and f0 is not None) else None
         swp, p_swept = sweep_cfg(self.cfg), None
-        pred = None
+        pred, ex, keep_over = None, None, False
         if self.sweep is not None and bo == 3 and team and opp:
             pred = self.sweep.predict(team, opp, day, ev, bo)
             if pred:
                 p_swept = pred["p_swept"]
+            # Exception is singles only: the line is one player's stat vs past series/maps.
+            if pred and is_sweep_skip(p_swept, swp) and len(names) == 1 and f0 is not None:
+                p0 = self.gr.find(names[0], team)
+                nmaps = 1 if is_map1(e) else 2
+                ex = self.sweep.exception(p0, team, day, f0.get("veto_top") or {}, st, nmaps, line, swp)
+                keep_over = bool(ex and ex.get("keep"))
         r = scout_result(mu, line, st, e.get("book"), e.get("odds"),
                          period=e.get("period"), n_players=len(names), ev=ev, bait=bait,
                          calib=letter_calib(self.cfg), x_opp=xo, soft=soft_opp(self.cfg),
-                         p_swept=p_swept, sweep=swp)
+                         p_swept=p_swept, sweep=swp, keep_over=keep_over)
         if not r:
             return {"skipped": "no grade for line"}
         out = {"model": MODEL, "line": line, "proj": round(mu, 1), "edge": round(mu - line, 1),
                "edge_pct": round((mu - line) / line, 4) if line else None, "grade": r["grade"], "pick": r["pick"],
                "p_pick": r.get("p_pick"), "edge_pp": r.get("edge_pp"), "soft_opp": bool(r.get("soft_opp")),
-               "sweep_skip": bool(r.get("sweep_skip")), "period": "Map 1" if is_map1(e) else "Maps 1-2", "ev": ev}
+               "sweep_under": bool(r.get("sweep_under")), "sweep_ex": bool(r.get("sweep_ex")),
+               "period": "Map 1" if is_map1(e) else "Maps 1-2", "ev": ev}
         if pred:
             out["p_swept"] = round(pred["p_swept"], 4)
             out["p_sweep"] = round(pred["p_sweep"], 4)
             out["p_20"] = round(pred["p_20"], 4)
         if r.get("raw_pick"):
             out["raw_pick"] = r["raw_pick"]
+        if ex:
+            out["sweep_ex_inputs"] = {k: (round(ex[k], 3) if isinstance(ex[k], float) else ex[k])
+                                      for k in ("keep", "map_rel", "map_n", "map_ok", "sweep_hit", "sweep_n", "sweep_mean")}
         if len(names) == 1:
             f = f0
             out["steps"] = [[lbl, round(v, 2)] for lbl, v in steps0]

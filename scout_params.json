@@ -1,5 +1,5 @@
 {
- "model": "shadow-scout-v3-sweep",
+ "model": "shadow-scout-v3-under",
  "fit_window": [
   "2026-08-01",
   "2026-11-17"
@@ -93,11 +93,16 @@
  },
  "sweep": {
   "p_swept_min": 0.3,
-  "rule": "skip",
+  "rule": "under",
   "min_train": 200,
   "l2": 1.0,
   "p20_prior": 0.585,
   "sweep_prior": 0.29,
-  "note": "Walk-forward Bo3 predictor (Elo, form, historical sweep rates, likely-map win rates, LAN/online, h2h) fit on completed series strictly before the match day. When P(the player's team is swept 0-2) is at or above p_swept_min, an Over is a no-pick (not flipped to Under). The skip wins if the soft-opponent rule would also have made it Over. Projection unchanged. Combos on that team are included. Not applied to Bo1/Bo5. Existing saved shadow_s entries are not regraded except an upcoming prop on an older Scout tag, once."
+  "map_nmin": 5,
+  "map_need": 2,
+  "map_rel_min": 0.03,
+  "sweep_nmin": 5,
+  "sweep_hit_min": 0.5,
+  "note": "Walk-forward Bo3 predictor (Elo, form, historical sweep rates, likely-map win rates, LAN/online, h2h) fit on completed series strictly before the match day. When P(the player's team is swept 0-2) is at or above p_swept_min, Shadow S picks Under instead of Over. Exception (singles only): the player keeps the Over if (1) his kills- or HS-per-round on the likely veto maps is at least map_rel_min above his own average, with at least map_nmin prior maps on at least map_need of those maps, AND (2) in at least sweep_nmin past series where his team was swept (same scope as the prop) he cleared today's line at least sweep_hit_min of the time. Thresholds chosen from a grid on Nov 13-23 and Nov 24-Dec 2. The Under flip wins over the soft-opponent rule; the exception keeps the Over. Combos on a likely-swept team go Under (no exception). Projection unchanged. Existing saved shadow_s entries are not regraded except an upcoming prop on an older Scout tag, once."
  }
 }
