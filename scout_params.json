@@ -1,5 +1,5 @@
 {
- "model": "shadow-scout-v3-under",
+ "model": "shadow-scout-v3-close",
  "fit_window": [
   "2026-08-01",
   "2026-11-17"
@@ -104,5 +104,12 @@
   "sweep_nmin": 5,
   "sweep_hit_min": 0.5,
   "note": "Walk-forward Bo3 predictor (Elo, form, historical sweep rates, likely-map win rates, LAN/online, h2h) fit on completed series strictly before the match day. When P(the player's team is swept 0-2) is at or above p_swept_min, Shadow S picks Under instead of Over. Exception (singles only): the player keeps the Over if (1) his kills- or HS-per-round on the likely veto maps is at least map_rel_min above his own average, with at least map_nmin prior maps on at least map_need of those maps, AND (2) in at least sweep_nmin past series where his team was swept (same scope as the prop) he cleared today's line at least sweep_hit_min of the time. Thresholds chosen from a grid on Nov 13-23 and Nov 24-Dec 2. The Under flip wins over the soft-opponent rule; the exception keeps the Over. Combos on a likely-swept team go Under (no exception). Projection unchanged. Existing saved shadow_s entries are not regraded except an upcoming prop on an older Scout tag, once."
+ },
+ "close": {
+  "on": true,
+  "c0": 0.56,
+  "g": 1.0,
+  "scope": "Maps 1-2",
+  "note": "Walk-forward Bo3 close-fight predictor (scout_close.py: Elo closeness, both teams' close-map rate, likely-map win-rate gap) fit on completed series strictly before the match day. For a single Maps 1-2 prop on a best-of-3 whose pick would be Under, when the player's team is NOT likely swept (P(swept) below the sweep p_swept_min, so the sweep rule never conflicts) and the soft-opponent rule did not already make it Over, the projection gets a bump of g * (P(any of maps 1-2 decided by <= 3 rounds or OT) - c0) (relative, only when positive). If the bumped projection reaches the line the pick is Over. Cutoffs from a grid on Nov 13-23 and Nov 24-Dec 2 (and Dec 3). Existing saved shadow_s entries are not regraded except an upcoming prop on an older Scout tag, once."
  }
 }

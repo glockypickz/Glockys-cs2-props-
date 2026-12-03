@@ -18,6 +18,7 @@ Only data dated strictly before the match day is used.
 import bisect, math
 from grader import tn, teq, winp, is_map1, letter_from_edge, break_even, apply_grade_cap
 from scout_sweep import SweepPredictor, sweep_cfg, is_sweep_skip
+from scout_close import ClosePredictor
 
 LEAGUE_KPR = 0.68
 DEF = {"lan_data": 1, "lan_k_rd": 150.0, "hl": 30.0, "m": 80.0, "w_szn": 0.2, "m_h2h": 60.0, "w_h2h": 0.15,
@@ -364,7 +365,7 @@ def features(S, p, team, opp, D, period=None, ev=None, P=None, bo=3):
 
 
 FACTORS = ("lan", "opp", "maps", "mapr", "elo", "maps_pool", "mapr_pool", "blow", "blowp")
-MODEL = "shadow-scout-v3-under"
+MODEL = "shadow-scout-v3-close"
 PARAMS_FILE = "scout_params.json"
 
 
@@ -545,6 +546,9 @@ class ScoutGrader:
         if self.S is not None:
             P = dict(DEF, **((self.cfg or {}).get("hyper") or {}))
             self.sweep = SweepPredictor(self.S, gr, self.cfg, veto_top=veto_top, hyper=P)
+        self.close = None
+        if self.S is not None and self.sweep is not None and (self.cfg or {}).get("close", {}).get("on"):
+            self.close = ClosePredictor(self.S, gr, None, self.sweep)
 
     def P(self, per, st):
         c = self.cfg or {}
@@ -623,6 +627,17 @@ class ScoutGrader:
                 nmaps = 1 if is_map1(e) else 2
                 ex = self.sweep.exception(p0, team, day, f0.get("veto_top") or {}, st, nmaps, line, swp)
                 keep_over = bool(ex and ex.get("keep"))
+        # Close-fight rounds bump (singles, Maps 1-2, Bo3, would-be Under, team not likely swept): see scout_params.json "close".
+        # The sweep rule owns likely-swept sides, so this never fires there. Soft-opponent Overs need no bump.
+        ccfg = (self.cfg or {}).get("close") or {}
+        pc, close_bump, mu_raw = None, False, mu
+        if (self.close is not None and ccfg.get("on") and bo == 3 and team and opp and len(names) == 1 and not is_map1(e)):
+            pc = self.close.predict(team, opp, day, ev, bo)
+            if (pc and p_swept is not None and not is_sweep_skip(p_swept, swp) and mu < line
+                    and not (xo is not None and is_soft_opp(xo, soft_opp(self.cfg)))):
+                xb = float(ccfg.get("g", 1.0)) * (pc["p_close12"] - float(ccfg.get("c0", 0.56)))
+                if xb > 0 and mu * (1.0 + xb) >= line:
+                    mu, close_bump = mu * (1.0 + xb), True
         r = scout_result(mu, line, st, e.get("book"), e.get("odds"),
                          period=e.get("period"), n_players=len(names), ev=ev, bait=bait,
                          calib=letter_calib(self.cfg), x_opp=xo, soft=soft_opp(self.cfg),
@@ -633,11 +648,18 @@ class ScoutGrader:
                "edge_pct": round((mu - line) / line, 4) if line else None, "grade": r["grade"], "pick": r["pick"],
                "p_pick": r.get("p_pick"), "edge_pp": r.get("edge_pp"), "soft_opp": bool(r.get("soft_opp")),
                "sweep_under": bool(r.get("sweep_under")), "sweep_ex": bool(r.get("sweep_ex")),
+               "close_bump": close_bump,
                "period": "Map 1" if is_map1(e) else "Maps 1-2", "ev": ev}
         if pred:
             out["p_swept"] = round(pred["p_swept"], 4)
             out["p_sweep"] = round(pred["p_sweep"], 4)
             out["p_20"] = round(pred["p_20"], 4)
+        if pc:
+            out["p_close"] = round(pc["p_close12"], 4)
+            out["p_close1"] = round(pc["p_close1"], 4)
+            out["p_21"] = round(pc["p_21"], 4)
+        if close_bump:
+            out["proj_raw"] = round(mu_raw, 1)
         if r.get("raw_pick"):
             out["raw_pick"] = r["raw_pick"]
         if ex:

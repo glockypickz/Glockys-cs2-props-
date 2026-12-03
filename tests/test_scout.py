@@ -74,8 +74,8 @@ class ScoutTests(unittest.TestCase):
     def test_owner_rules(self):
         cfg = SM.load_params()
         self.assertIsNotNone(cfg, "scout_params.json missing")
-        self.assertEqual(SM.MODEL, "shadow-scout-v3-under")
-        self.assertEqual(cfg["model"], "shadow-scout-v3-under")
+        self.assertEqual(SM.MODEL, "shadow-scout-v3-close")
+        self.assertEqual(cfg["model"], "shadow-scout-v3-close")
         self.assertGreater(cfg["hyper"]["w_szn"], 0)          # season window always counts
         self.assertGreater(cfg["hyper"]["w_h2h"], 0)
         # one prior meeting is enough for head-to-head
@@ -235,7 +235,7 @@ class ScoutTests(unittest.TestCase):
         s = e.get("shadow_s")
         self.assertIsNotNone(s)
         if not s.get("skipped"):
-            self.assertEqual(s["model"], "shadow-scout-v3-under")
+            self.assertEqual(s["model"], "shadow-scout-v3-close")
             self.assertIn(s["grade"], ("A+", "A", "B+", "B", "C+", "C", "D", "F"))
             self.assertTrue(s["steps"])
         first = copy.deepcopy(s)
@@ -258,8 +258,8 @@ class SweepSkipTests(unittest.TestCase):
 
     def test_params_and_live_untouched(self):
         cfg = SM.load_params()
-        self.assertEqual(SM.MODEL, "shadow-scout-v3-under")
-        self.assertEqual(cfg["model"], "shadow-scout-v3-under")
+        self.assertEqual(SM.MODEL, "shadow-scout-v3-close")
+        self.assertEqual(cfg["model"], "shadow-scout-v3-close")
         self.assertEqual(cfg["sweep"]["p_swept_min"], 0.30)
         self.assertEqual(cfg["sweep"]["rule"], "under")
         self.assertEqual(cfg["sweep"]["map_rel_min"], 0.03)
@@ -362,7 +362,7 @@ class SweepSkipTests(unittest.TestCase):
         self.assertEqual(out["pick"], "UNDER")
         self.assertTrue(out["sweep_under"])
         self.assertFalse(out["sweep_ex"])
-        self.assertEqual(out["model"], "shadow-scout-v3-under")
+        self.assertEqual(out["model"], "shadow-scout-v3-close")
         self.assertAlmostEqual(out["p_swept"], 0.42)
         self.assertTrue(out["steps"])
         self.assertIsNotNone(out["proj"])
@@ -394,7 +394,7 @@ class SweepSkipTests(unittest.TestCase):
         e = dict(base, shadow_s=dict(old))
         self.assertTrue(shadow._s_stale(e))
         shadow.apply(self.gr, e, now, t0)
-        self.assertEqual(e["shadow_s"].get("model"), "shadow-scout-v3-under")
+        self.assertEqual(e["shadow_s"].get("model"), "shadow-scout-v3-close")
         e3 = dict(base, shadow_s=dict(old), result={"act": 33.0})
         shadow.apply(self.gr, e3, now, t0)
         self.assertEqual(e3["shadow_s"], old)
@@ -404,6 +404,130 @@ class SweepSkipTests(unittest.TestCase):
         skipped = {"skipped": "only 2 earlier series (need 5)"}
         e5 = dict(base, shadow_s=dict(skipped))
         self.assertFalse(shadow._s_stale(e5))
+
+
+class CloseFightTests(unittest.TestCase):
+    """Close-fight rounds bump (shadow-scout-v3-close): a would-be Under on a Maps 1-2 single can flip to Over when a close fight is likely,
+    never on a likely-swept side (sweep rule wins), never on a combo / Map 1 / non-Bo3."""
+
+    class SwStub:
+        def __init__(self, p_swept):
+            self.p = p_swept
+        def predict(self, *a, **k):
+            return None if self.p is None else {"p_swept": self.p, "p_sweep": 0.1, "p_20": self.p + 0.1, "pw": 0.5}
+        def exception(self, *a, **k):
+            return {"keep": False, "map_rel": 0.0, "map_n": 0, "map_ok": 0, "sweep_hit": None, "sweep_n": 0, "sweep_mean": None}
+
+    class ClStub:
+        def __init__(self, p12):
+            self.p12, self.calls = p12, 0
+        def predict(self, team, opp, day, ev=None, bo=3):
+            self.calls += 1
+            return {"p_close12": self.p12, "p_close1": 0.4, "p_21": 0.4, "rounds": 22.0}
+
+    def setUp(self):
+        self.gr = Grader(world(), {"Alpha": 10, "Beta": 20})
+        self.sg = SM.ScoutGrader(self.gr)
+        self.sg.sweep = self.SwStub(0.1)
+        self.e = {"book": "PrizePicks", "player": "a0", "team": "Alpha", "opponent": "Beta", "stat": "Kills",
+                  "start": "2026-10-20T18:00:00Z", "line": 80.5}
+        self.sg.close = self.ClStub(0.50)
+        self.mu = self.sg.grade_entry(self.e)["proj"]
+
+    def _line(self, rel):      # a line `rel` above the projection
+        return round(self.mu * (1 + rel) + 0.05, 1)
+
+    def test_params(self):
+        c = SM.load_params()["close"]
+        self.assertEqual((c["on"], c["c0"], c["g"]), (True, 0.56, 1.0))
+        self.assertEqual(SM.MODEL, "shadow-scout-v3-close")
+
+    def test_under_flips_to_over_when_close_fight_likely_and_near_line(self):
+        self.sg.close = self.ClStub(0.60)                      # bump = 1.0 * (0.60 - 0.56) = 4%
+        near = self.sg.grade_entry(dict(self.e, line=self._line(0.02)))
+        self.assertEqual(near["pick"], "OVER")
+        self.assertTrue(near["close_bump"])
+        self.assertAlmostEqual(near["proj"], near["proj_raw"] * 1.04, delta=0.11)
+        self.assertGreaterEqual(near["proj"], near["line"] - 0.06)
+        self.assertAlmostEqual(near["p_close"], 0.60, places=3)
+        far = self.sg.grade_entry(dict(self.e, line=self._line(0.10)))   # too far under the line: stays Under, projection untouched
+        self.assertEqual(far["pick"], "UNDER")
+        self.assertFalse(far["close_bump"])
+        self.assertEqual(far["proj"], self.mu)
+
+    def test_low_close_probability_does_nothing(self):
+        for p in (0.50, 0.56):
+            self.sg.close = self.ClStub(p)
+            out = self.sg.grade_entry(dict(self.e, line=self._line(0.02)))
+            self.assertEqual(out["pick"], "UNDER")
+            self.assertFalse(out["close_bump"])
+
+    def test_never_on_a_likely_swept_side(self):
+        self.sg.close = self.ClStub(0.62)
+        self.sg.sweep = self.SwStub(0.30)                      # at the sweep cutoff: sweep rule owns this side
+        out = self.sg.grade_entry(dict(self.e, line=self._line(0.02)))
+        self.assertEqual(out["pick"], "UNDER")
+        self.assertFalse(out["close_bump"])
+        self.assertEqual(self.sg.close.calls, 1)               # evaluated for the record only
+        self.sg.sweep = self.SwStub(None)                      # no sweep prediction: no flip either
+        self.assertFalse(self.sg.grade_entry(dict(self.e, line=self._line(0.02)))["close_bump"])
+        # sweep rule still wins on an Over (unchanged by the close rule)
+        self.sg.sweep = self.SwStub(0.42)
+        o = self.sg.grade_entry(dict(self.e, line=1.5))
+        self.assertEqual(o["pick"], "UNDER")
+        self.assertTrue(o["sweep_under"])
+        self.assertFalse(o["close_bump"])
+
+    def test_scope_combo_map1_bo(self):
+        self.sg.close = self.ClStub(0.62)
+        line = self._line(0.02)
+        self.assertFalse(self.sg.grade_entry(dict(self.e, line=line, period="Map 1"))["close_bump"])
+        combo = self.sg.grade_entry(dict(self.e, player="a0 + a1", line=2 * line))
+        self.assertFalse(combo.get("close_bump"))
+        self.sg.best_of = lambda team, opp: 1
+        self.assertFalse(self.sg.grade_entry(dict(self.e, line=line))["close_bump"])
+
+    def test_switch_off_and_no_change_to_overs(self):
+        self.sg.close = self.ClStub(0.62)
+        self.sg.cfg = dict(self.sg.cfg, close=dict(self.sg.cfg["close"], on=False))
+        self.assertFalse(self.sg.grade_entry(dict(self.e, line=self._line(0.02)))["close_bump"])
+        self.sg.cfg = SM.load_params()
+        o = self.sg.grade_entry(dict(self.e, line=1.5))        # an Over keeps its projection
+        self.assertEqual(o["pick"], "OVER")
+        self.assertFalse(o["close_bump"])
+        self.assertEqual(o["proj"], self.mu)
+
+    def test_predictor_is_past_only_and_thin_fit_is_none(self):
+        import copy, scout_close as SC, scout_sweep as SW
+        S = SM.ScoutData(self.gr.players, self.gr)
+        self.assertIsNone(SC.ClosePredictor(S, self.gr, None, None).predict("Alpha", "Beta", "2026-10-20", "online", 3))   # min_train 300
+        cfg = {"close": {"min_train": 4}}
+        cp = SC.ClosePredictor(S, self.gr, cfg, SW.SweepPredictor(S, self.gr, {}))
+        a = cp.predict("Alpha", "Beta", "2026-10-12", "online", 3)
+        self.assertIsNotNone(a)
+        self.assertTrue(all(0 <= a[k] <= 1 for k in ("p_close12", "p_close1", "p_21")))
+        f1 = cp.features("Alpha", "Beta", "2026-10-12", "online")
+        f2 = cp.features("Alpha", "Beta", "2026-10-13", "online")
+        self.assertNotEqual(f1, f2)
+        self.assertIsNone(cp.predict("Alpha", "Beta", "2026-10-12", "online", 1))
+        pl2 = copy.deepcopy(self.gr.players)
+        for p in pl2:
+            for l in p["logs"]:
+                if l["date"] >= "2026-10-12":
+                    l["rw"], l["rd"] = 13, 25      # every map on / after the match day becomes an OT map
+        gr2 = Grader(pl2, {"Alpha": 10, "Beta": 20})
+        S2 = SM.ScoutData(pl2, gr2)
+        b = SC.ClosePredictor(S2, gr2, cfg, SW.SweepPredictor(S2, gr2, {})).predict("Alpha", "Beta", "2026-10-12", "online", 3)
+        for k in a:
+            self.assertAlmostEqual(a[k], b[k], places=9)
+
+    def test_map_flags(self):
+        import scout_close as SC
+        c = SC.close_cfg()
+        self.assertEqual(SC.map_flags({"rd": 25, "rw": 13}, c), (True, True))      # more than 24 rounds = overtime
+        self.assertEqual(SC.map_flags({"rd": 23, "rw": 13}, c), (True, False))     # 13-10: three rounds = close
+        self.assertEqual(SC.map_flags({"rd": 22, "rw": 13}, c), (False, False))    # 13-9: four rounds = not close
+        self.assertEqual(SC.map_flags({"rd": 22, "rw": None}, c), None)
 
 
 if __name__ == "__main__":

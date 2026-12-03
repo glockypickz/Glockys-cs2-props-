@@ -146,7 +146,7 @@ def apply(gr, e, now, t0):
 
 
 # Shadow S (e["shadow_s"]): Scout-style factor projection (scout_model.py, coefficients in scout_params.json,
-# model tag shadow-scout-v3-under): kills per round (recency-weighted + season + head-to-head) x expected rounds x maps,
+# model tag shadow-scout-v3-close): kills per round (recency-weighted + season + head-to-head) x expected rounds x maps,
 # then the opponent adjustment and the player-specific blowout-KPR factor (b_blowp; b_blow and Elo KPR stay off).
 # Headshots = that x his headshots per kill. Pick is Over when the unrounded projection is at or
 # above the line, Under when below (a tie is Over), not the live residual-probability pick. Soft opponent: always Over. Likely-swept team (P(swept) >= 0.30): pick Under, unless a single player is above his own average on the likely maps and has cleared today's line often enough in past series where his team was swept (then keep Over). The Under flip wins over soft-opponent; the exception keeps the Over.
@@ -168,7 +168,7 @@ def _scout(gr):
 
 def _s_stale(e):
     """True when an UPCOMING prop carries a shadow_s from an older Scout tag: it is regraded once with the current tag
-    (shadow-scout-v3-under). apply() only runs before the start; a settled prop is never touched,
+    (shadow-scout-v3-close). apply() only runs before the start; a settled prop is never touched,
     and an entry already on the current tag, or a skipped one (ungradeable), is left as is."""
     s = e.get("shadow_s")
     if not s or e.get("result") or s.get("skipped") or not s.get("model"):
