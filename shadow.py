@@ -137,12 +137,13 @@ def book_info(e):
 
 
 def apply(gr, e, now, t0):
-    """Add e["shadow"], e["shadow_b"] and e["shadow_s"] to one history entry: only before the match starts, once, never overwritten."""
+    """Add e["shadow"], e["shadow_b"], e["shadow_s"] and e["shadow_x"] to one history entry: only before the match starts, once, never overwritten."""
     if t0 and now and now >= t0:
         return
     _apply_a(gr, e, now, t0)
     _apply_b(gr, e, now)
     _apply_s(gr, e, now)
+    _apply_x(gr, e, now)
 
 
 # Shadow S (e["shadow_s"]): Scout-style factor projection (scout_model.py, coefficients in scout_params.json):
@@ -171,6 +172,38 @@ def _apply_s(gr, e, now):
         e["shadow_s"] = s
     except Exception as ex:
         print("shadow S failed for", e.get("player"), ex)
+
+
+# Shadow X (e["shadow_x"], shadow_best.py, "shadow-best-v1"): the scout projection x the C factors (opponent-adjusted KPR,
+# kills the opponent gives up, Rating, KAST, the lock's match-winner odds) + the 5-day bias, then the soft-opponent rule.
+# Weights are refit from settled lines_history (earlier CT days only) once per run. Needs the live lock and shadow_s, so it
+# runs after them. Saved once before the start; never changes the live lock, pick or letter, or shadow_s.
+_BEST = {}
+
+
+def _best(gr):
+    k = id(gr)
+    if k not in _BEST:
+        import json
+        import shadow_best
+        try:
+            hist = json.load(open("lines_history.json", encoding="utf-8")).get("entries") or []
+        except Exception:
+            hist = []
+        _BEST.clear()
+        _BEST[k] = shadow_best.ShadowBest(gr, _scout(gr), history=hist)
+    return _BEST[k]
+
+
+def _apply_x(gr, e, now):
+    if e.get("shadow_x") or gr is None or not e.get("lock") or not e.get("shadow_s"):
+        return
+    try:
+        s = _best(gr).grade_entry(e)
+        s["at"] = now.isoformat(timespec="seconds") if now else None
+        e["shadow_x"] = s
+    except Exception as ex:
+        print("shadow X failed for", e.get("player"), ex)
 
 
 def _apply_b(gr, e, now):
