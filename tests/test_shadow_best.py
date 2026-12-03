@@ -41,6 +41,7 @@ class ShadowBestTests(unittest.TestCase):
         self.assertEqual(c["model"], "shadow-best-v1")
         self.assertEqual(c["feats"], ["oppadj", "oppgive", "rating", "kast", "mkt"])
         self.assertAlmostEqual(c["soft_opp_x_min"], 0.0162)
+        self.assertEqual(c["grade_scale"][0], [0.53, "B"])
 
     def test_ridge_recovers_effect(self):
         rows = [{"base": 20.0, "act": 20.0 * (1 + 0.1 * x), "feat": {"a": x, "b": 0.0}} for x in (-1, -0.5, 0, 0.5, 1) * 40]
@@ -76,6 +77,8 @@ class ShadowBestTests(unittest.TestCase):
         self.assertEqual(g["proj"], 33.0)                       # scout projection as-is with no history
         self.assertEqual(g["pick"], "OVER")
         self.assertIn(g["tier"], ("EDGE", "NO EDGE"))
+        self.assertEqual(g["grade"], "B" if g["tier"] == "EDGE" else "NO EDGE")
+        self.assertEqual(g["grade"], SB.letter_from_p(g["p_pick"]))
 
     def test_soft_opp_flip_singles_only(self):
         sb = self.sb()
@@ -130,7 +133,28 @@ class ShadowBestTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)                          # unsettled and pre-train_since rows are left out
         self.assertEqual(rows[0]["base"], 31.0)
 
+    def test_letter_scale(self):
+        # same P(pick) cut for Over and Under; B at Underdog break-even (0.53); never D or F
+        self.assertEqual(SB.letter_from_p(0.53), "B")
+        self.assertEqual(SB.letter_from_p(0.529), "NO EDGE")
+        self.assertEqual(SB.letter_from_p(0.90), "B")
+        self.assertEqual(SB.letter_from_p(0.40), "NO EDGE")
+        for p in (0.0, 0.2, 0.5, 0.529, 0.53, 0.54, 0.577, 0.8):
+            self.assertNotIn(SB.letter_from_p(p), ("A+", "A", "B+", "C+", "C", "D", "F"))
+        # an Over below the PrizePicks 57.7% break-even, but at 54%, is B — not F or D
+        self.assertEqual(SB.letter_from_p(0.54), "B")
+        # a soft-flipped Over (residual P(over) well under 0.53) is NO EDGE, not F
+        sb = self.sb()
+        sb.soft_opp_x = lambda e, ev: 0.05
+        g = sb.grade_entry(entry(scout=25.0))
+        self.assertEqual(g["pick"], "OVER")
+        self.assertLess(g["p_pick"], 0.53)
+        self.assertEqual(g["grade"], "NO EDGE")
+        self.assertEqual(g["tier"], "NO EDGE")
+        self.assertNotIn(g["grade"], ("D", "F"))
+
     def test_shadow_x_never_touches_lock_and_saved_once(self):
+
         shadow._BEST.clear()
         shadow._BEST[id(self.gr)] = self.sb()
         shadow._SCOUT.clear()

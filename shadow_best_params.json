@@ -1,14 +1,33 @@
 {
   "model": "shadow-best-v1",
   "base": "scout",
-  "feats": ["oppadj", "oppgive", "rating", "kast", "mkt"],
+  "feats": [
+    "oppadj",
+    "oppgive",
+    "rating",
+    "kast",
+    "mkt"
+  ],
   "ridge_lambda": 50.0,
   "min_rows_per_stat": 200,
-  "target_clip": [-0.8, 2.0],
+  "target_clip": [
+    -0.8,
+    2.0
+  ],
   "bias_days": 5,
   "bias_min_rows": 30,
   "soft_opp_x_min": 0.0162,
   "edge_p_min": 0.53,
   "train_since": "2026-11-24",
-  "note": "Chosen walk-forward on Nov 24-30 (CT), held out Dec 1-3. Weights are refit from settled history before every lock (earlier CT days only); nothing here is a fitted weight."
+  "note": "Chosen walk-forward on Nov 24-30 (CT), held out Dec 1-3. Weights are refit from settled history before every lock (earlier CT days only); nothing here is a fitted weight. Letters: B when residual P(pick) >= 0.53 (Underdog break-even), else NO EDGE. Same cut for Over and Under. A/C/D/F are not used \u2014 finer splits did not rank hits for both sides on the design window, and below-0.53 is not a fail. PrizePicks 57.7% was not used as a higher cut (it did not rank hits on that window). The EDGE / NO EDGE tier is kept: EDGE iff the letter is B.",
+  "grade_scale": [
+    [
+      0.53,
+      "B"
+    ],
+    [
+      0.0,
+      "NO EDGE"
+    ]
+  ]
 }
