@@ -9,7 +9,9 @@
                                             mkt     = match-winner chance for his team - 0.5 (lock.mo, only if priced before the start)
            + 5-day bias * line            mean (actual - scout proj) / line per stat and period over the last 5 settled CT days
     pick  = residual over/under probabilities at the lock line (grader.residual_probs), then the soft-opponent rule
-            (single props only: Under -> Over when the opponent gives up >= 1.6% more than the opponents he usually faces)
+            (single props only, online matches: Under -> Over when the opponent gives up >= 1.6% more than the
+            opponents he usually faces). A raw (non-soft) Over is kept only when P(over) >= 0.53 and a market
+            win chance was priced before the start; otherwise the pick flips back to Under.
     grade = side-based letters from residual P(pick) on the chosen side, cuts set on Nov 24-30:
             Overs are A / B / C (A is P(over) >= 0.56, B is P(over) >= 0.53, C is other Overs).
             Unders are F / D (F is P(under) >= 0.62, D is other Unders).
@@ -30,6 +32,7 @@ PARAMS_FILE = "shadow_best_params.json"
 CT = ZoneInfo("America/Chicago")
 DEF = {"feats": ["oppadj", "oppgive", "rating", "kast", "mkt"], "ridge_lambda": 50.0, "min_rows_per_stat": 200,
        "target_clip": [-0.8, 2.0], "bias_days": 5, "bias_min_rows": 30, "soft_opp_x_min": 0.0162, "edge_p_min": 0.53,
+       "soft_opp_ev": "online", "over_p_min": 0.53, "over_require_mkt": True,
        "soft_opp_letter": "C", "train_since": "2026-11-24",
        "grade_scale_over": [[0.56, "A"], [0.53, "B"], [0.0, "C"]],
        "grade_scale_under": [[0.62, "F"], [0.0, "D"]]}
@@ -329,9 +332,15 @@ class ShadowBest:
         pick = ("OVER" if round(proj, 1) >= line else "UNDER") if abs(po - pu) < 1e-6 else ("OVER" if po > pu else "UNDER")
         ev = ss.get("ev") or lk.get("ev")
         x = self.soft_opp_x(e, ev) if n == 1 else None
-        soft = bool(pick == "UNDER" and x is not None and x >= float(c["soft_opp_x_min"]))
+        soft_ev = c.get("soft_opp_ev", "online")
+        soft = bool(pick == "UNDER" and x is not None and x >= float(c["soft_opp_x_min"])
+                    and (not soft_ev or ev == soft_ev))
         if soft:
             pick = "OVER"
+        # Raw Overs (not soft-flips): keep only when P(over) clears over_p_min and, if required, a pre-start market price exists.
+        if pick == "OVER" and not soft:
+            if po < float(c.get("over_p_min", 0.53)) or (c.get("over_require_mkt") and feat.get("mkt") is None):
+                pick = "UNDER"
         p_pick = round(po if pick == "OVER" else pu, 4)
         be = break_even(e.get("book"), lk.get("odds", e.get("odds")))
         grade = letter_from_p(p_pick, pick, c.get("grade_scale_over"), c.get("grade_scale_under"))

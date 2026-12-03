@@ -15,11 +15,15 @@ from test_scout import world
 UTC = datetime.timezone.utc
 
 
-def entry(day="2026-10-20", player="a0", line=30.5, scout=31.0, act=None, pick="OVER", book="PrizePicks", mo=None):
+def mo_before(day="2026-10-20", p=0.60):
+    return {"p": [p, 1 - p], "at": day + "T12:00:00+00:00"}
+
+
+def entry(day="2026-10-20", player="a0", line=30.5, scout=31.0, act=None, pick="OVER", book="PrizePicks", mo=None, ev="online"):
     e = {"book": book, "player": player, "team": "Alpha", "opponent": "Beta", "stat": "Kills",
          "start": day + "T18:00:00Z", "line": line,
-         "lock": {"line": line, "proj": 30.0, "grade": "C", "pick": pick, "model": "v1f"},
-         "shadow_s": {"model": "shadow-scout-v1", "proj": scout, "pick": "OVER", "line": line, "ev": "online"}}
+         "lock": {"line": line, "proj": 30.0, "grade": "C", "pick": pick, "model": "v1f", "ev": ev},
+         "shadow_s": {"model": "shadow-scout-v1", "proj": scout, "pick": "OVER", "line": line, "ev": ev}}
     if mo is not None:
         e["lock"]["mo"] = mo
     if act is not None:
@@ -44,6 +48,9 @@ class ShadowBestTests(unittest.TestCase):
         self.assertEqual(c["grade_scale_over"][0], [0.56, "A"])
         self.assertEqual(c["grade_scale_under"][0], [0.62, "F"])
         self.assertEqual(c["soft_opp_letter"], "C")
+        self.assertEqual(c["soft_opp_ev"], "online")
+        self.assertAlmostEqual(c["over_p_min"], 0.53)
+        self.assertTrue(c["over_require_mkt"])
 
     def test_ridge_recovers_effect(self):
         rows = [{"base": 20.0, "act": 20.0 * (1 + 0.1 * x), "feat": {"a": x, "b": 0.0}} for x in (-1, -0.5, 0, 0.5, 1) * 40]
@@ -74,7 +81,7 @@ class ShadowBestTests(unittest.TestCase):
         W, bias, n = self.sb().fit_for("2026-10-20")
         self.assertIsNone(W)
         self.assertEqual(n, 0)
-        g = self.sb().grade_entry(entry(scout=33.0))
+        g = self.sb().grade_entry(entry(scout=33.0, mo=mo_before()))
         self.assertEqual(g["model"], "shadow-best-v1")
         self.assertEqual(g["proj"], 33.0)                       # scout projection as-is with no history
         self.assertEqual(g["pick"], "OVER")
@@ -98,6 +105,10 @@ class ShadowBestTests(unittest.TestCase):
         g = sb.grade_entry(c)
         self.assertEqual(g["pick"], "UNDER")                     # combos are never flipped
         self.assertTrue(g.get("combo"))
+        # LAN singles are not soft-flipped (the rule is online only)
+        g = sb.grade_entry(entry(scout=25.0, ev="lan"))
+        self.assertEqual(g["pick"], "UNDER")
+        self.assertFalse(g["soft_opp"])
 
     def test_market_only_if_priced_before_start(self):
         e = entry(mo={"p": [0.7, 0.3], "at": "2026-10-20T12:00:00+00:00"})
@@ -158,7 +169,7 @@ class ShadowBestTests(unittest.TestCase):
         self.assertNotIn(g["grade"], ("D", "F"))
         # the EDGE tier still follows P(pick) >= 0.53, not the letter
         sb.soft_opp_x = lambda e, ev: 0.0
-        g = sb.grade_entry(entry(scout=33.0))
+        g = sb.grade_entry(entry(scout=33.0, mo=mo_before()))
         self.assertEqual(g["tier"], "EDGE" if g["p_pick"] >= 0.53 else "NO EDGE")
         if not g["soft_opp"]:
             self.assertEqual(g["grade"], SB.letter_from_p(g["p_pick"], g["pick"]))
@@ -166,6 +177,31 @@ class ShadowBestTests(unittest.TestCase):
                 self.assertIn(g["grade"], ("A", "B", "C"))
             else:
                 self.assertIn(g["grade"], ("D", "F"))
+
+
+    def test_raw_over_needs_p_and_market(self):
+        sb = self.sb()
+        sb.soft_opp_x = lambda e, ev: 0.0
+        # a clear Over with a pre-start market price stays Over
+        g = sb.grade_entry(entry(scout=33.0, mo=mo_before()))
+        self.assertEqual(g["pick"], "OVER")
+        self.assertFalse(g["soft_opp"])
+        self.assertGreaterEqual(g["p_over"], 0.53)
+        self.assertIn(g["grade"], ("A", "B"))
+        # the same Over with no market price flips to Under
+        g = sb.grade_entry(entry(scout=33.0))
+        self.assertEqual(g["pick"], "UNDER")
+        self.assertFalse(g["soft_opp"])
+        self.assertIn(g["grade"], ("D", "F"))
+        # a market priced after the start is treated as missing
+        g = sb.grade_entry(entry(scout=33.0, mo={"p": [0.6, 0.4], "at": "2026-10-20T19:00:00+00:00"}))
+        self.assertEqual(g["pick"], "UNDER")
+        # a thin Over (projection just over the line, P(over) < 0.53) flips to Under even with a market price
+        g = sb.grade_entry(entry(line=30.5, scout=30.6, mo=mo_before()))
+        self.assertEqual(g["pick"], "UNDER")
+        self.assertFalse(g["soft_opp"])
+        self.assertLess(g["p_over"], 0.53)
+        self.assertIn(g["grade"], ("D", "F"))
 
     def test_shadow_x_never_touches_lock_and_saved_once(self):
 
