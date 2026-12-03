@@ -41,7 +41,8 @@ class ShadowBestTests(unittest.TestCase):
         self.assertEqual(c["model"], "shadow-best-v1")
         self.assertEqual(c["feats"], ["oppadj", "oppgive", "rating", "kast", "mkt"])
         self.assertAlmostEqual(c["soft_opp_x_min"], 0.0162)
-        self.assertEqual(c["grade_scale"][0], [0.68, "A+"])
+        self.assertEqual(c["grade_scale_over"][0], [0.56, "A"])
+        self.assertEqual(c["grade_scale_under"][0], [0.62, "F"])
         self.assertEqual(c["soft_opp_letter"], "C")
 
     def test_ridge_recovers_effect(self):
@@ -79,7 +80,7 @@ class ShadowBestTests(unittest.TestCase):
         self.assertEqual(g["pick"], "OVER")
         self.assertIn(g["tier"], ("EDGE", "NO EDGE"))
         self.assertEqual(g["tier"], "EDGE" if g["p_pick"] >= 0.53 else "NO EDGE")
-        self.assertEqual(g["grade"], SB.letter_from_p(g["p_pick"]))
+        self.assertEqual(g["grade"], SB.letter_from_p(g["p_pick"], g["pick"]))
 
     def test_soft_opp_flip_singles_only(self):
         sb = self.sb()
@@ -135,18 +136,17 @@ class ShadowBestTests(unittest.TestCase):
         self.assertEqual(rows[0]["base"], 31.0)
 
     def test_letter_scale(self):
-        # same P(pick) cuts for Over and Under; full A+ through F scale
-        self.assertEqual([SB.letter_from_p(p) for p in (0.68, 0.65, 0.62, 0.59, 0.56, 0.53, 0.51, 0.50)],
-                         ["A+", "A", "B+", "B", "C+", "C", "D", "F"])
-        self.assertEqual(SB.letter_from_p(0.679), "A")
-        self.assertEqual(SB.letter_from_p(0.529), "D")
-        self.assertEqual(SB.letter_from_p(0.509), "F")
-        # an Over below the PrizePicks 57.7% break-even, but at 54% (at/above Underdog 53%), is C not F or D
-        self.assertEqual(SB.letter_from_p(0.54), "C")
-        # a pick just above both books' break-evens is B
-        self.assertEqual(SB.letter_from_p(0.59), "B")
-        # raw P(pick) 0.40 would be F, but a soft-flipped Over gets a fixed C and stays NO EDGE
-        self.assertEqual(SB.letter_from_p(0.40), "F")
+        # Overs are A/B/C; Unders are F/D. Same P cuts do not apply across sides.
+        self.assertEqual([SB.letter_from_p(p, "OVER") for p in (0.70, 0.56, 0.53, 0.52, 0.40)],
+                         ["A", "A", "B", "C", "C"])
+        self.assertEqual([SB.letter_from_p(p, "UNDER") for p in (0.70, 0.62, 0.619, 0.53, 0.40)],
+                         ["F", "F", "D", "D", "D"])
+        # an Over at 54% (at/above Underdog 53%, below PrizePicks 57.7%) is B, not D or F
+        self.assertEqual(SB.letter_from_p(0.54, "OVER"), "B")
+        # an Under at the same 54% is D, not B
+        self.assertEqual(SB.letter_from_p(0.54, "UNDER"), "D")
+        # a soft-flipped Over (residual P(over) well under 0.53) is C, never D or F, and stays NO EDGE
+        self.assertEqual(SB.letter_from_p(0.40, "OVER"), "C")
         sb = self.sb()
         sb.soft_opp_x = lambda e, ev: 0.05
         g = sb.grade_entry(entry(scout=25.0))
@@ -161,7 +161,11 @@ class ShadowBestTests(unittest.TestCase):
         g = sb.grade_entry(entry(scout=33.0))
         self.assertEqual(g["tier"], "EDGE" if g["p_pick"] >= 0.53 else "NO EDGE")
         if not g["soft_opp"]:
-            self.assertEqual(g["grade"], SB.letter_from_p(g["p_pick"]))
+            self.assertEqual(g["grade"], SB.letter_from_p(g["p_pick"], g["pick"]))
+            if g["pick"] == "OVER":
+                self.assertIn(g["grade"], ("A", "B", "C"))
+            else:
+                self.assertIn(g["grade"], ("D", "F"))
 
     def test_shadow_x_never_touches_lock_and_saved_once(self):
 

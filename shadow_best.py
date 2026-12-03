@@ -10,10 +10,11 @@
            + 5-day bias * line            mean (actual - scout proj) / line per stat and period over the last 5 settled CT days
     pick  = residual over/under probabilities at the lock line (grader.residual_probs), then the soft-opponent rule
             (single props only: Under -> Over when the opponent gives up >= 1.6% more than the opponents he usually faces)
-    grade = A+ / A / B+ / B / C+ / C / D / F from residual P(pick), same cuts for Over and Under,
-            set on Nov 24-30. Soft-flip Overs get a fixed C (their design-window record was 55.6%;
-            scoring them on the flipped residual P(over) would have put every one in F).
-            The EDGE / NO EDGE tier is unchanged: EDGE when P(pick) >= 0.53, including after a soft flip
+    grade = side-based letters from residual P(pick) on the chosen side, cuts set on Nov 24-30:
+            Overs are A / B / C (A is P(over) >= 0.56, B is P(over) >= 0.53, C is other Overs).
+            Unders are F / D (F is P(under) >= 0.62, D is other Unders).
+            Soft-flip Overs stay Overs and are graded C (their residual P(over) is below 0.53).
+            The EDGE / NO EDGE tier is unchanged: EDGE when P(pick) >= 0.53
             (a soft-flip Over is C and NO EDGE).
 
 Market odds are the ones saved on the lock (fetch_lines.match_odds_for at lock time). Settings: shadow_best_params.json.
@@ -30,11 +31,14 @@ CT = ZoneInfo("America/Chicago")
 DEF = {"feats": ["oppadj", "oppgive", "rating", "kast", "mkt"], "ridge_lambda": 50.0, "min_rows_per_stat": 200,
        "target_clip": [-0.8, 2.0], "bias_days": 5, "bias_min_rows": 30, "soft_opp_x_min": 0.0162, "edge_p_min": 0.53,
        "soft_opp_letter": "C", "train_since": "2026-11-24",
-       "grade_scale": [[0.68, "A+"], [0.65, "A"], [0.62, "B+"], [0.59, "B"], [0.56, "C+"], [0.53, "C"], [0.51, "D"], [0.0, "F"]]}
+       "grade_scale_over": [[0.56, "A"], [0.53, "B"], [0.0, "C"]],
+       "grade_scale_under": [[0.62, "F"], [0.0, "D"]]}
 
-# (min residual P(pick), letter). First match wins. Cuts set on Nov 24-30 CT. Same for Over and Under.
-# C starts at the Underdog break-even (0.53); B starts at 0.59, which is above both books' break-evens (UD 53%, PP 57.7%).
-GRADE_SCALE = ((0.68, "A+"), (0.65, "A"), (0.62, "B+"), (0.59, "B"), (0.56, "C+"), (0.53, "C"), (0.51, "D"), (0.0, "F"))
+# Side-based letters. Cuts set on Nov 24-30 CT (Maps 1-2). First match wins.
+# Overs: A if P(over) >= 0.56, B if P(over) >= 0.53 (Underdog break-even), else C.
+# Unders: F if P(under) >= 0.62, else D.
+GRADE_SCALE_OVER = ((0.56, "A"), (0.53, "B"), (0.0, "C"))
+GRADE_SCALE_UNDER = ((0.62, "F"), (0.0, "D"))
 SOFT_OPP_LETTER = "C"
 
 
@@ -45,18 +49,23 @@ def load_params(path=PARAMS_FILE):
         return dict(DEF)
 
 
-def letter_from_p(p_pick, scale=None):
-    """Letter from residual P(pick). Same cuts for Over and Under."""
-    scale = scale if scale is not None else GRADE_SCALE
+def letter_from_p(p_pick, pick="OVER", over=None, under=None):
+    """Letter from residual P(pick) on the chosen side. Overs are A/B/C; Unders are F/D."""
+    if str(pick or "").upper() == "UNDER":
+        scale = under if under is not None else GRADE_SCALE_UNDER
+        default = "D"
+    else:
+        scale = over if over is not None else GRADE_SCALE_OVER
+        default = "C"
     try:
         p = float(p_pick)
     except (TypeError, ValueError):
-        return "F"
+        return default
     for row in scale:
         lo, letter = row[0], row[1]
         if p >= float(lo):
             return letter
-    return "F"
+    return default
 
 
 def ct_day(s):
@@ -325,7 +334,7 @@ class ShadowBest:
             pick = "OVER"
         p_pick = round(po if pick == "OVER" else pu, 4)
         be = break_even(e.get("book"), lk.get("odds", e.get("odds")))
-        grade = letter_from_p(p_pick, c.get("grade_scale"))
+        grade = letter_from_p(p_pick, pick, c.get("grade_scale_over"), c.get("grade_scale_under"))
         if soft:
             grade = c.get("soft_opp_letter") or SOFT_OPP_LETTER
         tier = "EDGE" if p_pick >= float(c["edge_p_min"]) else "NO EDGE"
@@ -383,5 +392,5 @@ if __name__ == "__main__":
         print(d, "best", rec([r["hit"] for r in s]), "| scout", rec([r["scout_hit"] for r in s]), "| live", rec([r["live_hit"] for r in s]),
               "| EDGE", rec([r["hit"] for r in s if r["tier"] == "EDGE"]), "| NO EDGE", rec([r["hit"] for r in s if r["tier"] != "EDGE"]))
         if d == "ALL":
-            for g in ("A+", "A", "B+", "B", "C+", "C", "D", "F"):
+            for g in ("A", "B", "C", "D", "F"):
                 print(" ", g, rec([r["hit"] for r in s if r["grade"] == g]))
