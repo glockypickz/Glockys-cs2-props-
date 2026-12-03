@@ -9,23 +9,27 @@ function check(name, cond) {
   else { failed++; console.log("  FAIL  " + name); }
 }
 
-console.log("threshold and blow_probs (PR 30 / scout_params.json hyper)");
+console.log("threshold and blow_probs (scout_params.json hyper, Shadow S v2 refit)");
 check("threshold is 30% per map", W.BLOWOUT_RISK_THRESHOLD === 0.30);
 var even = W.blowProbs(0.5);
-check("even match is under the threshold (~24%)", even.p > 0.24 && even.p < 0.25 && !W.isBlowout(even.p));
+check("even match is under the threshold (~24%)", even.p > 0.23 && even.p < 0.25 && !W.isBlowout(even.p));
 var fav70 = W.blowProbs(0.7);
-check("70% Elo favorite crosses 30%", fav70.p >= 0.30 && fav70.p < 0.31 && W.isBlowout(fav70.p));
+check("70% Elo favorite stays under 30% after the v2 refit", fav70.p < 0.30 && !W.isBlowout(fav70.p));
+var fav74 = W.blowProbs(0.74);
+check("74% Elo favorite crosses 30%", fav74.p >= 0.30 && fav74.p < 0.31 && W.isBlowout(fav74.p));
 var fav60 = W.blowProbs(0.6);
 check("60% favorite stays under 30%", fav60.p < 0.30 && !W.isBlowout(fav60.p));
 var dog25 = W.blowProbs(0.25);
-check("25% underdog also crosses 30%", dog25.p >= 0.30 && W.isBlowout(dog25.p));
-check("p_win at 50/50 is ~0.129", Math.abs(even.p_win - 0.129104) < 1e-5);
-check("p_loss at 50/50 is ~0.114", Math.abs(even.p_loss - 0.114153) < 1e-5);
-check("p_win at 80/20 is ~0.335", Math.abs(W.blowProbs(0.8).p_win - 0.334781) < 1e-5);
+check("25% underdog stays under 30% after the v2 refit", dog25.p < 0.30 && !W.isBlowout(dog25.p));
+var dog24 = W.blowProbs(0.24);
+check("24% underdog crosses 30%", dog24.p >= 0.30 && W.isBlowout(dog24.p));
+check("p_win at 50/50 is ~0.1265", Math.abs(even.p_win - 0.126463) < 1e-5);
+check("p_loss at 50/50 is ~0.1134", Math.abs(even.p_loss - 0.113387) < 1e-5);
+check("p_win at 80/20 is ~0.2877", Math.abs(W.blowProbs(0.8).p_win - 0.287699) < 1e-5);
 
 console.log("always-visible chance text and favored side");
 var p80 = W.predict({ winp: 0.8, team: "FaZe", opp: "G2" });
-check("80% favorite text names FaZe and 37%", p80.text === "Blowout risk 37% per map · FaZe favored" && p80.flagged && p80.favored === "FaZe");
+check("80% favorite text names FaZe and 33%", p80.text === "Blowout risk 33% per map · FaZe favored" && p80.flagged && p80.favored === "FaZe");
 var p20 = W.predict({ winp: 0.2, team: "G2", opp: "FaZe" });
 check("20% side names the opponent as favored", p20.favored === "FaZe" && /FaZe favored/.test(p20.text) && p20.flagged);
 var p50 = W.predict({ winp: 0.5, team: "FaZe", opp: "G2" });
@@ -39,20 +43,20 @@ check("47% names the opponent", p47.favored === "G2");
 check("no text when chance cannot be computed", W.predict({}).text === "" && W.gameLine(W.predict({})) === "" && W.propLine(W.predict({})) === "");
 
 var gameHot = W.gameLine(p80);
-check("game line shows the chance text", gameHot.indexOf("Blowout risk 37% per map · FaZe favored") > -1);
+check("game line shows the chance text", gameHot.indexOf("Blowout risk 33% per map · FaZe favored") > -1);
 check("game line includes the warning icon at >=30%", gameHot.indexOf("warn-icon") > -1 && gameHot.indexOf("⚠️") > -1);
 check("game line is marked hot at >=30%", /class="blow-line hot"/.test(gameHot));
 var gameEven = W.gameLine(p50);
 check("even game line has no warning icon", gameEven.indexOf("⚠️") < 0 && gameEven.indexOf("even match") > -1);
 check("even game line is not hot", /class="blow-line"/.test(gameEven) && gameEven.indexOf("hot") < 0);
 var propHot = W.propLine(p80);
-check("prop line shows the chance and no extra icon (icon stays on the pill)", propHot.indexOf("Blowout risk 37%") > -1 && propHot.indexOf("⚠️") < 0);
+check("prop line shows the chance and no extra icon (icon stays on the pill)", propHot.indexOf("Blowout risk 33%") > -1 && propHot.indexOf("⚠️") < 0);
 check("shadow chance is preferred and still gets visible text", W.predict({ shadow: { p_win: 0.40, p_loss: 0.05 }, winp: 0.5, team: "FaZe", opp: "G2" }).text.indexOf("Blowout risk 45% per map") === 0);
 
 console.log("Games tab verdict (BLOWOUT EXPECTED or NO BLOWOUT EXPECTED)");
 check("game line says BLOWOUT EXPECTED at >=30%", /class="pill blow-verdict blow"[^>]*>BLOWOUT EXPECTED</.test(gameHot));
 check("game line says NO BLOWOUT EXPECTED below 30%", /class="pill blow-verdict calm"[^>]*>NO BLOWOUT EXPECTED</.test(gameEven) && gameEven.indexOf(">BLOWOUT EXPECTED<") < 0);
-check("verdict sits right before the risk text", gameHot.indexOf(">BLOWOUT EXPECTED</span> Blowout risk 37% per map") > -1);
+check("verdict sits right before the risk text", gameHot.indexOf(">BLOWOUT EXPECTED</span> Blowout risk 33% per map") > -1);
 check("exactly at the threshold counts as expected", W.gameLine(W.predict({ shadow: { p_win: 0.20, p_loss: 0.10 }, team: "A", opp: "B" })).indexOf(">BLOWOUT EXPECTED<") > -1);
 check("just under the threshold is not expected", W.gameLine(W.predict({ shadow: { p_win: 0.20, p_loss: 0.09 }, team: "A", opp: "B" })).indexOf(">NO BLOWOUT EXPECTED<") > -1);
 check("no verdict when the chance cannot be computed", W.verdict(W.predict({})) === "" && W.verdict(null) === "");
@@ -76,7 +80,7 @@ var map1Bait = W.flags({ bait: true, period: "Map 1" }, { winp: 0.5 });
 check("Map 1 bait tooltip uses Map 1 maps", /last 5 Map 1 maps/.test(map1Bait.title));
 var boOnly = W.flags({ bait: false, period: "Maps 1-2" }, { winp: 0.8, team: "FaZe", opp: "G2" });
 check("blowout-only is shown from Elo win chance", boOnly.show && boOnly.blowout && !boOnly.bait && boOnly.source === "elo");
-check("blowout tooltip names the flag, percent, 13-5, and 30% threshold", /Flagged as blowout risk/.test(boOnly.title) && /37%/.test(boOnly.title) && /13-5/.test(boOnly.title) && /30% or more/.test(boOnly.title) && !/Flagged as bait/.test(boOnly.title));
+check("blowout tooltip names the flag, percent, 13-5, and 30% threshold", /Flagged as blowout risk/.test(boOnly.title) && /33%/.test(boOnly.title) && /13-5/.test(boOnly.title) && /30% or more/.test(boOnly.title) && !/Flagged as bait/.test(boOnly.title));
 var shadow = { p_win: 0.40, p_loss: 0.05 };
 var fromShadow = W.flags({ bait: false, team: "FaZe" }, { shadow: shadow, winp: 0.5 });
 check("saved scout shadow blowout is preferred over Elo", fromShadow.source === "shadow" && fromShadow.blowout && Math.abs(fromShadow.risk - 0.45) < 1e-9);
@@ -91,12 +95,14 @@ check("blowout object on the grade is used when no opts.shadow is passed", viaGr
 console.log("BLOWOUT tag (like the BAIT tag)");
 var tag80 = W.badge({ bait: false, team: "FaZe", opp: "G2" }, { winp: 0.8, team: "FaZe", opp: "G2" });
 check("a 80% favorite gets a BLOWOUT pill", /<span class="pill blow"[^>]*>BLOWOUT<\/span>/.test(tag80));
-check("the tooltip has the chance, the favored side and the 13-5 meaning", /Blowout risk 37% per map/.test(tag80) && /FaZe favored/.test(tag80) && /13-5 or wider/.test(tag80));
+check("the tooltip has the chance, the favored side and the 13-5 meaning", /Blowout risk 33% per map/.test(tag80) && /FaZe favored/.test(tag80) && /13-5 or wider/.test(tag80));
 check("the tooltip says it never changes the grade or pick", /never changes the grade or pick/.test(tag80));
 check("an even match gets no tag", W.badge({ bait: false }, { winp: 0.5, team: "FaZe", opp: "G2" }) === "");
 check("a 60% favorite gets no tag (under 30%)", W.badge({ bait: false }, { winp: 0.6, team: "FaZe", opp: "G2" }) === "");
-check("a 70% favorite gets the tag (30% is the line)", W.badge({ bait: false }, { winp: 0.7, team: "FaZe", opp: "G2" }).indexOf("BLOWOUT") > -1);
-check("a 25% underdog's match gets the tag too", W.badge({ bait: false }, { winp: 0.25, team: "G2", opp: "FaZe" }).indexOf("BLOWOUT") > -1);
+check("a 70% favorite gets no tag after the v2 refit", W.badge({ bait: false }, { winp: 0.7, team: "FaZe", opp: "G2" }) === "");
+check("a 74% favorite gets the tag (30% is the line)", W.badge({ bait: false }, { winp: 0.74, team: "FaZe", opp: "G2" }).indexOf("BLOWOUT") > -1);
+check("a 25% underdog's match gets no tag after the v2 refit", W.badge({ bait: false }, { winp: 0.25, team: "G2", opp: "FaZe" }) === "");
+check("a 24% underdog's match gets the tag", W.badge({ bait: false }, { winp: 0.24, team: "G2", opp: "FaZe" }).indexOf("BLOWOUT") > -1);
 check("no chance available means no tag", W.badge({ bait: false }, {}) === "" && W.badge(null, {}) === "");
 check("bait alone does not make a BLOWOUT tag", W.badge({ bait: true, period: "Maps 1-2" }, { winp: 0.5 }) === "");
 check("a saved scout shadow is used for the tag", W.badge({ bait: false }, { shadow: { p_win: 0.40, p_loss: 0.05 }, winp: 0.5, team: "FaZe" }).indexOf("BLOWOUT") > -1);

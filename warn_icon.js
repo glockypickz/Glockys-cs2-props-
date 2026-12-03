@@ -16,7 +16,7 @@
  *
  *  Threshold: the pulsing ⚠️ and the BLOWOUT tag (like the BAIT tag) are shown when that
  *  predicted chance is >= 30% per map (BLOWOUT_RISK_THRESHOLD = 0.30). Even matches sit around 24% and
- *  are not flagged; about a 70/30 Elo favorite crosses 30%.
+ *  are not flagged; about a 74/26 Elo favorite crosses 30% (refit hyper; was ~70/30 on the PR 30 coefficients).
  *
  *  When a saved shadow_s.blowout object is passed in, those p_win / p_loss
  *  values are used. Otherwise the same blow_probs formula is applied to the
@@ -26,9 +26,9 @@
   var BLOWOUT_RISK_THRESHOLD = 0.30;
   // Elo win-chance dead zone: 48-52% is treated as an even match.
   var EVEN_BAND = 0.02;
-  // Fitted hyper from scout_params.json (Scout / PR 30). Keep in sync if refit.
-  var BW_C = [-1.9089, 4.3319, -0.859];
-  var BL_C = [-2.049, -4.3101, -1.0044];
+  // Fitted hyper from scout_params.json (Shadow S v2 refit, maps Apr 1-Nov 16 2026). Keep in sync if refit.
+  var BW_C = [-1.9326, 4.0501, -2.1002];
+  var BL_C = [-2.0566, -3.8507, 0.2324];
 
   function esc(s) {
     return String(s == null ? "" : s)

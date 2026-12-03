@@ -145,11 +145,15 @@ def apply(gr, e, now, t0):
     _apply_s(gr, e, now)
 
 
-# Shadow S (e["shadow_s"]): Scout-style factor projection (scout_model.py, coefficients in scout_params.json):
-# kills per round (recency-weighted + season + head-to-head) x expected rounds x maps, then the opponent adjustment
-# (deaths per player-round the opponent gives up vs the opponents he faced). Headshots = that x his headshots per kill.
-# Same letters as live (v1 cutoffs + Under break-even rule). Saved once before the start with a "what moved it" list and
-# the likely maps (veto estimate, context only). Never changes the live lock, pick or letter.
+# Shadow S (e["shadow_s"]): Scout-style factor projection (scout_model.py, coefficients in scout_params.json,
+# model tag shadow-scout-v3-close): kills per round (recency-weighted + season + head-to-head) x expected rounds x maps,
+# then the opponent adjustment and the player-specific blowout-KPR factor (b_blowp; b_blow and Elo KPR stay off).
+# Headshots = that x his headshots per kill. Pick is Over when the unrounded projection is at or
+# above the line, Under when below (a tie is Over), not the live residual-probability pick. Soft opponent: always Over. Likely-swept team (P(swept) >= 0.30): pick Under, unless a single player is above his own average on the likely maps and has cleared today's line often enough in past series where his team was swept (then keep Over). The Under flip wins over soft-opponent; the exception keeps the Over.
+# Letters use a Scout-only logistic z-score P(side) vs book break-even, then the existing C+ caps. Saved once
+# before the start with a "what moved it" list and the likely maps (veto estimate, context only).
+# Never changes the live lock, pick or letter. A saved shadow_s on an older Scout tag is regraded once while the prop is still
+# upcoming (before the start, no result); started and settled entries are never overwritten or regraded.
 _SCOUT = {}
 
 
@@ -162,8 +166,19 @@ def _scout(gr):
     return _SCOUT[k]
 
 
+def _s_stale(e):
+    """True when an UPCOMING prop carries a shadow_s from an older Scout tag: it is regraded once with the current tag
+    (shadow-scout-v3-close). apply() only runs before the start; a settled prop is never touched,
+    and an entry already on the current tag, or a skipped one (ungradeable), is left as is."""
+    s = e.get("shadow_s")
+    if not s or e.get("result") or s.get("skipped") or not s.get("model"):
+        return False
+    import scout_model
+    return s.get("model") != scout_model.MODEL
+
+
 def _apply_s(gr, e, now):
-    if e.get("shadow_s") or gr is None:
+    if gr is None or (e.get("shadow_s") and not _s_stale(e)):
         return
     try:
         s = _scout(gr).grade_entry(e)
