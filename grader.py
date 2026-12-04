@@ -27,7 +27,7 @@ How a prop is graded (active grader for new locks, model v1f)
   Already-locked props keep the letter stored on the lock (REGRADE_TAG is not bumped). This path
   is for new grades only. Track Record keeps the old stored letters.
 """
-import re, math, bisect
+import re, unicodedata, math, bisect
 
 # ---- model parameters. Tuned by backtest.py on the early slice only. MUST match PARAMS in model.js.
 HS_WIN = ("5", "10", "20", "szn")   # headshots-projection HS% windows
@@ -137,9 +137,13 @@ CAP_STAKE = 0.5
 
 H2H_EXTRA_LIVE = True   # live v1 blend also sees the older meetings in h2h.json (owner, Nov 19). Set False to go back to players.json logs only.
 
-ALIASES = {"4Z": "EP.-4Z", "Ag1l": "agl", "koala": "koaLx", "EmiliaQAQ": "Emilia-3-"}
+# "Name on the lines": "name in the stats". Same table in app.js and ask_lookup.js (tests/test_ask_aliases.mjs keeps them equal).
+# Matched on letters and digits only, so "Jimpphat" and "jimpphat" are the same key. Only ever applied on the line's own team.
+ALIASES = {"4Z": "EP.-4Z", "Ag1l": "agl", "koala": "koaLx", "EmiliaQAQ": "Emilia-3-",
+           "Jimpphat": "Jimppahat", "abizz": "abz"}
 # Book / bo3.gg team-name variants (keys and values are tn() keys). Same table in model.js.
-TEAM_ALIASES = {"betm33": "33", "wraithpcific": "pcific", "lowcortisolbr": "lowcortisol", "lifesagame": "lag", "dendelecs": "dendele", "honved": "honvd"}
+TEAM_ALIASES = {"betm33": "33", "wraithpcific": "pcific", "lowcortisolbr": "lowcortisol", "lifesagame": "lag", "dendelecs": "dendele", "honved": "honvd",
+                "betclicapogee": "betclic", "fcfamalico": "famalico", "fcfamalicao": "famalicao", "exinoxdivision": "exinox"}
 
 PERIOD_12 = "Maps 1-2"
 PERIOD_MAP1 = "Map 1"
@@ -301,9 +305,72 @@ def tn(s):
     return TEAM_ALIASES.get(k, k)
 
 
+# ---- looser matching used only as a fallback AFTER the exact keys above (norm / canon / tn). Those keys are saved in files
+# (players_cito.json "tried", team_strength.json), so they are left exactly as they were; nothing below changes them.
+# Same rules in model.js (fold / teamSplit / teq) and app.js; tests/test_name_matching.py checks the two agree.
+_FOLD_SYM = {"$": "s", "\u2020": "t", "\u20ac": "e", "@": "a", "\u00f8": "o", "\u00d8": "O", "\u0142": "l", "\u0141": "L",
+             "\u0111": "d", "\u0110": "D", "\u00df": "ss", "\u00e6": "ae", "\u00c6": "AE", "\u0153": "oe", "\u0131": "i"}
+_FOLD_RE = re.compile("[" + "".join(re.escape(c) for c in _FOLD_SYM) + "]")
+
+
+def fold(s):
+    """Lower case, accents dropped (Honv\u00e9d -> honved), look-alike symbols read as letters ($ -> s, \u2020 -> t)."""
+    t = unicodedata.normalize("NFD", str(s or ""))
+    t = re.sub("[\u0300-\u036f]", "", t)
+    return _FOLD_RE.sub(lambda m: _FOLD_SYM[m.group(0)], t).lower()
+
+
+def fcanon(s):
+    """canon() of the folded name: 'De$tiNy' and 'deStiny' are the same, 'JO\u2020A' and 'JOTA' too."""
+    return canon(fold(s))
+
+
+_TAG_RE = re.compile(r"\.([a-z]{2,3})$")
+_SPLIT = {}
+
+
+def team_split(s):
+    """(team key, region tag) with accents folded and a trailing '.AU' / '.EU' style tag split off: 'Ground Zero.AU' -> ('groundzero', 'au')."""
+    k = str(s or "")
+    r = _SPLIT.get(k)
+    if r is None:
+        f = fold(k).strip()
+        m = _TAG_RE.search(f)
+        r = (tn(f[:m.start()]), m.group(1)) if m else (tn(f), "")
+        if len(_SPLIT) > 20000:
+            _SPLIT.clear()
+        _SPLIT[k] = r
+    return r
+
+
 def teq(a, b):
-    a, b = tn(a), tn(b)
-    return bool(a) and a == b
+    x, y = tn(a), tn(b)
+    if not x or not y:
+        return False
+    if x == y:
+        return True
+    # fallback: same team once accents / a region tag are ignored. Two different tags (X.EU vs X.NA) stay different teams.
+    p, q = team_split(a), team_split(b)
+    return bool(p[0]) and p[0] == q[0] and (p[1] == q[1] or not p[1] or not q[1])
+
+
+_ALIAS_N = None
+
+
+def alias_for(name):
+    """Stats name an alias points to for this lines name (letters and digits only, case ignored), or None."""
+    global _ALIAS_N
+    if _ALIAS_N is None or len(_ALIAS_N) != len(ALIASES):
+        _ALIAS_N = {norm(k): v for k, v in ALIASES.items()}
+    return ALIASES.get(name) or _ALIAS_N.get(norm(name))
+
+
+def names_match(line_name, stat_name):
+    """True when a lines name and a stats name are the same player by any rule (no team check; callers check the team)."""
+    if norm(line_name) == norm(stat_name) or canon(line_name) == canon(stat_name) or fcanon(line_name) == fcanon(stat_name):
+        return True
+    a = alias_for(line_name)
+    return bool(a) and (norm(a) == norm(stat_name))
 
 
 def mean(a):
@@ -675,10 +742,11 @@ class Grader:
         self.ranks = ranks or {}
         self.P = dict(PARAMS, **(params or {}))
         self.S = prep_strength(strength)
-        self.exact, self.canon = {}, {}
+        self.exact, self.canon, self.fcanon = {}, {}, {}
         for p in players:
             self.exact.setdefault(norm(p["name"]), []).append(p)
             self.canon.setdefault(canon(p["name"]), []).append(p)
+            self.fcanon.setdefault(fcanon(p["name"]), []).append(p)
         self._memo = {}
         self._series = {}
         self._xh_rows = {}
@@ -697,10 +765,14 @@ class Grader:
         ex = self.exact.get(k)
         if ex:
             r = best(on_team(ex))
-        if not r and name in ALIASES:
-            r = best(on_team(self.exact.get(norm(ALIASES[name])) or []))
+        if not r and alias_for(name):
+            r = best(on_team(self.exact.get(norm(alias_for(name))) or []))
         if not r and len(k) >= 3:
             pool = on_team(self.canon.get(canon(name)) or [])
+            if len(pool) == 1:
+                r = pool[0]
+        if not r and len(fcanon(name)) >= 3:   # accents / look-alike symbols ("De$tiNy", "JO\u2020A"): last exact-style try, one player only
+            pool = on_team(self.fcanon.get(fcanon(name)) or [])
             if len(pool) == 1:
                 r = pool[0]
         if not r and team:

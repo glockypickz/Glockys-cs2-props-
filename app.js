@@ -69,7 +69,7 @@ function cday(iso){if(iso&&CDAY_M.hasOwnProperty(iso))return CDAY_M[iso];var d=i
 function addDays(ymd,n){var d=new Date(ymd+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
 function dayLabel(ymd){var t=cday();if(ymd===t)return 'Today';if(ymd===addDays(t,1))return 'Tomorrow';return new Intl.DateTimeFormat('en-US',{timeZone:'UTC',weekday:'short',month:'short',day:'numeric'}).format(new Date(ymd+'T12:00:00Z'))}
 var TN_M={};function tn(s){var k=s==null?'':String(s);return TN_M.hasOwnProperty(k)?TN_M[k]:(TN_M[k]=GPModel.tn(k))} // team key with book/bo3.gg aliases (model.js TEAM_ALIASES)
-function teq(a,b){a=tn(a);b=tn(b);return !!a&&a===b}
+function teq(a,b){return GPModel.teq(a,b)} // exact team key first, then accents / ".AU"-style region tag ignored (model.js)
 // Display only: this-season Maps 1-2 average vs opp over the last `n` meetings dated strictly before `before`.
 // Not an input to the v1e projection or letter. If fewer than n meetings exist, uses those. None -> "–".
 function h2hSeasonWindow(cs,st,opp,n,before){before=before||'9999';if(!opp)return{n:0,avg:null,txt:'–'};
@@ -91,11 +91,12 @@ function gamesAge(){var u=META.games_iso;if(!u||u.indexOf('T')<0)return null;var
 function rankOf(name){var k=norm(name);for(var t in RANK)if(norm(t)===k)return RANK[t];return null}
 // ---- player matching: exact name first, then safe fallbacks (so spelling differences between the lines feed and the stats still match)
 // ALIASES: add "name on the lines" : "name in the stats" for any player the automatic rules can't or shouldn't match.
-var ALIASES={"4Z":"EP.-4Z","Ag1l":"agl","koala":"koaLx","EmiliaQAQ":"Emilia-3-"};
+var ALIASES={"4Z":"EP.-4Z","Ag1l":"agl","koala":"koaLx","EmiliaQAQ":"Emilia-3-","Jimpphat":"Jimppahat","abizz":"abz"};
+var ALIAS_N=null;function aliasFor(name){if(!ALIAS_N){ALIAS_N={};Object.keys(ALIASES).forEach(function(k){ALIAS_N[norm(k)]=ALIASES[k]})}return ALIASES.hasOwnProperty(name)?ALIASES[name]:(ALIAS_N.hasOwnProperty(norm(name))?ALIAS_N[norm(name)]:null)}
 function canon(s){var k=norm(s).replace(/0/g,'o').replace(/1/g,'i').replace(/3/g,'e').replace(/4/g,'a').replace(/5/g,'s').replace(/7/g,'t');return k.replace(/(.)\1+/g,'$1')}
 var IDX=null,IDXN=-1,FM={};
 function pIndex(){if(IDX&&IDXN===DB.length)return IDX;IDX={exact:{},canon:{}};IDXN=DB.length;FM={};
- DB.forEach(function(p){var e=norm(p.name),c=canon(p.name);(IDX.exact[e]=IDX.exact[e]||[]).push(p);(IDX.canon[c]=IDX.canon[c]||[]).push(p)});return IDX}
+ IDX.fcanon={};DB.forEach(function(p){var e=norm(p.name),c=canon(p.name),f=GPModel.fcanon(p.name);(IDX.exact[e]=IDX.exact[e]||[]).push(p);(IDX.canon[c]=IDX.canon[c]||[]).push(p);(IDX.fcanon[f]=IDX.fcanon[f]||[]).push(p)});return IDX}
 function nlogs(p){return (p.logs||[]).length}
 function pickBest(a){return a.slice().sort(function(x,y){return nlogs(y)-nlogs(x)})[0]}
 function find(name,team){
@@ -103,11 +104,12 @@ function find(name,team){
  var r=null,ex=ix.exact[k];
  var onTeam=function(a){return team?(a||[]).filter(function(p){return teq(p.team,team)}):(a||[])};
  if(ex){var exT=onTeam(ex);if(exT.length)r=pickBest(exT)}
- if(!r&&ALIASES[name]){var a=onTeam(ix.exact[norm(ALIASES[name])]);if(a.length)r=pickBest(a)}
+ var al=aliasFor(name);if(!r&&al){var a=onTeam(ix.exact[norm(al)]);if(a.length)r=pickBest(a)}
  if(!r&&k.length>=3){
   var cs=ix.canon[canon(name)];
   if(cs){var pool=onTeam(cs);if(pool.length===1)r=pool[0]}
  }
+ if(!r){var fk=GPModel.fcanon(name);if(fk.length>=3){var fp=onTeam(ix.fcanon[fk]);if(fp.length===1)r=fp[0]}} // accents / look-alike symbols ("De$tiNy", "JO\u2020A"), one player only
  if(!r&&team){ // same team only: one name contained in the other (tags like "EP.-4Z"), real history required
   var c=canon(name),cand=DB.filter(function(p){if(!teq(p.team,team)||nlogs(p)<6)return false;var d=canon(p.name),sh=d.length<c.length?d:c,lo=d.length<c.length?c:d;return sh.length>=4&&lo.indexOf(sh)>-1});
   if(cand.length===1)r=cand[0]}
@@ -381,6 +383,7 @@ function roundsProj(past,st,opp,team,date){var cs=combos(past).filter(function(c
 function lockFirst(h){return h.map(function(e,i){return[e,i]}).sort(function(a,b){var la=a[0].lock&&a[0].lock.grade?0:1,lb=b[0].lock&&b[0].lock.grade?0:1;return la-lb||a[1]-b[1]}).map(function(x){return x[0]})}
 function recordData(){TS_CACHE={};var rows=[],pending=0,nodata=0,seen={},pushes=0,voids=0,bo1Pushes=0;
  lockFirst(HIST||[]).forEach(function(e){var st=normStat(e.stat);if(!st||!e.start)return;var t=new Date(e.start).getTime();if(isNaN(t))return;
+  if(!(e.result&&e.result.act!=null)){var rst=GPModel.realStart(e.team,e.opponent,e.start,GAMES);if(rst!=null&&rst>t)t=rst;var mg=GPModel.matchGame(e.team,e.opponent,e.start,GAMES),ga=gamesAge();if(mg&&mg.status==='live'&&ga!=null&&ga<=90&&NOW()-new Date(mg.start).getTime()<12*3600000){pending++;return}} // the book listed the match too early: bo3.gg's later start, or its live status, keeps a running match pending (display only; the saved start and locks are not changed)
   if(t>NOW()-1*3600000){pending++;return}
   var rs=e.result||null;if(rs&&rs.outcome==='void'){voids++;return}
   if(isCombo(e.player)){ // combo: needs the locked pick, and every player's result for that match added up

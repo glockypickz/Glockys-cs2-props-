@@ -246,6 +246,131 @@ def _key_txt(s):
     return "".join(ch for ch in str(s or "").lower() if ch.isalnum())
 
 
+# ---- real match start (games.json, bo3.gg). KashRock passes along whatever start PrizePicks / Underdog list, and for some
+# matches that is wrong (FURIA vs 1win listed 11:30Z, bo3.gg has it at 14:20Z). A wrong early start drops the lines from the
+# board before the match and makes the Track Record call a live match "finished". When bo3.gg clearly lists the same match
+# (same two teams, start within MOVE_HOURS of the book's) we use its start instead.
+GAMES_FILE = "games.json"
+START_SLOP_MIN = 5   # a start that differs by less than this is the same time written differently, left alone
+
+
+def load_games(path=None):
+    try:
+        with open(path or GAMES_FILE, encoding="utf-8") as f:
+            return [g for g in (json.load(f).get("games") or []) if g.get("start")]
+    except Exception:
+        return []
+
+
+def _utc(dt):
+    if dt is not None and dt.tzinfo is None:
+        dt = dt.replace(tzinfo=datetime.timezone.utc)
+    return dt
+
+
+def real_start(team, opponent, start, games):
+    """bo3.gg start (UTC datetime) for the match this line is for, when it differs from `start` by more than START_SLOP_MIN
+    and the match is clearly the same one: same two teams (either order), start within MOVE_HOURS, and exactly one such game.
+    None when there is nothing to correct (or when it is unclear)."""
+    t0 = _utc(parse_time(start))
+    if t0 is None or not team or not opponent:
+        return None
+    try:
+        from grader import teq
+    except Exception:
+        return None
+    hits = {}
+    for g in games or []:
+        if not ((teq(g.get("team1"), team) and teq(g.get("team2"), opponent)) or
+                (teq(g.get("team2"), team) and teq(g.get("team1"), opponent))):
+            continue
+        gs = _utc(parse_time(g.get("start")))
+        if gs is None or abs((gs - t0).total_seconds()) > MOVE_HOURS * 3600:
+            continue
+        hits[gs] = g
+    if len(hits) != 1:
+        return None   # no such game, or two different games for these teams that day: do not guess
+    gs = next(iter(hits))
+    if abs((gs - t0).total_seconds()) < START_SLOP_MIN * 60:
+        return None
+    return gs
+
+
+def _z(dt):
+    return dt.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _lock_at(e):
+    return _utc(parse_time((e.get("lock") or {}).get("at")))
+
+
+def _same_line(e, l, period_of):
+    return ((e.get("book"), e.get("player"), e.get("stat")) == (l.get("book"), l.get("player"), l.get("stat"))
+            and period_of(e) == period_of(l)
+            and _key_txt(e.get("team")) == _key_txt(l.get("team")) and _key_txt(e.get("opponent")) == _key_txt(l.get("opponent")))
+
+
+def correct_starts(lines, games, history=None):
+    """Fix `starts_at` on fresh lines from the real match time. Returns the number of lines changed. Never moves a start earlier
+    than the time an existing locked grade for the same line was saved (that grade would then look like it was made after the start)."""
+    try:
+        from grader import period_of
+    except Exception:
+        period_of = lambda e, default="Maps 1-2": (e.get("period") if isinstance(e, dict) else e) or default
+    n = 0
+    for l in lines:
+        t0 = _utc(parse_time(l.get("starts_at")))
+        new = real_start(l.get("team"), l.get("opponent"), l.get("starts_at"), games)
+        if new is None or t0 is None:
+            continue
+        if new < t0:
+            locked = [e for e in history or [] if e.get("lock") and _same_line(e, l, period_of) and _lock_at(e) and _lock_at(e) >= new
+                      and (_utc(parse_time(e.get("start"))) is not None and abs((_utc(parse_time(e.get("start"))) - t0).total_seconds()) <= MOVE_HOURS * 3600)]
+            if locked:
+                continue
+        l["starts_at"] = _z(new)
+        n += 1
+    return n
+
+
+def repair_history_starts(entries, games, now):
+    """Same correction for lines already saved in the history (their lines are no longer on the board, so nothing else would fix them).
+    Only entries with no result yet and a start within the last 3 days / next 10. A locked entry is moved only when its lock was
+    saved before the new start and the date does not change; the lock itself is never touched. Skips a move that would land on
+    another entry's identity. Returns the number of entries changed."""
+    try:
+        from grader import period_of
+    except Exception:
+        period_of = lambda e, default="Maps 1-2": (e.get("period") if isinstance(e, dict) else e) or default
+    if now is None or not games:
+        return 0
+    lo, hi = now - datetime.timedelta(days=3), now + datetime.timedelta(days=10)
+    taken = {}
+    for e in entries:
+        t = _utc(parse_time(e.get("start")))
+        if t is not None:
+            taken.setdefault((e.get("book"), e.get("player"), e.get("stat"), period_of(e)), []).append(t)
+    n = 0
+    for e in entries:
+        if e.get("result"):
+            continue
+        t0 = _utc(parse_time(e.get("start")))
+        if t0 is None or not (lo <= t0 <= hi):
+            continue
+        new = real_start(e.get("team"), e.get("opponent"), e.get("start"), games)
+        if new is None:
+            continue
+        lk = _lock_at(e) if e.get("lock") else None
+        if e.get("lock") and (lk is None or lk >= new or new.date() != t0.date()):
+            continue
+        if any(abs((t - new).total_seconds()) < 60 for t in taken.get((e.get("book"), e.get("player"), e.get("stat"), period_of(e)), [])):
+            continue
+        e["start"] = _z(new)
+        taken.setdefault((e.get("book"), e.get("player"), e.get("stat"), period_of(e)), []).append(new)
+        n += 1
+    return n
+
+
 def moved_entry(by, l, t0):
     """The existing history entry for this book / player / stat / team / opponent whose match start moved or is the same
     time written differently (start differs by at most MOVE_HOURS and that entry is not settled yet), or None. Keeps one entry per match when a book reschedules."""
@@ -281,6 +406,12 @@ def update_history(lines, now_iso):
     except Exception:
         old = []
     now = parse_time(now_iso)
+    try:   # real match times from bo3.gg for saved lines that still carry the book's wrong start (never touches locks or results)
+        fixed = repair_history_starts(old, load_games(), _utc(now))
+        if fixed:
+            print("history: corrected the start time of", fixed, "saved lines from games.json")
+    except Exception as ex:
+        print("history start repair skipped:", ex)
     gr = load_grader()
     try:   # fresh Cito match-winner odds (Pro), before the locks so they get saved with them
         import cito_odds
@@ -542,6 +673,16 @@ def main(lines_path=LINES_FILE, history=True, fetch_fn=None, now=None):
         mark_stale(e, path=lines_path, now=now)
         sys.exit("fetch failed, keeping the old lines.json (marked stale): " + str(e))
     now = now or utcnow()
+    try:   # use bo3.gg's start when the book's is clearly wrong, BEFORE dropping "already started" lines
+        try:
+            hist_old = json.load(open(HISTORY_FILE, encoding="utf-8")).get("entries", [])
+        except Exception:
+            hist_old = []
+        fixed = correct_starts(lines, load_games(), hist_old)
+        if fixed:
+            print("corrected the start time of", fixed, "lines from games.json")
+    except Exception as ex:
+        print("start correction skipped:", ex)
     kept = upcoming_lines(lines, now)
     dropped = len(lines) - len(kept)
     if dropped:

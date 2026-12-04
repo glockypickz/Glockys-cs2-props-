@@ -44,11 +44,24 @@ function capReasons(st,ev,bait,det){var out=[];if(bait)out.push('bait');if(st===
 function applyGradeCap(r,st,ev,bait,det){if(!r)return r;if(bait==null)bait=!!r.bait;if(det==null)det=r.v1;var reasons=capReasons(st,ev,bait,det),pre=r.grade,applied=!!reasons.length&&!!PLAY_GRADES[pre];
  if(applied){r.grade=CAP_LETTER;r.stake=CAP_STAKE;r.modelGrade=CAP_LETTER}
  r.gradeCap={applied:applied,reason:reasons.length?reasons.join('+'):null,preGrade:applied?pre:null};return r}
-var TEAM_ALIASES={"betm33": "33", "wraithpcific": "pcific", "lowcortisolbr": "lowcortisol", "lifesagame": "lag", "dendelecs": "dendele", "honved": "honvd"};
+var TEAM_ALIASES={"betm33": "33", "wraithpcific": "pcific", "lowcortisolbr": "lowcortisol", "lifesagame": "lag", "dendelecs": "dendele", "honved": "honvd", "betclicapogee": "betclic", "fcfamalico": "famalico", "fcfamalicao": "famalicao", "exinoxdivision": "exinox"};
 var SKIP={team:1,esports:1,esport:1,gaming:1,club:1,clan:1};
 function norm(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'')}
 function tn(s){var k=String(s||'').toLowerCase().split(/[^a-z0-9]+/).filter(function(w){return w&&!SKIP[w]}).join('');return Object.prototype.hasOwnProperty.call(TEAM_ALIASES,k)?TEAM_ALIASES[k]:k}
-function teq(a,b){a=tn(a);b=tn(b);return !!a&&a===b}
+// Looser matching, a fallback AFTER the exact keys (norm / canon / tn are saved in files, so they stay as they were). Same rules in grader.py (fold / fcanon / team_split / teq).
+var FOLD_SYM={'$':'s','\u2020':'t','\u20ac':'e','@':'a','\u00f8':'o','\u00d8':'O','\u0142':'l','\u0141':'L','\u0111':'d','\u0110':'D','\u00df':'ss','\u00e6':'ae','\u00c6':'AE','\u0153':'oe','\u0131':'i'};
+function fold(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[$\u2020\u20ac@\u00f8\u00d8\u0142\u0141\u0111\u0110\u00df\u00e6\u00c6\u0153\u0131]/g,function(c){return FOLD_SYM[c]}).toLowerCase()}
+function canonKey(s){var k=norm(s).replace(/0/g,'o').replace(/1/g,'i').replace(/3/g,'e').replace(/4/g,'a').replace(/5/g,'s').replace(/7/g,'t');return k.replace(/(.)\1+/g,'$1')}
+function fcanon(s){return canonKey(fold(s))}
+var SPLIT_M={},SPLIT_N=0;
+function teamSplit(s){var k=String(s==null?'':s);if(Object.prototype.hasOwnProperty.call(SPLIT_M,k))return SPLIT_M[k];var f=fold(k).trim(),m=/\.([a-z]{2,3})$/.exec(f),r=m?[tn(f.slice(0,m.index)),m[1]]:[tn(f),''];if(++SPLIT_N>20000){SPLIT_M={};SPLIT_N=0}return SPLIT_M[k]=r}
+function teq(a,b){var x=tn(a),y=tn(b);if(!x||!y)return false;if(x===y)return true;var p=teamSplit(a),q=teamSplit(b);return !!p[0]&&p[0]===q[0]&&(p[1]===q[1]||!p[1]||!q[1])}
+// The bo3.gg game for this line's match: same two teams (either order), start within 12 h of the book's, and exactly one such game (else null: never guess).
+function matchGame(team,opp,start,games){var t0=new Date(start).getTime();if(isNaN(t0)||!team||!opp)return null;var hits={};
+ (games||[]).forEach(function(g){if(!g||!g.start)return;if(!((teq(g.team1,team)&&teq(g.team2,opp))||(teq(g.team2,team)&&teq(g.team1,opp))))return;var gs=new Date(g.start).getTime();if(isNaN(gs)||Math.abs(gs-t0)>12*3600000)return;hits[gs]=g});
+ var ks=Object.keys(hits);return ks.length===1?hits[ks[0]]:null}
+// Real match start (ms) when bo3.gg's differs from the book's by 5+ minutes, else null. Same rule as real_start in fetch_lines.py.
+function realStart(team,opp,start,games){var g=matchGame(team,opp,start,games);if(!g)return null;var gs=new Date(g.start).getTime(),t0=new Date(start).getTime();return Math.abs(gs-t0)<5*60000?null:gs}
 function americanBe(o){var x=parseFloat(o);if(isNaN(x))return null;if(x<=-100)return -x/(-x+100);if(x>=100)return 100/(x+100);return null}
 function breakEven(book,odds){var b=americanBe(odds);if(b!=null)return b;var k=norm(book);return Object.prototype.hasOwnProperty.call(BOOK_BE,k)?BOOK_BE[k]:DEFAULT_BE}
 function winp(ra,rb){return 1/(1+Math.pow(10,(rb-ra)/400))}
@@ -312,7 +325,7 @@ function shadowDaily(hist,key,dayOf,nowMs,opts){var maps12Only=!!(opts&&opts.map
   [row,tot].forEach(function(r){r.n++;if(hit)r.w++;if(lh!=null){r.ln++;if(lh)r.lw++}if(STAKED_LETTERS[x.grade]){r.pn++;if(hit)r.pw++}
    if(st==='h'){r.hn++;if(hit)r.hw++}else{r.kn++;if(hit)r.kw++}if(over){r.on++;if(hit)r.ow++}else{r.un++;if(hit)r.uw++}})});
  return{days:Object.keys(by).sort().reverse().map(function(d){return by[d]}),total:tot}}
-var api={PARAMS:PARAMS,VERSION:VERSION,TEAM_ALIASES:TEAM_ALIASES,CALIB:CALIB,GRADE_SCALE:GRADE_SCALE,FIT_CUTOFF:FIT_CUTOFF,PLAY_GRADES:PLAY_GRADES,CAP_LETTER:CAP_LETTER,tn:tn,teq:teq,norm:norm,breakEven:breakEven,americanBe:americanBe,nbProbs:nbProbs,lineMean:lineMean,erfAs:erfAs,normCdf:normCdf,laplaceCdf:laplaceCdf,residualProbs:residualProbs,letterFromEdge:letterFromEdge,calibOf:calibOf,applyGradeCap:applyGradeCap,capReasons:capReasons,
+var api={PARAMS:PARAMS,VERSION:VERSION,TEAM_ALIASES:TEAM_ALIASES,CALIB:CALIB,GRADE_SCALE:GRADE_SCALE,FIT_CUTOFF:FIT_CUTOFF,PLAY_GRADES:PLAY_GRADES,CAP_LETTER:CAP_LETTER,tn:tn,teq:teq,norm:norm,fold:fold,fcanon:fcanon,teamSplit:teamSplit,realStart:realStart,matchGame:matchGame,breakEven:breakEven,americanBe:americanBe,nbProbs:nbProbs,lineMean:lineMean,erfAs:erfAs,normCdf:normCdf,laplaceCdf:laplaceCdf,residualProbs:residualProbs,letterFromEdge:letterFromEdge,calibOf:calibOf,applyGradeCap:applyGradeCap,capReasons:capReasons,
  build:build,decodePlayers:decodePlayers,hitrates:hitrates,isBait:isBait,prepStrength:prepStrength,pRank:pRank,pwin:pwin,mapRounds:mapRounds,series:series,map1Combos:map1Combos,isMap1Period:isMap1Period,elo:elo,project:project,v1Project:v1Project,v1ProjectParts:v1ProjectParts,matchEv:matchEv,normMap:normMap,confirmedMaps:confirmedMaps,mapBlend:mapBlend,vetoWeights:vetoWeights,filters:filters,finish:finish,grade:grade,gradeCombo:gradeCombo,shadowDaily:shadowDaily};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.GPModel=api;
 })(typeof window!=='undefined'?window:this);
