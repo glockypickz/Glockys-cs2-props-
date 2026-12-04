@@ -20,7 +20,7 @@ the daily cito_update.py) are tried before voiding. This reads a file only; sett
 Such results carry "src": "cito".
 Scheduled format (best-of) is read from the Cito index / cito_cache/_formats.json / games.json, also files only."""
 import datetime, json, os
-from grader import teq, norm, canon, period_of, is_map1
+from grader import teq, norm, canon, period_of, is_map1, names_match
 
 CITO_INDEX = os.environ.get("CITO_RESULTS_INDEX", os.path.join("cito_cache", "_results_index.json"))
 FORMATS_FILE = os.environ.get("CITO_FORMATS", os.path.join("cito_cache", "_formats.json"))
@@ -186,8 +186,7 @@ def cito_result(e):
         for name in [x.strip() for x in str(e["player"]).split("+") if x.strip()]:
             got = None
             for n in need:
-                rows = [p for p in maps[n].get("players") or [] if teq(p[1], e["team"]) and
-                        (norm(p[0]) == norm(name) or canon(p[0]) == canon(name))]
+                rows = [p for p in maps[n].get("players") or [] if teq(p[1], e["team"]) and names_match(name, p[0])]
                 v = rows[0][2 if st == "kills" else 3] if len(rows) == 1 else None
                 if v is None:
                     return None
