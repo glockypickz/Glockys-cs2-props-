@@ -33,14 +33,17 @@ def fetch(path, params):
     url = BASE + path + ("?" + urllib.parse.urlencode(params) if params else "")
     req = urllib.request.Request(url, headers={"X-API-Key": KEY, "Accept": "application/json",
                                                "User-Agent": "glockys-prop-grader"})
-    for attempt in range(4):
+    for attempt in range(6):
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
                 return json.load(r)
         except urllib.error.HTTPError as e:
             body = e.read().decode("utf-8", "replace")[:300].replace(KEY, "***")
-            if e.code == 429 and attempt < 3:
+            if e.code == 429 and attempt < 5:
                 time.sleep(10 * (attempt + 1))
+                continue
+            if e.code in (502, 503, 504) and attempt < 5:
+                time.sleep(5 * (attempt + 1))   # KashRock's flaky "quota_unavailable" 503 says retry in a few seconds
                 continue
             raise RuntimeError(f"HTTP {e.code} on {path}: {body}")
     raise RuntimeError("rate limited: " + path)
