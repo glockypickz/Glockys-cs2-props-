@@ -20,6 +20,9 @@ var KHS_WIN=["5","10","15","szn"];  // kills-projection HS% factor windows (no L
 // w_hr_l5 / w_hr_l10 / w_hr_l20 / w_hr_szn, hr_upgrade_a / hr_upgrade_b / hr_szn_min: letter override (shipped OFF, thresholds 0). See grader.py.
 // Cito features (w_rank, rank_s, w_maps, k_maps): only active when team_strength.json is loaded; see grader.py for the meaning.
 var BOOK_BE={"prizepicks":0.577,"underdog":0.53},DEFAULT_BE=0.577,VERSION='v1f';
+// Uniform projection shrink for the live grade (grade / gradeCombo). Same value and rule as PROJ_SHRINK in grader.py
+// (see the comment there; tests/test_proj_shrink.py checks parity). 1.0 = off. Not a VERSION bump.
+var PROJ_SHRINK=0.90;
 var FIT_CUTOFF='2026-10-20';
 var CALIB={kills:{"Maps 1-2":{dist:'norm',bias:0.003,scale:8.248},"Map 1":{dist:'norm',bias:0.032,scale:5.694}},
  hs:{"Maps 1-2":{dist:'norm',bias:0.056,scale:5.158},"Map 1":{dist:'norm',bias:0.041,scale:3.56}}};
@@ -277,15 +280,15 @@ function matchEv(ctx,team,opp,start,games,days){days=days||3;var day=String(star
  [tn(team),tn(opp)].forEach(function(t){var m=ctx.teamEv[t];if(!m)return;var top=null;Object.keys(m).forEach(function(k){if(k<day&&(top==null||k>top))top=k});if(top!=null&&top>=lo&&(best==null||top>best[0]))best=[top,m[top]]});
  return best?[best[1],'recent maps']:[null,null]}
 function v1Project(ctx,p,st,opp,before,period,ev,maps){var d=v1ProjectParts(ctx,p,st,opp,before,period,ev,maps);return d?d.proj:null}
-function v1Result(ctx,mu,line,st,book,odds,reasons,period,nPlayers){if(line==null||isNaN(line)||+line===0)return null;var proj=round1(mu),pr=residualProbs(proj,+line,st,period,nPlayers),po=pr[0],pPush=pr[1],pu=pr[2];
+function v1Result(ctx,mu,line,st,book,odds,reasons,period,nPlayers,shrink){if(line==null||isNaN(line)||+line===0)return null;var k=shrink==null?1:+shrink,projRaw=round1(mu),proj=round1(mu*k),pr=residualProbs(proj,+line,st,period,nPlayers),po=pr[0],pPush=pr[1],pu=pr[2];
  var pick=Math.abs(po-pu)<1e-6?(proj>=+line?'OVER':'UNDER'):(po>pu?'OVER':'UNDER'),pPick=pick==='OVER'?po:pu,be=breakEven(book,odds),epp=(pPick-be)*100,ls=letterFromEdge(epp);
  var size=st==='kills'?ctx.P.size_kills:ctx.P.size_hs,muF=blendMean(proj,+line,size,ctx.P.w_line);
  reasons=(reasons||[]).slice();
  return{proj:proj,muBlend:muF,edge:proj-+line,grade:ls.grade,pick:pick,stake:ls.stake,pOver:po,pPush:pPush,pPick:pPick,be:be,edgePP:epp,reasons:reasons,flag:reasons.join('; '),model:VERSION,hrBlend:null,hrUpgrade:null,modelGrade:ls.grade,modelPick:pick,
-  underBe:{applied:false,pu:null,be:null,epp:null,preGrade:null},gradeCap:{applied:false,reason:null,preGrade:null}}}
+  underBe:{applied:false,pu:null,be:null,epp:null,preGrade:null},gradeCap:{applied:false,reason:null,preGrade:null},shrink:k,projRaw:projRaw}}
 function grade(ctx,p,st,line,opp,o){o=o||{};if(line==null||isNaN(line))return null;var maps=o.maps||confirmedMaps(ctx,o.team||p.team,opp,o.before||o.start);var det=v1ProjectParts(ctx,p,st,opp,o.before,o.period,o.ev,maps);if(!det)return null;
  var nV1=series(ctx,p,o.period).filter(function(c){return c.date<(o.before||'9999')}).length;
- var r=v1Result(ctx,det.proj,+line,st,o.book,o.odds,filters(ctx,p,o.team,nV1,o.before,o.period),o.period,1);if(!r)return null;
+ var r=v1Result(ctx,det.proj,+line,st,o.book,o.odds,filters(ctx,p,o.team,nV1,o.before,o.period),o.period,1,o.shrink==null?PROJ_SHRINK:o.shrink);if(!r)return null;
  r.v1=det;r.period=isMap1Period(o.period)?'Map 1':'Maps 1-2';
  var hits=hitrates(ctx,p,st,+line,opp,o.before,o.period);r.hits={l5:hits.l5,l10:hits.l10,l15:hits.l15,l20:hits.l20,szn:hits.szn,h2h:hits.h2h};r.pHr=hits.p;
  var csAll=series(ctx,p,o.period).filter(function(c){return c.date<(o.before||'9999')}),rows=csAll.filter(function(c){return c.rd&&c[st]!=null}).slice(0,ctx.P.n_max);
@@ -297,7 +300,7 @@ function grade(ctx,p,st,line,opp,o){o=o||{};if(line==null||isNaN(line))return nu
 function gradeCombo(ctx,ps,names,st,line,opp,o){o=o||{};var mu=0,reasons=[],nmin=999,parts=[];
  for(var i=0;i<ps.length;i++){var p=ps[i],pj=v1Project(ctx,p,st,opp,o.before,o.period,o.ev);if(pj==null)return null;mu+=pj;var nser=series(ctx,p,o.period).filter(function(c){return c.date<(o.before||'9999')}).length;nmin=Math.min(nmin,nser);parts.push({name:p.name,proj:pj,n:nser});
   filters(ctx,p,o.team,nser,o.before,o.period).forEach(function(x){reasons.push(names[i]+': '+x)})}
- var r=v1Result(ctx,mu,+line,st,o.book,o.odds,reasons,o.period,ps.length);if(!r)return null;r.n=nmin;r.parts=parts;r.period=isMap1Period(o.period)?'Map 1':'Maps 1-2';r.bait=false;applyGradeCap(r,st,o.ev,false,null);return r}
+ var r=v1Result(ctx,mu,+line,st,o.book,o.odds,reasons,o.period,ps.length,o.shrink==null?PROJ_SHRINK:o.shrink);if(!r)return null;r.n=nmin;r.parts=parts;r.period=isMap1Period(o.period)?'Map 1':'Maps 1-2';r.bait=false;applyGradeCap(r,st,o.ev,false,null);return r}
 // Admin Shadow tab: per-day hit rate of a shadow grader (hist entry field `key`, e.g. 'shadow_s' = Scout) next to the live lock on the same props.
 // hist = lines_history entries, dayOf(isoStart) = Central date, nowMs = clock. Counts settled props only; pushes, voids, skipped and upcoming are left out.
 // "play" = the shadow letter is one the live Track Record stakes (C and up). Returns {days:[row...] newest first, total:row}.
@@ -312,7 +315,7 @@ function shadowDaily(hist,key,dayOf,nowMs,opts){var maps12Only=!!(opts&&opts.map
   [row,tot].forEach(function(r){r.n++;if(hit)r.w++;if(lh!=null){r.ln++;if(lh)r.lw++}if(STAKED_LETTERS[x.grade]){r.pn++;if(hit)r.pw++}
    if(st==='h'){r.hn++;if(hit)r.hw++}else{r.kn++;if(hit)r.kw++}if(over){r.on++;if(hit)r.ow++}else{r.un++;if(hit)r.uw++}})});
  return{days:Object.keys(by).sort().reverse().map(function(d){return by[d]}),total:tot}}
-var api={PARAMS:PARAMS,VERSION:VERSION,TEAM_ALIASES:TEAM_ALIASES,CALIB:CALIB,GRADE_SCALE:GRADE_SCALE,FIT_CUTOFF:FIT_CUTOFF,PLAY_GRADES:PLAY_GRADES,CAP_LETTER:CAP_LETTER,tn:tn,teq:teq,norm:norm,breakEven:breakEven,americanBe:americanBe,nbProbs:nbProbs,lineMean:lineMean,erfAs:erfAs,normCdf:normCdf,laplaceCdf:laplaceCdf,residualProbs:residualProbs,letterFromEdge:letterFromEdge,calibOf:calibOf,applyGradeCap:applyGradeCap,capReasons:capReasons,
+var api={PARAMS:PARAMS,VERSION:VERSION,PROJ_SHRINK:PROJ_SHRINK,v1Result:v1Result,TEAM_ALIASES:TEAM_ALIASES,CALIB:CALIB,GRADE_SCALE:GRADE_SCALE,FIT_CUTOFF:FIT_CUTOFF,PLAY_GRADES:PLAY_GRADES,CAP_LETTER:CAP_LETTER,tn:tn,teq:teq,norm:norm,breakEven:breakEven,americanBe:americanBe,nbProbs:nbProbs,lineMean:lineMean,erfAs:erfAs,normCdf:normCdf,laplaceCdf:laplaceCdf,residualProbs:residualProbs,letterFromEdge:letterFromEdge,calibOf:calibOf,applyGradeCap:applyGradeCap,capReasons:capReasons,
  build:build,decodePlayers:decodePlayers,hitrates:hitrates,isBait:isBait,prepStrength:prepStrength,pRank:pRank,pwin:pwin,mapRounds:mapRounds,series:series,map1Combos:map1Combos,isMap1Period:isMap1Period,elo:elo,project:project,v1Project:v1Project,v1ProjectParts:v1ProjectParts,matchEv:matchEv,normMap:normMap,confirmedMaps:confirmedMaps,mapBlend:mapBlend,vetoWeights:vetoWeights,filters:filters,finish:finish,grade:grade,gradeCombo:gradeCombo,shadowDaily:shadowDaily};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.GPModel=api;
 })(typeof window!=='undefined'?window:this);

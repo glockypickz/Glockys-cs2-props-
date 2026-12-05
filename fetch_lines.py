@@ -187,7 +187,8 @@ def try_lock(gr, e, now, t0):
     _lock(gr, e, now)
 
 
-REGRADE_TAG = "h2h-2"   # bump to regrade every not-yet-started prop once more (the grader changed); started props are never touched
+REGRADE_TAG = "shrink-1"   # bump to regrade every not-yet-started prop once more (the grader changed); started props are never touched
+# shrink-1 (was h2h-2): grader.PROJ_SHRINK added, so every saved lock whose match has not started is regraded once with it.
 
 
 def _lock(gr, e, now, regrade=False):
@@ -214,7 +215,8 @@ def _lock(gr, e, now, regrade=False):
                          "reasons": g["reasons"], "flag": g.get("flag", ""), "model": g["model"], "odds": e.get("odds"),
                          "hits": g.get("hits"),   # [over, series] vs this line: l5 / l10 / l20 / szn / h2h (single props only)
                          "stake": g.get("stake"),
-                         "at": now.isoformat(timespec="seconds"), "stats_updated": STATS_STAMP}
+                         "at": now.isoformat(timespec="seconds"), "stats_updated": STATS_STAMP,
+                         "shrink": g.get("shrink", 1.0), "proj_raw": g.get("proj_raw", g["proj"])}   # PROJ_SHRINK used; unshrunk projection
             cap = g.get("grade_cap") or {}
             if cap.get("applied"):
                 e["lock"]["cap"] = cap.get("reason")

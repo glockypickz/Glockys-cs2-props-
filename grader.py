@@ -24,8 +24,8 @@ How a prop is graded (active grader for new locks, model v1f)
   5. Cap: LAN kills props and bait-flagged props are capped at C+ (never A/B). Auto slips use
      A+ / A / B+ / B, so those capped props are excluded. Filters do not themselves change the
      letter or pick (the bait flag does, only through this cap).
-  Already-locked props keep the letter stored on the lock (REGRADE_TAG is not bumped). This path
-  is for new grades only. Track Record keeps the old stored letters.
+  Already-started / settled props keep the letter stored on the lock. Not-yet-started locks are regraded once when
+  fetch_lines.REGRADE_TAG is bumped (shrink-1 did this for PROJ_SHRINK). Track Record keeps the old stored letters.
 """
 import re, math, bisect
 
@@ -106,6 +106,15 @@ PARAMS = {"m": 100, "half_life": 8, "n_max": 200, "m_team": 1500, "elo_k": 16, "
 BOOK_BE = {"prizepicks": 0.577, "underdog": 0.53}   # break-even per pick when no odds are stored
 DEFAULT_BE = 0.577                                  # unknown book / manual line: assume PrizePicks
 MODEL_VERSION = "v1f"
+# Uniform projection shrink for the LIVE grade (Grader.grade / grade_combo -> lock). The v1 projection is multiplied by
+# PROJ_SHRINK before the calibrated P(over/under), pick, edge vs book and letter are computed, and the shrunk number is the
+# projection that is stored on the lock and shown on the site. 1.0 = off. Must equal PROJ_SHRINK in model.js
+# (tests/test_proj_shrink.py checks it). Chosen 2026-12-04: walk-forward lock-replay of every v1f day Nov 25 - Dec 4
+# (1,823 settled v1f props, combos at their live pick; flat units): no shrink -191.2u, 0.90 -23.6u; 0.88-0.94 is a flat plateau, 0.90 is what the
+# walk-forward rule picks with all data through Dec 4. Locks record it as "shrink" (and the unshrunk number as "proj_raw").
+# fetch_lines.REGRADE_TAG went h2h-2 -> shrink-1 with this, so saved locks whose match has not started are regraded once.
+# Not applied to Scout / shadow graders or backtest scripts that call _v1_result directly. Not a MODEL_VERSION bump.
+PROJ_SHRINK = 0.90
 
 # Calibrated residual of (actual - v1 projection). Fit on walk-forward series dated before
 # FIT_CUTOFF (2026-10-20) only; see calib_fit.py. Keys are (stat, period). "scale" is the Normal
@@ -1406,11 +1415,14 @@ class Grader:
         d = self.v1_project_parts(p, st, opp, before, period=period, ev=ev, maps=maps)
         return None if d is None else d["proj"]
 
-    def _v1_result(self, mu, line, st, book, odds, reasons=None, period=None, n_players=1):
-        """v1 projection + calibrated P(side), edge vs book break-even, letter and stake. New locks only."""
+    def _v1_result(self, mu, line, st, book, odds, reasons=None, period=None, n_players=1, shrink=1.0):
+        """v1 projection + calibrated P(side), edge vs book break-even, letter and stake. New locks only.
+        shrink: multiply the projection first (live grade passes PROJ_SHRINK; default 1.0 = unchanged for callers like Scout)."""
         if line is None or (isinstance(line, float) and math.isnan(line)) or float(line) == 0:
             return None
-        proj = round1(mu)
+        k = 1.0 if shrink is None else float(shrink)
+        proj_raw = round1(mu)
+        proj = round1(mu * k)
         po, p_push, pu = residual_probs(proj, float(line), st, period, n_players)
         if abs(po - pu) < 1e-6:
             pick = "OVER" if proj >= float(line) else "UNDER"
@@ -1429,9 +1441,10 @@ class Grader:
                 "edge_pp": round(epp, 2), "reasons": reasons, "flag": "; ".join(reasons), "model": MODEL_VERSION,
                 "hr_blend": None, "hr_upgrade": None, "model_grade": g, "model_pick": pick,
                 "under_be": {"applied": False, "pu": None, "be": None, "epp": None, "pre_grade": None},
-                "grade_cap": {"applied": False, "reason": None, "pre_grade": None}}
+                "grade_cap": {"applied": False, "reason": None, "pre_grade": None},
+                "shrink": k, "proj_raw": proj_raw}
 
-    def grade(self, p, st, line, opp, team=None, book=None, odds=None, before="9999", period=None, ev=None, maps=None):
+    def grade(self, p, st, line, opp, team=None, book=None, odds=None, before="9999", period=None, ev=None, maps=None, shrink=None):
         if line is None or (isinstance(line, float) and math.isnan(line)):
             return None
         if maps is None:
@@ -1441,7 +1454,8 @@ class Grader:
             return None
         n = len([c for c in self.series(p, period) if c["date"] < before])
         reasons = self.filters(p, team, n, before, period=period)
-        r = self._v1_result(det["proj"], float(line), st, book, odds, reasons, period=period)
+        r = self._v1_result(det["proj"], float(line), st, book, odds, reasons, period=period,
+                            shrink=PROJ_SHRINK if shrink is None else shrink)
         if not r:
             return None
         r["v1"] = det
@@ -1467,7 +1481,7 @@ class Grader:
         apply_grade_cap(r, st, ev=ev, bait=r["bait"], det=det)
         return r
 
-    def grade_combo(self, name, team, st, line, opp, book=None, odds=None, before="9999", period=None, ev=None, maps=None):
+    def grade_combo(self, name, team, st, line, opp, book=None, odds=None, before="9999", period=None, ev=None, maps=None, shrink=None):
         """Combo prop: sum of each player's v1 projection vs the combined line, then the same calibrated letter and stake (combo residual scale * sqrt(n)). LAN kills combos are still capped at C+."""
         names = [n.strip() for n in str(name).split("+") if n.strip()]
         if len(names) < 2:
@@ -1486,7 +1500,8 @@ class Grader:
             nser = len([c for c in self.series(p, period) if c["date"] < before])
             nmin = min(nmin, nser)
             reasons += [n + ": " + x for x in self.filters(p, team, nser, before, period=period)]
-        r = self._v1_result(mu, float(line), st, book, odds, reasons, period=period, n_players=len(names))
+        r = self._v1_result(mu, float(line), st, book, odds, reasons, period=period, n_players=len(names),
+                            shrink=PROJ_SHRINK if shrink is None else shrink)
         if not r:
             return None
         r["n"] = nmin
