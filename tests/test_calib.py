@@ -215,7 +215,9 @@ class CapTests(unittest.TestCase):
 
     def test_already_c_or_worse_stays(self):
         # Line close to the projection: edge is small (C/D/F), ev=lan, so the cap must not raise it to C+.
-        r = self._strong(ev="lan", line=36.5)
+        # The line follows the (PROJ_SHRINK-shrunk) projection so the case stays "close" whatever the shrink is.
+        proj = self._strong(ev="lan")["proj"]
+        r = self._strong(ev="lan", line=math.floor(proj) + 0.5)
         raw_letter, _ = letter_from_edge(r["edge_pp"])
         self.assertNotIn(raw_letter, PLAY_GRADES)
         self.assertEqual(r["grade"], raw_letter)
@@ -267,7 +269,7 @@ class JsParityTests(unittest.TestCase):
 
     def test_regrade_tag_unchanged(self):
         import fetch_lines
-        self.assertEqual(fetch_lines.REGRADE_TAG, "h2h-2")
+        self.assertEqual(fetch_lines.REGRADE_TAG, "shrink-1")
 
 
 class HistoryUntouchedTests(unittest.TestCase):

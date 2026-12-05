@@ -1,0 +1,225 @@
+"""Uniform projection shrink (grader.PROJ_SHRINK / model.js PROJ_SHRINK) on the live grade.
+Hermetic: local files only (players.json in the repo), no Cito / KashRock calls. Needs node."""
+import json, os, random, subprocess, sys, unittest, datetime
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+sys.path.insert(0, ROOT)
+import grader
+import fetch_lines as fl
+from grader import Grader, PROJ_SHRINK, MODEL_VERSION, round1, load_players
+
+JS = r"""
+const M=require(process.argv[1]+'/model.js');const cases=JSON.parse(require('fs').readFileSync(0,'utf8'));
+const ctx={P:M.PARAMS};
+const out=cases.map(c=>{const r=M.v1Result(ctx,c.mu,c.line,c.st,c.book,c.odds,[],c.period,c.n,c.k);
+ return r?{proj:r.proj,proj_raw:r.projRaw,shrink:r.shrink,pick:r.pick,grade:r.grade,stake:r.stake,p_over:r.pOver,p_pick:r.pPick,edge_pp:r.edgePP}:null});
+process.stdout.write(JSON.stringify({K:M.PROJ_SHRINK,version:M.VERSION,out:out}));
+"""
+
+
+def js(cases):
+    r = subprocess.run(["node", "-e", JS, ROOT], input=json.dumps(cases), capture_output=True, text=True, check=True)
+    return json.loads(r.stdout)
+
+
+class ShrinkConstant(unittest.TestCase):
+    def test_value_and_parity(self):
+        self.assertEqual(PROJ_SHRINK, 0.90)
+        j = js([])
+        self.assertEqual(j["K"], PROJ_SHRINK)          # model.js and grader.py agree
+        self.assertEqual(j["version"], MODEL_VERSION)
+        self.assertEqual(MODEL_VERSION, "v1f")          # the shrink is not a model bump
+        self.assertEqual(fl.REGRADE_TAG, "shrink-1")    # bumped once so unstarted locks are regraded with the shrink
+
+    def test_in_range(self):
+        self.assertTrue(0.5 < PROJ_SHRINK <= 1.0)
+
+
+class V1ResultParity(unittest.TestCase):
+    def cases(self):
+        rnd = random.Random(7)
+        out = []
+        for _ in range(1500):
+            st = rnd.choice(["kills", "hs"])
+            line = rnd.choice([x / 2 for x in range(17, 101)]) if st == "kills" else rnd.choice([x / 2 for x in range(9, 61)])
+            mu = line * rnd.uniform(0.7, 1.35)
+            out.append({"mu": mu, "line": line, "st": st, "book": rnd.choice(["PrizePicks", "Underdog", None]),
+                        "odds": rnd.choice([None, -137, -119, 100, 110, -150]), "period": rnd.choice(["Maps 1-2", "Map 1"]),
+                        "n": rnd.choice([1, 1, 1, 2, 3]), "k": rnd.choice([1.0, PROJ_SHRINK, 0.93, 0.85])})
+        return out
+
+    def test_python_js_agree(self):
+        cs = self.cases()
+        G = Grader([], {})
+        jo = js(cs)["out"]
+        bad = 0
+        for c, j in zip(cs, jo):
+            p = G._v1_result(c["mu"], c["line"], c["st"], c["book"], c["odds"], period=c["period"], n_players=c["n"], shrink=c["k"])
+            if (p is None) != (j is None):
+                bad += 1; continue
+            if p is None:
+                continue
+            ok = (p["proj"] == j["proj"] and p["proj_raw"] == j["proj_raw"] and p["pick"] == j["pick"] and p["grade"] == j["grade"]
+                  and p["stake"] == j["stake"] and abs(p["p_over"] - j["p_over"]) < 1e-4 and abs(p["edge_pp"] - j["edge_pp"]) < 0.01
+                  and p["shrink"] == j["shrink"] == c["k"])
+            bad += not ok
+        self.assertEqual(bad, 0)
+
+    def test_shrink_feeds_pick_and_letter(self):
+        G = Grader([], {})
+        for c in self.cases()[:400]:
+            a = G._v1_result(c["mu"], c["line"], c["st"], c["book"], c["odds"], period=c["period"], n_players=c["n"], shrink=PROJ_SHRINK)
+            b = G._v1_result(c["mu"] * PROJ_SHRINK, c["line"], c["st"], c["book"], c["odds"], period=c["period"], n_players=c["n"])
+            self.assertEqual((a["proj"], a["pick"], a["grade"], a["edge_pp"]), (b["proj"], b["pick"], b["grade"], b["edge_pp"]))
+            self.assertEqual(a["edge"], round(a["proj"] - c["line"], 1))   # shown edge = shrunk proj - line
+            self.assertEqual(a["proj_raw"], round1(c["mu"]))
+
+    def test_default_off_for_direct_callers(self):
+        # Scout / shadow / backtest scripts call _v1_result directly: unchanged (shrink 1.0)
+        G = Grader([], {})
+        r = G._v1_result(30.0, 27.5, "kills", "PrizePicks", None)
+        self.assertEqual((r["proj"], r["shrink"]), (30.0, 1.0))
+
+
+class LiveGrade(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        d = load_players(os.path.join(ROOT, "players.json"))
+        cls.G = Grader(d["players"], d.get("ranks") or {})
+        cls.ps = [p for p in d["players"] if len(p.get("logs") or []) >= 10][:15]
+
+    def test_grade_uses_shrink(self):
+        n = 0
+        for p in self.ps:
+            r = self.G.grade(p, "kills", 30.5, "", before="9999")
+            r1 = self.G.grade(p, "kills", 30.5, "", before="9999", shrink=1.0)
+            if not r:
+                continue
+            n += 1
+            self.assertEqual(r["shrink"], PROJ_SHRINK)
+            self.assertEqual(r["proj_raw"], r1["proj"])
+            self.assertAlmostEqual(r["proj"], r1["proj"] * PROJ_SHRINK, delta=0.11)
+            self.assertEqual(r1["shrink"], 1.0)
+        self.assertGreater(n, 5)
+
+
+class _FakeGrader:
+    """Records the shrink each (re)lock used; projection 30.0 before shrink."""
+    def __init__(self):
+        self.real = Grader([], {})
+        self.calls = []
+
+    def match_ev(self, *a):
+        return None, None
+
+    def confirmed_maps(self, *a):
+        return None
+
+    def find(self, name, team=None):
+        return {"name": name}
+
+    def grade(self, p, st, line, opp, team=None, book=None, odds=None, before="9999", period=None, ev=None, maps=None, shrink=None):
+        k = PROJ_SHRINK if shrink is None else shrink
+        self.calls.append(k)
+        return self.real._v1_result(30.0, line, st, book, odds, period=period, shrink=k)
+
+    grade_combo = None
+
+
+def entry(lock=None, start="2026-12-06T18:00:00Z", result=None):
+    e = {"book": "PrizePicks", "player": "donk", "team": "Spirit", "opponent": "FaZe", "stat": "Kills",
+         "period": "Maps 1-2", "line": 28.5, "odds": None, "start": start}
+    if lock is not None:
+        e["lock"] = lock
+    if result is not None:
+        e["result"] = result
+    return e
+
+
+NOW = datetime.datetime(2026, 12, 5, 12, 0, tzinfo=datetime.timezone.utc)
+T0 = datetime.datetime(2026, 12, 6, 18, 0, tzinfo=datetime.timezone.utc)
+OLD = {"grade": "B", "pick": "OVER", "line": 28.5, "proj": 30.0, "model": "v1f", "rg": "h2h-2",
+       "at": "2026-12-04T10:00:00+00:00", "mo": {"p": 0.6}}
+
+
+class LockPath(unittest.TestCase):
+    def test_new_lock_records_shrink(self):
+        g, e = _FakeGrader(), entry()
+        fl.try_lock(g, e, NOW, T0)
+        self.assertEqual(e["lock"]["shrink"], PROJ_SHRINK)
+        self.assertEqual(e["lock"]["proj_raw"], 30.0)
+        self.assertEqual(e["lock"]["proj"], round1(30.0 * PROJ_SHRINK))
+        self.assertEqual(e["lock"]["pick"], "UNDER")     # 27.0 vs 28.5: the shrunk projection decides the pick
+        self.assertEqual(e["lock"]["model"], "v1f")
+
+    def test_unstarted_h2h2_lock_regraded_once_with_shrink(self):
+        g, e = _FakeGrader(), entry(lock=dict(OLD))
+        self.assertTrue(fl.needs_regrade(e))
+        fl.try_lock(g, e, NOW, T0)
+        self.assertEqual(g.calls, [PROJ_SHRINK])
+        lk = e["lock"]
+        self.assertEqual((lk["proj"], lk["proj_raw"], lk["pick"], lk["shrink"], lk["rg"], lk["model"]),
+                         (27.0, 30.0, "UNDER", PROJ_SHRINK, "shrink-1", "v1f"))
+        self.assertEqual(lk["mo"], OLD["mo"])            # match odds carried over
+        fl.try_lock(g, e, NOW, T0)                       # once only
+        self.assertEqual(g.calls, [PROJ_SHRINK])
+
+    def test_unstarted_lock_without_rg_regraded(self):
+        lk = dict(OLD); lk.pop("rg")
+        g, e = _FakeGrader(), entry(lock=lk)
+        fl.try_lock(g, e, NOW, T0)
+        self.assertEqual((g.calls, e["lock"]["rg"], e["lock"]["shrink"]), ([PROJ_SHRINK], "shrink-1", PROJ_SHRINK))
+
+    def test_started_lock_never_touched(self):
+        for now in (T0, T0 + datetime.timedelta(minutes=5), T0 + datetime.timedelta(days=2)):
+            g, e = _FakeGrader(), entry(lock=dict(OLD))
+            fl.try_lock(g, e, now, T0)
+            self.assertEqual(g.calls, [])
+            self.assertEqual(e["lock"], OLD)
+
+    def test_settled_lock_never_touched(self):
+        g = _FakeGrader()
+        e = entry(lock=dict(OLD), result={"act": 25, "outcome": "loss"})
+        r0 = dict(e["result"])
+        self.assertFalse(fl.needs_regrade(e))
+        fl.try_lock(g, e, NOW, T0)                        # even before the listed start (moved / early settle)
+        self.assertEqual(g.calls, [])
+        self.assertEqual((e["lock"], e["result"]), (OLD, r0))
+
+    def test_started_lock_untouched_in_history_run(self):
+        # full update_history pass over a saved history: started / settled entries come out byte-identical
+        import tempfile, shutil, copy
+        td = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, td)
+        started = entry(lock=dict(OLD), start="2026-12-05T10:00:00Z")
+        settled = entry(lock=dict(OLD), start="2026-12-04T10:00:00Z", result={"act": 31, "outcome": "win"})
+        settled["player"] = "m0NESY"
+        upcoming = entry(lock=dict(OLD), start="2026-12-06T18:00:00Z"); upcoming["player"] = "ZywOo"
+        hist = {"updated": "x", "entries": [started, settled, upcoming]}
+        path = os.path.join(td, "lines_history.json")
+        json.dump(hist, open(path, "w"))
+        before = copy.deepcopy(hist["entries"])
+        board = [{"player": e["player"], "team": e["team"], "opponent": e["opponent"], "stat": e["stat"], "period": e["period"],
+                  "line": 28.5, "odds": None, "starts_at": e["start"], "book": e["book"]} for e in (started, settled, upcoming)]
+        g = _FakeGrader()
+        import types
+        stubs = {"cito_odds": types.SimpleNamespace(refresh=lambda now: None),      # hermetic: no Cito call
+                 "shadow": types.SimpleNamespace(apply=lambda *a, **k: None),
+                 "settle": types.SimpleNamespace(settle_all=lambda *a, **k: None)}
+        saved = {k: sys.modules.get(k) for k in stubs}
+        sys.modules.update(stubs)
+        def restore():
+            for k, v in saved.items():
+                if v is None: sys.modules.pop(k, None)
+                else: sys.modules[k] = v
+        self.addCleanup(restore)
+        for attr, val in (("HISTORY_FILE", path), ("PREGAME_FILE", os.path.join(td, "pregame.json")), ("load_grader", lambda: g)):
+            self.addCleanup(setattr, fl, attr, getattr(fl, attr)); setattr(fl, attr, val)
+        fl.update_history(board, NOW.isoformat(timespec="seconds"))
+        out = {e["player"]: e for e in json.load(open(path))["entries"]}
+        self.assertEqual(out["donk"]["lock"], before[0]["lock"])
+        self.assertEqual((out["m0NESY"]["lock"], out["m0NESY"]["result"]), (before[1]["lock"], before[1]["result"]))
+        self.assertEqual((out["ZywOo"]["lock"]["rg"], out["ZywOo"]["lock"]["shrink"]), ("shrink-1", PROJ_SHRINK))
+
+
+if __name__ == "__main__":
+    unittest.main()
