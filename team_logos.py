@@ -9,8 +9,8 @@ Never fails the job: on any error the old file is kept.
 import asyncio, json, datetime, os, aiohttp
 
 B = "https://api.bo3.gg/api/v1"
-H = {"accept": "application/json", "origin": "https://bo3.gg", "referer": "https://bo3.gg/",
-     "user-agent": "Mozilla/5.0 (compatible; GlockysPropGrader/1.0)"}
+H = {"Accept": "application/json", "Origin": "https://bo3.gg", "Referer": "https://bo3.gg/",
+     "User-Agent": "Mozilla/5.0 (compatible; GlockysPropGrader/1.0)"}
 MAX_LOOKUPS = int(os.environ.get("LOGO_MAX", "400"))
 RETRY_DAYS = 7
 

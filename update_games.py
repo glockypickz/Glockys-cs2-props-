@@ -8,11 +8,13 @@ Stream links come from bo3.gg's match detail (`/matches/{slug}` -> `streams`): o
 platform, language, and channel name. URLs are never invented from a channel name alone. The compact
 matches list only has stream names, so each listed match with a slug is followed up for the real links.
 """
-import asyncio, json, datetime, re, aiohttp
+import asyncio, json, datetime, re, sys, aiohttp
 
 B = "https://api.bo3.gg/api/v1"
-H = {"accept": "application/json", "origin": "https://bo3.gg", "referer": "https://bo3.gg/",
-     "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/122.0.0.0 Safari/537.36"}
+# Header names are Capitalized on purpose: bo3.gg answers 403 to requests that send lowercase header names
+# (aiohttp sends them exactly as written), even with the same values. Keep them capitalized.
+H = {"Accept": "application/json", "Origin": "https://bo3.gg", "Referer": "https://bo3.gg/",
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/122.0.0.0 Safari/537.36"}
 LIVE_MAX_AGE_H = 12  # fallback when the series length is unknown
 STREAM_CONCURRENCY = 5
 STREAM_MAX = 10
@@ -170,7 +172,12 @@ async def main():
                     "filter[matches.discipline_id][eq]": 1, "with": "teams,tournament,games,streams"})
             except Exception as e:
                 print(f"{label} fetch failed:", e)
-                return print("keeping the old games.json")
+                print("keeping the old games.json")
+                # A 403 means bo3.gg is blocking us. Fail the job (red run) so a frozen games.json can't sit green.
+                if getattr(e, "status", None) == 403:
+                    print("ERROR: bo3.gg returned 403 (blocked). games.json is now stale.")
+                    sys.exit(1)
+                return
             res = d.get("results", [])
             print(f"{label}: {len(res)} matches from bo3.gg")
             if res and label == "live" and not printed_keys:

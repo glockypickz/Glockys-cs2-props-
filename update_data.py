@@ -49,8 +49,8 @@ WATCH = {_canon(n) for n in ("kyousuke", "molodoy", "tO0RO", "kelieN", "YumsaN")
 
 
 B = "https://api.bo3.gg/api/v1"
-H = {"accept": "application/json", "origin": "https://bo3.gg", "referer": "https://bo3.gg/",
-     "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/122.0.0.0 Safari/537.36"}
+H = {"Accept": "application/json", "Origin": "https://bo3.gg", "Referer": "https://bo3.gg/",
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/122.0.0.0 Safari/537.36"}
 
 MAX_TEAMS = 150          # ranked teams to consider
 MAX_UNRANKED = 250       # extra active teams bo3.gg has no rank for (raise for more, run gets longer)
