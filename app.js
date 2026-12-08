@@ -130,7 +130,9 @@ function knownMaps(team,opp,start){var out=[];
 function grade(p,st,line,opp,o){o=o||{};var cs=seriesFor(p,o.period);var v=nums(cs,st);if(!v.length||isNaN(line))return null;
  var evr=o.ev!==undefined?[o.ev,o.evSrc||null]:evFor(o.team||p.team,opp,o.start||o.before);
  var before=o.before||(o.start?String(o.start).slice(0,10):'9999'),maps=o.maps||knownMaps(o.team||p.team,opp,o.start||before);
- var m=GPModel.grade(mctx(),p,st,line,opp,{team:o.team||'',book:o.book,odds:o.odds,before:before,period:o.period,ev:evr[0],maps:maps,shrink:o.shrink});if(!m)return null;
+ // opponent adjustment by event tier (model.js oppAdjust): needs the match start; tier from games.json (bo3.gg tier_rank)
+ var tier=o.start&&opp?GPModel.matchTier(o.team||p.team,opp,o.start,GAMES):null;
+ var m=GPModel.grade(mctx(),p,st,line,opp,{team:o.team||'',book:o.book,odds:o.odds,before:before,period:o.period,ev:evr[0],maps:maps,shrink:o.shrink,start:o.start,name:o.name,tier:tier});if(!m)return null;
  var yr=cs.length?cs[0].date.slice(0,4):'',last=nums(cs.filter(function(c){return c.date.slice(0,4)===yr}),st),over=last.filter(function(x){return x>line}).length; // full season (calendar year), not a short window
  var det=m.v1||{},lan=det.lan&&det.lan.used?{n:det.lan.n,src:evr[1],adr:det.lan.adrLan}:null,comp=(det.parts||[]).map(function(p){return{k:p.label+' (weight '+p.w.toFixed(2)+')',v:p.v,n:p.nLan!=null?p.nLan+' LAN of '+p.n:p.n,f:1}});
  if(opp)comp=comp.concat(h2hSeasonRows(cs,st,opp,o.before));
@@ -166,7 +168,7 @@ function gradeCombo(name,team,st,line,opp,o){o=o||{};
  return{player:name,team:team||'',stat:st,line:line,period:o.period||m.period||'Maps 1-2',opp:opp||'',proj:proj,edge:+edge.toFixed(1),grade:m.grade,label:label,pick:m.pick,pOver:m.pOver,pPick:m.pPick,be:m.be,edgePP:m.edgePP,reasons:m.reasons,
   comp:parts.map(function(x){return{k:x.name+' projection',v:x.proj,n:x.n,f:1}}).concat(opp?h2hSeasonRows(joint,st,opp,o.before):[]),over:over,of:last.length,sd:+sd(last).toFixed(1),cs:joint,book:o.book||'',
   adj:'Combo: the sum of each player\'s own projection ('+parts.map(function(x){return x.name+' '+x.proj}).join(' + ')+')'+shrinkTxt(m)+', P(over) '+pc1(m.pOver)+', break-even '+pc1(m.be)+', edge '+(m.edgePP>=0?'+':'')+m.edgePP.toFixed(1)+'pp'+(m.reasons.length?'. No play: '+m.reasons.join('; '):'')+'. The letter is from the model chance on this pick minus the book\'s break-even (LAN kills combos are capped at C+). Chart and over count use only series where all '+names.length+' played together'+(joint.length?' ('+joint.length+' found)':' (none found yet)'),bait:false}}
-function gradeFor(name,team,st,line,opp,o){o=o||{};if(isCombo(name))return gradeCombo(name,team,st,line,opp,o);var p=find(name,team);return p?grade(p,st,line,opp,{team:team||'',book:o.book,odds:o.odds,before:o.before,period:o.period,start:o.start,shrink:o.shrink}):null}
+function gradeFor(name,team,st,line,opp,o){o=o||{};if(isCombo(name))return gradeCombo(name,team,st,line,opp,o);var p=find(name,team);return p?grade(p,st,line,opp,{name:name,team:team||'',book:o.book,odds:o.odds,before:o.before,period:o.period,start:o.start,shrink:o.shrink}):null}
 function gclass(g){return g==='A+'||g==='A'||g==='B+'||g==='B'?'':g==='C+'||g==='C'||g==='D'?' mid':' low'}
 function sname(s,period){var per=(typeof GPMap1!=='undefined'?GPMap1.periodOf({period:period}):(period||'Maps 1-2'));return (s==='hs'?'Headshots':'Kills')+' '+per}
 function normStat(s){s=String(s||'').toLowerCase();return s.indexOf('head')>-1||s==='hs'?'hs':s.indexOf('kill')>-1?'kills':null}
