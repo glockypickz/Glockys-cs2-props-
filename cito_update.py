@@ -134,8 +134,8 @@ def _canon_map(name):
     if s.lower().startswith("de_"):
         s = s[3:]
     s = s.strip()
-    if not s or s.lower() in ("tba", "tbd", "tbc", "unknown", "pending", "?", "-"):
-        return None
+    if not s or s.lower() in ("tba", "tbd", "tbc", "unknown", "pending", "default", "?", "-"):
+        return None   # "Default" is a placeholder Cito lists before the veto
     return s[0].upper() + s[1:] if len(s) > 1 else s.upper()
 
 
@@ -174,23 +174,56 @@ def confirmed_maps_of(m):
 
 
 def match_confirmed_maps(c):
-    """Confirmed maps from the newest saved /cs2/matches/upcoming reply (no extra call)."""
-    recs = [r for r in c.saved("/cs2/matches/upcoming") if r.get("status") == 200]
-    if not recs:
-        return []
-    rec = max(recs, key=lambda r: str(r.get("fetched") or ""))
-    out = []
-    for m in data(rec.get("body")) or []:
-        maps = confirmed_maps_of(m)
-        if not maps:
+    """Confirmed maps from every saved /cs2/matches/upcoming and /cs2/matches/recent reply (no extra call).
+    The newest reply that lists a match wins. (Before: only the newest upcoming reply was read.)"""
+    recs = [r for r in c.saved("/cs2/matches/") if r.get("status") == 200 and
+            (str(r.get("path")).startswith("/cs2/matches/upcoming") or str(r.get("path")).startswith("/cs2/matches/recent"))]
+    best = {}
+    for rec in sorted(recs, key=lambda r: str(r.get("fetched") or "")):
+        for m in data(rec.get("body")) or []:
+            if not isinstance(m, dict):
+                continue
+            maps = confirmed_maps_of(m)
+            if not maps:
+                continue
+            t1, t2 = tn(m.get("team1Name")), tn(m.get("team2Name"))
+            if not t1 or not t2:
+                continue
+            best[m.get("id") or (t1, t2, m.get("startsAt"))] = {
+                "t1": t1, "t2": t2, "n1": m.get("team1Name"), "n2": m.get("team2Name"),
+                "start": m.get("startsAt"), "maps": maps, "src": "veto", "at": rec.get("fetched")}
+    return sorted(best.values(), key=lambda r: str(r.get("start") or ""))
+
+
+VETO_FILE = os.environ.get("CITO_VETO_FILE", "veto_history.json")
+VETO_KEEP_DAYS = 200
+
+
+def update_veto_history(c, path=VETO_FILE):
+    """Keep every real veto (team-attributed bans / picks, in order) from the saved match replies in veto_history.json,
+    so the map predictor (map_veto.py) still has them after old saved replies are pruned. No extra Cito calls."""
+    from map_veto import veto_row
+    try:
+        old = json.load(open(path, encoding="utf-8")).get("matches") or []
+    except Exception:
+        old = []
+    by = {r.get("id"): r for r in old if r.get("id")}
+    n0 = len(by)
+    for rec in c.saved("/cs2/"):
+        if rec.get("status") != 200:
             continue
-        t1, t2 = tn(m.get("team1Name")), tn(m.get("team2Name"))
-        if not t1 or not t2:
-            continue
-        out.append({"t1": t1, "t2": t2, "n1": m.get("team1Name"), "n2": m.get("team2Name"),
-                    "start": m.get("startsAt"), "maps": maps, "src": "veto",
-                    "at": rec.get("fetched")})
-    return out
+        body = data(rec.get("body"))
+        for m in (body if isinstance(body, list) else [body] if isinstance(body, dict) else []):
+            if not isinstance(m, dict) or not m.get("vetoOrder") or str(m.get("vetoStatus") or "complete") != "complete":
+                continue
+            r = veto_row(m, tn)
+            if r and r.get("id"):
+                by[r["id"]] = r
+    cut = (datetime.date.today() - datetime.timedelta(days=VETO_KEEP_DAYS)).isoformat()
+    rows = sorted((r for r in by.values() if str(r.get("date")) >= cut), key=lambda r: (r["date"], str(r["id"])))
+    _dump(path, {"note": "Real map vetoes (who banned / picked what, in order) from saved match replies. "
+                         "steps: [action, team key, map, map number]. Read by map_veto.py.", "matches": rows})
+    return len(by) - n0, len(rows)
 
 
 def match_odds(c):
@@ -416,6 +449,10 @@ def main():
             print("odds log skipped:", type(e).__name__, e)
     if ids:
         _dump(IDS_FILE, ids)
+    try:
+        print("veto_history.json: %d new, %d kept" % update_veto_history(c))
+    except Exception as e:
+        print("veto history skipped:", type(e).__name__, e)
     idx = results_index(c)
     if idx["matches"]:
         _dump(os.path.join(c.cache_dir, "_results_index.json"), idx)

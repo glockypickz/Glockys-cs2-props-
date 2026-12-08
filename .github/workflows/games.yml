@@ -30,6 +30,7 @@ jobs:
           git config user.name "actions-user"
           git config user.email "actions@github.com"
           if [ -f games.json ]; then git add games.json; fi
+          if [ -f match_maps.json ]; then git add match_maps.json; fi
           if [ -f team_logos.json ]; then git add team_logos.json; fi
           git diff --staged --quiet || git commit -m "Update games"
           git pull --rebase
