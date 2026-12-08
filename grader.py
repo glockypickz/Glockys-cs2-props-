@@ -116,6 +116,51 @@ MODEL_VERSION = "v1f"
 # Not applied to Scout / shadow graders or backtest scripts that call _v1_result directly. Not a MODEL_VERSION bump.
 PROJ_SHRINK = 0.90
 
+# Opponent adjustment (kills/HS conceded) by event tier, LIVE grade of single Maps 1-2 props only (not combos, not Map 1).
+# For each team, the kills (and HS) its opponents scored against it vs what those players usually score (their own kills
+# per round before that day x the map's rounds), counted only for players with >= OPP_ADJ_MIN_MAPS maps, using only maps
+# dated before the match day (Central time, fixed UTC-6). factor = (conceded + 150) / (expected + 150) (HS: prior 75),
+# divided by the same ratio over all teams, so the average team is 1.0. The projection is multiplied by
+# 1 + w * (factor - 1), with w by the event tier (bo3.gg tournament tier_rank 1-2 = T1, 3 = T2, 4+ = T3, from games.json "tier").
+# Only applied to players with >= OPP_ADJ_MIN_MAPS maps before the match day. Unknown tier: w = OPP_ADJ_W_UNKNOWN.
+# Chosen 2026-12-08: walk-forward on settled Maps 1-2 props. Fit Nov 13-24 gave T1 0 / T2 1.5 / T3 1.5; refit on Nov 13 - Dec 5
+# gave T1 1.0 / T2 1.5 / T3 1.5 (used here). Clean holdout Dec 6-8 (465+ props): baseline 249-218 +31u, this 263-224 +39u.
+# Unknown tier with w > 0 lost on both Nov 25 - Dec 5 and Dec 6-8, so unknown tier = no adjustment.
+# Must equal OPP_ADJ_* in model.js. Locks record it as "oa" (tag) and "oa_f"/"oa_w"/"oa_t"; fetch_lines regrades unstarted
+# Maps 1-2 single locks without the tag once. Not a MODEL_VERSION or REGRADE_TAG bump.
+OPP_ADJ_TAG = "oa-tier-1"
+OPP_ADJ_W = {"T1": 1.0, "T2": 1.5, "T3": 1.5}
+OPP_ADJ_W_UNKNOWN = 0.0
+OPP_ADJ_PRIOR = {"kills": 150.0, "hs": 75.0}
+OPP_ADJ_MIN_MAPS = 10
+OPP_ADJ_UTC_OFFSET_H = -6
+
+
+def event_tier(tier_rank):
+    """bo3.gg tournament tier_rank (1 = S, 2 = A, 3 = B, 4 = C, ...) -> "T1" / "T2" / "T3"; None if unknown."""
+    try:
+        t = int(tier_rank)
+    except (TypeError, ValueError):
+        return None
+    if t <= 0:
+        return None
+    return "T1" if t <= 2 else ("T2" if t == 3 else "T3")
+
+
+def oa_day(start):
+    """Match day for the opponent adjustment: Central date (fixed UTC-6) of an ISO start time; a plain date is used as is."""
+    import datetime as _dt
+    s = str(start or "")
+    if len(s) <= 10:
+        return s[:10] or None
+    try:
+        t = _dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=_dt.timezone.utc)
+        return (t.astimezone(_dt.timezone.utc) + _dt.timedelta(hours=OPP_ADJ_UTC_OFFSET_H)).date().isoformat()
+    except Exception:
+        return s[:10]
+
 # Calibrated residual of (actual - v1 projection). Fit on walk-forward series dated before
 # FIT_CUTOFF (2026-10-20) only; see calib_fit.py. Keys are (stat, period). "scale" is the Normal
 # stddev or the Laplace scale b. Combo props use bias * n and scale * sqrt(n).
@@ -1444,7 +1489,171 @@ class Grader:
                 "grade_cap": {"applied": False, "reason": None, "pre_grade": None},
                 "shrink": k, "proj_raw": proj_raw}
 
-    def grade(self, p, st, line, opp, team=None, book=None, odds=None, before="9999", period=None, ev=None, maps=None, shrink=None):
+    # ---- opponent adjustment (see OPP_ADJ_* at the top) ----
+    def _oa_build(self):
+        """Day-by-day index from the bo3.gg logs (Cito fallback players are left out): per opponent team the running
+        [kills, expected kills, hs, expected hs] conceded, the same over all teams, and each player's map count."""
+        rows = []
+        for p in self.players:
+            if p.get("src") == "cito":
+                continue
+            pk = (norm(p.get("name")), tn(p.get("team")))
+            logs = p.get("logs") or []
+            pos = {(l.get("date"), l.get("n"), tn(l.get("opp"))) for l in logs if (l.get("mid") or 0) > 0}
+            for l in logs:
+                if l.get("mid") is not None and l["mid"] < 0 and (l.get("date"), l.get("n"), tn(l.get("opp"))) in pos:
+                    continue
+                if l.get("kills") is None or not l.get("rd") or not l.get("date"):
+                    continue
+                rows.append((str(l["date"])[:10], pk, l["kills"], l.get("hs") or 0, l["rd"], tn(l.get("opp"))))
+        rows.sort(key=lambda r: r[0])
+        state, acc, glob = {}, {}, [0.0, 0.0, 0.0, 0.0]
+        opp_h, glob_h, pl_h = {}, ([], []), {}
+        i = 0
+        while i < len(rows):
+            d = rows[i][0]
+            j = i
+            while j < len(rows) and rows[j][0] == d:
+                j += 1
+            day = rows[i:j]
+            touched = set()
+            for _, pk, k, hs, rd, opp in day:
+                s = state.get(pk)
+                if s and s[3] >= OPP_ADJ_MIN_MAPS:
+                    a = acc.setdefault(opp, [0.0, 0.0, 0.0, 0.0])
+                    add = (k, s[0] / s[2] * rd, hs, s[1] / s[2] * rd)
+                    for q in range(4):
+                        a[q] += add[q]
+                        glob[q] += add[q]
+                    touched.add(opp)
+            for opp in touched:
+                h = opp_h.setdefault(opp, ([], []))
+                h[0].append(d)
+                h[1].append(tuple(acc[opp]))
+            glob_h[0].append(d)
+            glob_h[1].append(tuple(glob))
+            seen = set()
+            for _, pk, k, hs, rd, opp in day:
+                s = state.setdefault(pk, [0.0, 0.0, 0.0, 0])
+                s[0] += k
+                s[1] += hs
+                s[2] += rd
+                s[3] += 1
+                seen.add(pk)
+            for pk in seen:
+                h = pl_h.setdefault(pk, ([], []))
+                h[0].append(d)
+                h[1].append(state[pk][3])
+            i = j
+        byname = {}
+        for pk in pl_h:
+            byname.setdefault(pk[0], []).append(pk)
+        self._oa = {"opp": opp_h, "glob": glob_h, "pl": pl_h, "byname": byname}
+        return self._oa
+
+    def oa_player_maps(self, name, team, day):
+        """Maps the player had before `day` (this team first, else the same name on another team); None if none."""
+        oa = getattr(self, "_oa", None) or self._oa_build()
+        k = norm(name)
+        first = (k, tn(team))
+        cands = [first] + sorted(pk for pk in oa["byname"].get(k, []) if pk != first)
+        for pk in cands:
+            h = oa["pl"].get(pk)
+            if not h:
+                continue
+            i = bisect.bisect_left(h[0], day)
+            if i > 0:
+                return h[1][i - 1]
+        return None
+
+    def opp_factor(self, opp, st, day):
+        """How many kills (st="kills") or HS the team `opp` concedes vs expectation, from maps before `day`, centered on
+        the average team (1.0). 1.0 when there is no data."""
+        oa = getattr(self, "_oa", None) or self._oa_build()
+        hs = st == "hs"
+        pr = OPP_ADJ_PRIOR["hs" if hs else "kills"]
+        f0 = 1.0
+        h = oa["opp"].get(tn(opp))
+        if h:
+            i = bisect.bisect_left(h[0], day)
+            if i > 0:
+                a = h[1][i - 1]
+                o, e = (a[2], a[3]) if hs else (a[0], a[1])
+                f0 = (o + pr) / (e + pr) if e > 0 else 1.0
+        g = 1.0
+        gh = oa["glob"]
+        i = bisect.bisect_left(gh[0], day)
+        if i > 0:
+            a = gh[1][i - 1]
+            o, e = (a[2], a[3]) if hs else (a[0], a[1])
+            g = o / e if e else 1.0
+        return f0 / g
+
+    def match_tier(self, team, opp, start, games=None):
+        """Event tier ("T1"/"T2"/"T3") of this match from games.json "tier" (bo3.gg tournament tier_rank): same team pair,
+        start within 30 hours, the closest start wins; else (a team renamed on one side, e.g. "1win" / "1w Team") one of
+        the two teams with a start within 3 hours, when exactly one game fits (a team cannot play two matches at once).
+        None if not found."""
+        import datetime as _dt
+        if games is None:
+            if not hasattr(self, "_games"):
+                try:
+                    import json as _j
+                    self._games = _j.load(open("games.json", encoding="utf-8")).get("games") or []
+                except Exception:
+                    self._games = []
+            games = self._games
+
+        def ts(s):
+            try:
+                t = _dt.datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+                return (t if t.tzinfo else t.replace(tzinfo=_dt.timezone.utc)).timestamp()
+            except Exception:
+                return None
+        t0 = ts(start)
+        if t0 is None or not team or not opp:
+            return None
+        best, one = None, None
+        for g in games or []:
+            tier = event_tier(g.get("tier"))
+            if not tier:
+                continue
+            t1 = ts(g.get("start"))
+            if t1 is None:
+                continue
+            dt = abs(t1 - t0)
+            a1, a2, b1, b2 = teq(g.get("team1"), team), teq(g.get("team2"), opp), teq(g.get("team2"), team), teq(g.get("team1"), opp)
+            if (a1 and a2) or (b1 and b2):
+                if dt <= 30 * 3600 and (best is None or dt < best[0]):
+                    best = (dt, tier)
+            elif (a1 or a2 or b1 or b2) and dt <= 3 * 3600:
+                one = tier if one is None else "many"
+        return best[1] if best else (one if one != "many" else None)
+
+    def opp_adjust(self, name, team, opp, st, start, period=None, tier="auto"):
+        """{"mult", "f", "w", "tier", "tag"} for a single prop. mult = 1 + w * (factor - 1); 1.0 for Map 1, no start time,
+        unknown tier (w = OPP_ADJ_W_UNKNOWN), no opponent, or a player with < OPP_ADJ_MIN_MAPS maps before the match day."""
+        out = {"mult": 1.0, "f": None, "w": 0.0, "tier": None, "tag": OPP_ADJ_TAG}
+        if is_map1(period) or not start or not opp:
+            return out
+        day = oa_day(start)
+        if tier == "auto":
+            tier = self.match_tier(team, opp, start)
+        out["tier"] = tier
+        w = OPP_ADJ_W.get(tier, OPP_ADJ_W_UNKNOWN) if tier else OPP_ADJ_W_UNKNOWN
+        out["w"] = w
+        if not w:
+            return out
+        m = self.oa_player_maps(name, team, day)
+        if m is None or m < OPP_ADJ_MIN_MAPS:
+            return out
+        f = self.opp_factor(opp, st, day)
+        out["f"] = round(f, 6)
+        out["mult"] = 1 + w * (f - 1)
+        return out
+
+    def grade(self, p, st, line, opp, team=None, book=None, odds=None, before="9999", period=None, ev=None, maps=None, shrink=None,
+              start=None, name=None, tier="auto", opp_adj=True):
         if line is None or (isinstance(line, float) and math.isnan(line)):
             return None
         if maps is None:
@@ -1454,12 +1663,19 @@ class Grader:
             return None
         n = len([c for c in self.series(p, period) if c["date"] < before])
         reasons = self.filters(p, team, n, before, period=period)
+        oa = self.opp_adjust(name or p.get("name"), team or p.get("team"), opp, st, start, period=period, tier=tier) if opp_adj else None
+        if oa and oa["mult"] != 1.0:
+            det = dict(det)
+            det["proj_unadj"] = det["proj"]
+            det["proj"] = det["proj"] * oa["mult"]
         r = self._v1_result(det["proj"], float(line), st, book, odds, reasons, period=period,
                             shrink=PROJ_SHRINK if shrink is None else shrink)
         if not r:
             return None
         r["v1"] = det
         r["period"] = period_of(period)
+        if oa:
+            r["opp_adj"] = oa
         hits = self.hitrates(p, st, float(line), opp, before, period=period)
         r["hits"] = {k: hits[k] for k in ("l5", "l10", "l15", "l20", "szn", "h2h")}
         r["p_hr"] = round(hits["p"], 4)

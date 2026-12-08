@@ -160,9 +160,45 @@ def needs_regrade(e):
     lock = e["lock"]
     if lock.get("rg") != REGRADE_TAG:
         return True
+    if needs_opp_adj(e):
+        return True
     try:
         from grader import MODEL_VERSION
         return lock.get("model") != MODEL_VERSION
+    except Exception:
+        return False
+
+
+def needs_opp_adj(e):
+    """Unsettled single Maps 1-2 lock graded before the opponent adjustment by event tier (grader.OPP_ADJ_TAG):
+    regraded once while its match has not started (try_lock returns before this for started matches).
+    Combos and Map 1 props are not adjusted, so their locks are left as they are."""
+    if e.get("result") or not e.get("lock"):
+        return False
+    try:
+        from grader import OPP_ADJ_TAG, is_map1
+    except Exception:
+        return False
+    pl = str(e.get("player") or "")
+    if not pl or "+" in pl or is_map1(e.get("period")):
+        return False
+    return e["lock"].get("oa") != OPP_ADJ_TAG
+
+
+def oa_tier_appeared(gr, e):
+    """Unsettled single Maps 1-2 lock graded with the opponent adjustment while its event tier was unknown (oa_t None,
+    so no adjustment), and games.json now has the tier: regraded once more (started matches never reach this)."""
+    lock = e.get("lock") or {}
+    if gr is None or e.get("result") or not lock:
+        return False
+    try:
+        from grader import OPP_ADJ_TAG, is_map1
+        pl = str(e.get("player") or "")
+        if not pl or "+" in pl or is_map1(e.get("period")):
+            return False
+        if lock.get("oa") != OPP_ADJ_TAG or "oa_t" not in lock or lock.get("oa_t") is not None:
+            return False
+        return gr.match_tier(e.get("team"), e.get("opponent") or "", e.get("start")) is not None
     except Exception:
         return False
 
@@ -172,7 +208,7 @@ def try_lock(gr, e, now, t0):
     if t0 and now and now >= t0:
         return
     if e.get("lock"):
-        if gr is not None and needs_regrade(e):
+        if gr is not None and (needs_regrade(e) or oa_tier_appeared(gr, e)):
             _lock(gr, e, now, regrade=True)   # unstarted only (started already returned above); the new grade replaces the old one
             if not needs_regrade(e):
                 return
@@ -207,7 +243,9 @@ def _lock(gr, e, now, regrade=False):
             p = gr.find(e["player"], e.get("team"))
             if not p:
                 return
-            g = gr.grade(p, st, float(e["line"]), e.get("opponent") or "", e.get("team"), e.get("book"), e.get("odds"), before=before, period=e.get("period"), ev=ev, maps=maps)
+            # start + prop name: opponent adjustment by event tier (grader.OPP_ADJ_*), single Maps 1-2 props only
+            g = gr.grade(p, st, float(e["line"]), e.get("opponent") or "", e.get("team"), e.get("book"), e.get("odds"), before=before, period=e.get("period"), ev=ev, maps=maps,
+                         start=e.get("start"), name=e["player"])
         if g:
             o = e["lock"] if regrade else None
             e["lock"] = {"line": float(e["line"]), "proj": g["proj"], "grade": g["grade"], "pick": g["pick"],
@@ -217,6 +255,23 @@ def _lock(gr, e, now, regrade=False):
                          "stake": g.get("stake"),
                          "at": now.isoformat(timespec="seconds"), "stats_updated": STATS_STAMP,
                          "shrink": g.get("shrink", 1.0), "proj_raw": g.get("proj_raw", g["proj"])}   # PROJ_SHRINK used; unshrunk projection
+            oa = g.get("opp_adj")
+            if oa:
+                # oa = grader.OPP_ADJ_TAG this lock was graded with; oa_t event tier, oa_w weight, oa_f opponent factor
+                # (None = not used). proj_raw above already includes the adjustment; proj_unadj is the projection without it.
+                e["lock"]["oa"] = oa.get("tag")
+                e["lock"]["oa_t"] = oa.get("tier")
+                e["lock"]["oa_w"] = oa.get("w")
+                e["lock"]["oa_f"] = oa.get("f")
+                v1 = g.get("v1") if isinstance(g.get("v1"), dict) else {}
+                if v1.get("proj_unadj") is not None:
+                    e["lock"]["proj_unadj"] = round(v1["proj_unadj"], 1)
+            else:
+                try:
+                    from grader import OPP_ADJ_TAG
+                    e["lock"]["oa"] = OPP_ADJ_TAG   # combos / Map 1: no adjustment by design, graded with the same code
+                except Exception:
+                    pass
             cap = g.get("grade_cap") or {}
             if cap.get("applied"):
                 e["lock"]["cap"] = cap.get("reason")

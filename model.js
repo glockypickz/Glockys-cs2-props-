@@ -286,10 +286,55 @@ function v1Result(ctx,mu,line,st,book,odds,reasons,period,nPlayers,shrink){if(li
  reasons=(reasons||[]).slice();
  return{proj:proj,muBlend:muF,edge:proj-+line,grade:ls.grade,pick:pick,stake:ls.stake,pOver:po,pPush:pPush,pPick:pPick,be:be,edgePP:epp,reasons:reasons,flag:reasons.join('; '),model:VERSION,hrBlend:null,hrUpgrade:null,modelGrade:ls.grade,modelPick:pick,
   underBe:{applied:false,pu:null,be:null,epp:null,preGrade:null},gradeCap:{applied:false,reason:null,preGrade:null},shrink:k,projRaw:projRaw}}
+// Opponent adjustment (kills / HS conceded) by event tier: single Maps 1-2 props only. Same values and rule as OPP_ADJ_* in
+// grader.py (see the comment there; tests/test_opp_adj.py checks parity). Needs o.start (match start) and o.tier.
+var OPP_ADJ_TAG='oa-tier-1',OPP_ADJ_W={T1:1.0,T2:1.5,T3:1.5},OPP_ADJ_W_UNKNOWN=0.0,OPP_ADJ_PRIOR={kills:150.0,hs:75.0},OPP_ADJ_MIN_MAPS=10,OPP_ADJ_UTC_OFFSET_H=-6;
+function eventTier(r){var t=parseInt(r,10);if(r==null||isNaN(t)||t<=0)return null;return t<=2?'T1':(t===3?'T2':'T3')}
+function oaDay(start){var s=String(start||'');if(s.length<=10)return s.slice(0,10)||null;var t=Date.parse(s);if(isNaN(t))return s.slice(0,10);
+ return new Date(t+OPP_ADJ_UTC_OFFSET_H*36e5).toISOString().slice(0,10)}
+function oaBuild(ctx){if(ctx._oa)return ctx._oa;var rows=[];
+ (ctx.players||[]).forEach(function(p){if(p.src==='cito')return;var pk=norm(p.name)+'|'+tn(p.team),logs=p.logs||[],pos={};
+  logs.forEach(function(l){if((l.mid||0)>0)pos[String(l.date)+'|'+l.n+'|'+tn(l.opp)]=1});
+  logs.forEach(function(l){if(l.mid!=null&&l.mid<0&&pos[String(l.date)+'|'+l.n+'|'+tn(l.opp)])return;if(l.kills==null||!l.rd||!l.date)return;
+   rows.push([String(l.date).slice(0,10),pk,l.kills,l.hs||0,l.rd,tn(l.opp),norm(p.name)])})});
+ rows.sort(function(a,b){return a[0]<b[0]?-1:a[0]>b[0]?1:0});
+ var state={},acc={},glob=[0,0,0,0],oppH={},globH=[[],[]],plH={},byname={},i=0;
+ while(i<rows.length){var d=rows[i][0],j=i;while(j<rows.length&&rows[j][0]===d)j++;var touched={},q,k;
+  for(k=i;k<j;k++){var r=rows[k],s=state[r[1]];if(s&&s[3]>=OPP_ADJ_MIN_MAPS){var a=acc[r[5]]||(acc[r[5]]=[0,0,0,0]),add=[r[2],s[0]/s[2]*r[4],r[3],s[1]/s[2]*r[4]];
+    for(q=0;q<4;q++){a[q]+=add[q];glob[q]+=add[q]}touched[r[5]]=1}}
+  Object.keys(touched).forEach(function(o){var h=oppH[o]||(oppH[o]=[[],[]]);h[0].push(d);h[1].push(acc[o].slice())});
+  globH[0].push(d);globH[1].push(glob.slice());var seen={};
+  for(k=i;k<j;k++){var r2=rows[k],s2=state[r2[1]]||(state[r2[1]]=[0,0,0,0]);s2[0]+=r2[2];s2[1]+=r2[3];s2[2]+=r2[4];s2[3]+=1;seen[r2[1]]=r2[6]}
+  Object.keys(seen).forEach(function(pk){var h=plH[pk];if(!h){h=plH[pk]=[[],[]];(byname[seen[pk]]=byname[seen[pk]]||[]).push(pk)}h[0].push(d);h[1].push(state[pk][3])});
+  i=j}
+ ctx._oa={opp:oppH,glob:globH,pl:plH,byname:byname};return ctx._oa}
+function oaPlayerMaps(ctx,name,team,day){var oa=oaBuild(ctx),k=norm(name),first=k+'|'+tn(team);
+ var cands=[first].concat((oa.byname[k]||[]).filter(function(pk){return pk!==first}).sort());
+ for(var c=0;c<cands.length;c++){var h=oa.pl[cands[c]];if(!h)continue;var i=lowerBound(h[0],day);if(i>0)return h[1][i-1]}return null}
+function oppFactor(ctx,opp,st,day){var oa=oaBuild(ctx),hs=st==='hs',pr=OPP_ADJ_PRIOR[hs?'hs':'kills'],f0=1.0,g=1.0,h=oa.opp[tn(opp)],i,a,o,e;
+ if(h){i=lowerBound(h[0],day);if(i>0){a=h[1][i-1];o=hs?a[2]:a[0];e=hs?a[3]:a[1];f0=e>0?(o+pr)/(e+pr):1.0}}
+ i=lowerBound(oa.glob[0],day);if(i>0){a=oa.glob[1][i-1];o=hs?a[2]:a[0];e=hs?a[3]:a[1];g=e?o/e:1.0}
+ return f0/g}
+// Event tier from games.json "tier" (bo3.gg tournament tier_rank): same team pair within 30 hours (closest start), else one of
+// the two teams within 3 hours when exactly one game fits (a renamed team). Same as Grader.match_tier.
+function matchTier(team,opp,start,games){var t0=Date.parse(String(start||''));if(isNaN(t0)||!team||!opp)return null;var best=null,one=null;
+ (games||[]).forEach(function(g){var tier=eventTier(g.tier);if(!tier)return;var t1=Date.parse(String(g.start||''));if(isNaN(t1))return;var dt=Math.abs(t1-t0);
+  var a1=teq(g.team1,team),a2=teq(g.team2,opp),b1=teq(g.team2,team),b2=teq(g.team1,opp);
+  if((a1&&a2)||(b1&&b2)){if(dt<=30*36e5&&(best==null||dt<best[0]))best=[dt,tier]}
+  else if((a1||a2||b1||b2)&&dt<=3*36e5)one=one==null?tier:'many'});
+ return best?best[1]:(one&&one!=='many'?one:null)}
+function oppAdjust(ctx,name,team,opp,st,start,period,tier){var out={mult:1.0,f:null,w:0.0,tier:null,tag:OPP_ADJ_TAG};
+ if(isMap1Period(period)||!start||!opp)return out;var day=oaDay(start);out.tier=tier||null;
+ var w=tier?(Object.prototype.hasOwnProperty.call(OPP_ADJ_W,tier)?OPP_ADJ_W[tier]:OPP_ADJ_W_UNKNOWN):OPP_ADJ_W_UNKNOWN;out.w=w;if(!w)return out;
+ var m=oaPlayerMaps(ctx,name,team,day);if(m==null||m<OPP_ADJ_MIN_MAPS)return out;
+ var f=oppFactor(ctx,opp,st,day);out.f=Math.round(f*1e6)/1e6;out.mult=1+w*(f-1);return out}
 function grade(ctx,p,st,line,opp,o){o=o||{};if(line==null||isNaN(line))return null;var maps=o.maps||confirmedMaps(ctx,o.team||p.team,opp,o.before||o.start);var det=v1ProjectParts(ctx,p,st,opp,o.before,o.period,o.ev,maps);if(!det)return null;
  var nV1=series(ctx,p,o.period).filter(function(c){return c.date<(o.before||'9999')}).length;
+ var oa=o.oppAdj===false?null:oppAdjust(ctx,o.name||p.name,o.team||p.team,opp,st,o.start,o.period,o.tier);
+ if(oa&&oa.mult!==1){det=Object.assign({},det);det.projUnadj=det.proj;det.proj=det.proj*oa.mult}
  var r=v1Result(ctx,det.proj,+line,st,o.book,o.odds,filters(ctx,p,o.team,nV1,o.before,o.period),o.period,1,o.shrink==null?PROJ_SHRINK:o.shrink);if(!r)return null;
  r.v1=det;r.period=isMap1Period(o.period)?'Map 1':'Maps 1-2';
+ if(oa)r.oppAdj=oa;
  var hits=hitrates(ctx,p,st,+line,opp,o.before,o.period);r.hits={l5:hits.l5,l10:hits.l10,l15:hits.l15,l20:hits.l20,szn:hits.szn,h2h:hits.h2h};r.pHr=hits.p;
  var csAll=series(ctx,p,o.period).filter(function(c){return c.date<(o.before||'9999')}),rows=csAll.filter(function(c){return c.rd&&c[st]!=null}).slice(0,ctx.P.n_max);
  r.h2hN=0;r.h2hRate=null;r.n=nV1;r.rounds=null;r.roundsElo=null;r.roundsMaps=null;r.pRank=null;r.pwin=null;r.rate=null;r.prior=null;r.adj=null;r.cs=null;r.nRate=null;
@@ -315,7 +360,7 @@ function shadowDaily(hist,key,dayOf,nowMs,opts){var maps12Only=!!(opts&&opts.map
   [row,tot].forEach(function(r){r.n++;if(hit)r.w++;if(lh!=null){r.ln++;if(lh)r.lw++}if(STAKED_LETTERS[x.grade]){r.pn++;if(hit)r.pw++}
    if(st==='h'){r.hn++;if(hit)r.hw++}else{r.kn++;if(hit)r.kw++}if(over){r.on++;if(hit)r.ow++}else{r.un++;if(hit)r.uw++}})});
  return{days:Object.keys(by).sort().reverse().map(function(d){return by[d]}),total:tot}}
-var api={PARAMS:PARAMS,VERSION:VERSION,PROJ_SHRINK:PROJ_SHRINK,v1Result:v1Result,TEAM_ALIASES:TEAM_ALIASES,CALIB:CALIB,GRADE_SCALE:GRADE_SCALE,FIT_CUTOFF:FIT_CUTOFF,PLAY_GRADES:PLAY_GRADES,CAP_LETTER:CAP_LETTER,tn:tn,teq:teq,norm:norm,breakEven:breakEven,americanBe:americanBe,nbProbs:nbProbs,lineMean:lineMean,erfAs:erfAs,normCdf:normCdf,laplaceCdf:laplaceCdf,residualProbs:residualProbs,letterFromEdge:letterFromEdge,calibOf:calibOf,applyGradeCap:applyGradeCap,capReasons:capReasons,
+var api={PARAMS:PARAMS,OPP_ADJ_TAG:OPP_ADJ_TAG,OPP_ADJ_W:OPP_ADJ_W,OPP_ADJ_W_UNKNOWN:OPP_ADJ_W_UNKNOWN,OPP_ADJ_PRIOR:OPP_ADJ_PRIOR,OPP_ADJ_MIN_MAPS:OPP_ADJ_MIN_MAPS,eventTier:eventTier,oaDay:oaDay,oppFactor:oppFactor,oaPlayerMaps:oaPlayerMaps,matchTier:matchTier,oppAdjust:oppAdjust,VERSION:VERSION,PROJ_SHRINK:PROJ_SHRINK,v1Result:v1Result,TEAM_ALIASES:TEAM_ALIASES,CALIB:CALIB,GRADE_SCALE:GRADE_SCALE,FIT_CUTOFF:FIT_CUTOFF,PLAY_GRADES:PLAY_GRADES,CAP_LETTER:CAP_LETTER,tn:tn,teq:teq,norm:norm,breakEven:breakEven,americanBe:americanBe,nbProbs:nbProbs,lineMean:lineMean,erfAs:erfAs,normCdf:normCdf,laplaceCdf:laplaceCdf,residualProbs:residualProbs,letterFromEdge:letterFromEdge,calibOf:calibOf,applyGradeCap:applyGradeCap,capReasons:capReasons,
  build:build,decodePlayers:decodePlayers,hitrates:hitrates,isBait:isBait,prepStrength:prepStrength,pRank:pRank,pwin:pwin,mapRounds:mapRounds,series:series,map1Combos:map1Combos,isMap1Period:isMap1Period,elo:elo,project:project,v1Project:v1Project,v1ProjectParts:v1ProjectParts,matchEv:matchEv,normMap:normMap,confirmedMaps:confirmedMaps,mapBlend:mapBlend,vetoWeights:vetoWeights,filters:filters,finish:finish,grade:grade,gradeCombo:gradeCombo,shadowDaily:shadowDaily};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.GPModel=api;
 })(typeof window!=='undefined'?window:this);
