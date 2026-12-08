@@ -83,8 +83,8 @@ def js(q):
 
 
 GAMES = [{"team1": "Team Spirit", "team2": "FaZe Clan", "start": "2026-12-06T18:00:00.000+00:00", "tier": 1},
-         {"team1": "NAVI", "team2": "MOUZ", "start": "2026-12-06T18:00:00Z", "tier": 3},
-         {"team1": "NAVI", "team2": "MOUZ", "start": "2026-12-09T18:00:00Z", "tier": 4},
+         {"team1": "NAVI", "team2": "MOUZ", "start": "2026-12-06T18:00:00Z", "tier": 2},
+         {"team1": "NAVI", "team2": "MOUZ", "start": "2026-12-09T18:00:00Z", "tier": 3},
          {"team1": "Vitality", "team2": "G2", "start": "2026-12-06T18:00:00Z"},
          {"team1": "1w Team", "team2": "Vitality", "start": "2026-12-11T09:00:00.000+00:00", "tier": 1}]
 
@@ -102,11 +102,14 @@ class Constants(unittest.TestCase):
                                   "min": OPP_ADJ_MIN_MAPS, "version": MODEL_VERSION, "shrink": PROJ_SHRINK})
 
     def test_event_tier_and_day(self):
-        self.assertEqual([event_tier(x) for x in (1, 2, 3, 4, 5, 0, None, "x")], ["T1", "T1", "T2", "T3", "T3", None, None, None])
+        # games.json "tier" is the site tier (update_games.site_tier): 1 = T1, 2 = T2, 3 = T3
+        self.assertEqual([event_tier(x) for x in (1, 2, 3, 4, 5, 0, None, "x")], ["T1", "T2", "T3", None, None, None, None, None])
+        from update_games import site_tier
+        self.assertEqual([event_tier(site_tier(x)) for x in (1, 2, 3, 4, 5, 0, None, "x")], ["T1", "T1", "T2", "T3", None, None, None, None])
         days = ["2026-12-06T05:59:00Z", "2026-12-06T06:00:00Z", "2026-12-06T18:00:00.000+00:00", "2026-12-06", ""]
         self.assertEqual([oa_day(x) for x in days], ["2026-12-05", "2026-12-06", "2026-12-06", "2026-12-06", None])
         j = js({"adj": [], "grade": [], "tiers": [], "days": days})
-        self.assertEqual(j["et"], ["T1", "T1", "T2", "T3", "T3", None, None, None])
+        self.assertEqual(j["et"], ["T1", "T2", "T3", None, None, None, None, None])
         self.assertEqual(j["day"], [oa_day(x) for x in days])
 
     def test_match_tier(self):

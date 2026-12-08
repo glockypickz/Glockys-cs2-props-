@@ -130,6 +130,19 @@ def _ev(x):
     return "lan" if x == "lan" else "online" if x == "online" else None
 
 
+def site_tier(rank):
+    """bo3.gg tournament tier_rank -> the site's Tier (for the Tier pill and the grader): 1 or 2 (S/A) = 1, 3 (B) = 2,
+    4 (C) = 3. Anything else is unknown (None). games.json "tier" stores this site tier, one shared field for the pill
+    (lan_badge.js) and the opponent adjustment (grader.event_tier / model.js eventTier read 1 = T1, 2 = T2, 3 = T3)."""
+    try:
+        r = int(rank)
+    except (TypeError, ValueError):
+        return None
+    if isinstance(rank, bool):
+        return None
+    return {1: 1, 2: 1, 3: 2, 4: 3}.get(r)
+
+
 def known_event_types():
     """tournament id -> "lan"/"online" from season_state.json (filled by update_data.py from bo3.gg match detail). File read only."""
     try:
@@ -154,6 +167,9 @@ async def fill_streams(session, jobs):
                 et = _ev((det.get("tournament") or {}).get("event_type"))
                 if et and not g.get("ev"):
                     g["ev"] = et
+                tr = site_tier((det.get("tournament") or {}).get("tier_rank"))
+                if tr and not g.get("tier"):
+                    g["tier"] = tr
 
     await asyncio.gather(*(one(g, slug) for g, slug in jobs))
 
@@ -203,12 +219,13 @@ async def main():
                 tour = m.get("tournament") or {}
                 if tour.get("id") is not None:
                     g["tournament_id"] = tour["id"]
-                # event tier for the grader's opponent adjustment (grader.event_tier): bo3.gg tier_rank 1-2 = T1, 3 = T2, 4+ = T3
-                if isinstance(tour.get("tier_rank"), int):
-                    g["tier"] = tour["tier_rank"]
                 ev = _ev(tour.get("event_type")) or evmap.get(str(tour.get("id")))
                 if ev:
                     g["ev"] = ev
+                # Event tier for the Tier 1/2/3 pill: tournament tier_rank is already on the list payload (no extra request).
+                tr = site_tier(tour.get("tier_rank"))
+                if tr:
+                    g["tier"] = tr
                 games.append(g)
                 slug = m.get("slug")
                 # List payload only has stream names; live matches and any row with stream names get a detail fetch.

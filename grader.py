@@ -136,15 +136,16 @@ OPP_ADJ_MIN_MAPS = 10
 OPP_ADJ_UTC_OFFSET_H = -6
 
 
-def event_tier(tier_rank):
-    """bo3.gg tournament tier_rank (1 = S, 2 = A, 3 = B, 4 = C, ...) -> "T1" / "T2" / "T3"; None if unknown."""
+def event_tier(tier):
+    """games.json "tier" (the site tier written by update_games.site_tier from bo3.gg tournament tier_rank:
+    tier_rank 1 or 2 = 1, 3 = 2, 4 = 3) -> "T1" / "T2" / "T3"; None if unknown."""
+    if isinstance(tier, bool):
+        return None
     try:
-        t = int(tier_rank)
+        t = int(tier)
     except (TypeError, ValueError):
         return None
-    if t <= 0:
-        return None
-    return "T1" if t <= 2 else ("T2" if t == 3 else "T3")
+    return {1: "T1", 2: "T2", 3: "T3"}.get(t)
 
 
 def oa_day(start):
