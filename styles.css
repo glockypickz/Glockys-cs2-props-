@@ -238,6 +238,11 @@ body.aipanel-open #aibtn{display:none}
 .pill.lan{background:#3b82f6;color:#fff;margin-left:4px}
 .pill.online{background:#0e2a32;color:#67e8f9;border:1px solid #22d3ee;margin-left:4px}
 .pill.ev{letter-spacing:.06em;vertical-align:middle;white-space:nowrap}
+/* Event tier pill, same row and shape as the LAN / ONLINE pill. Subtle outlined colors: gold, silver, bronze. */
+.pill.tier{margin-left:4px;font-weight:700}
+.pill.tier.t1{background:#2b2410;color:#e6c878;border:1px solid #a88a3a}
+.pill.tier.t2{background:#1d2126;color:#c8cdd2;border:1px solid #7d868d}
+.pill.tier.t3{background:#261c14;color:#c99a72;border:1px solid #8a6547}
 @media(max-width:500px){.pill.ev{font-size:11px;padding:2px 7px}}
 
 /* Insights tab on a grade result (Grader + Lines → Grade) */

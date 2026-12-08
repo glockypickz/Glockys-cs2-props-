@@ -1,4 +1,4 @@
-/** LAN / ONLINE badge for the Games tab (and Lines rows).
+/** LAN / ONLINE badge for the Games tab (and Lines rows), plus the Tier 1/2/3 event pill on games.
  *  Uses the ev already stored on games.json (PR 32: tournament event_type,
  *  then season_state.json by tournament id, then the match-detail fetch).
  *  If a game has no ev but other games with the same tournament_id all agree
@@ -43,11 +43,49 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
+  // Event tier pill (Tier 1 / Tier 2 / Tier 3). games.json "tier" is set by update_games.py from bo3.gg's tournament
+  // tier_rank: 1 or 2 (S/A) = Tier 1, 3 (B) = Tier 2, 4 (C) = Tier 3. Unknown = no pill.
+  function tierOf(g) {
+    var t = g && g.tier;
+    if (typeof t === "string" && /^[123]$/.test(t)) t = +t;
+    return t === 1 || t === 2 || t === 3 ? t : null;
+  }
+
+  function tierByTournament(games) {
+    var map = {};
+    (games || []).forEach(function (g) {
+      if (g == null || g.tournament_id == null || g.tournament_id === "") return;
+      var t = tierOf(g);
+      if (!t) return;
+      var k = String(g.tournament_id);
+      if (!Object.prototype.hasOwnProperty.call(map, k)) map[k] = t;
+      else if (map[k] && map[k] !== t) map[k] = null;
+    });
+    return map;
+  }
+
+  function tierSetting(g, games) {
+    var t = tierOf(g);
+    if (t) return t;
+    if (!g || g.tournament_id == null || g.tournament_id === "") return null;
+    if (!games || !games.length) return null;
+    return tierByTournament(games)[String(g.tournament_id)] || null;
+  }
+
+  function tierBadge(g, games) {
+    var t = tierSetting(g, games);
+    if (!t) return "";
+    return ' <span class="pill ev tier t' + t + '" title="Event tier ' + t + '">Tier ' + t + "</span>";
+  }
+
   function badge(g, games) {
     var ev = setting(g, games);
-    if (!ev) return "";
-    var title = ev === "lan" ? "This match is on LAN" : "This match is online";
-    return ' <span class="pill ev ' + ev + '" title="' + esc(title) + '">' + label(ev) + "</span>";
+    var out = "";
+    if (ev) {
+      var title = ev === "lan" ? "This match is on LAN" : "This match is online";
+      out = ' <span class="pill ev ' + ev + '" title="' + esc(title) + '">' + label(ev) + "</span>";
+    }
+    return out + tierBadge(g, games);
   }
 
   function normTeam(s, tnFn) {
@@ -79,8 +117,13 @@
     return null;
   }
 
+  // Lines rows keep only the LAN / ONLINE pill (the tier pill is for the games).
   function badgeForLine(line, games, opts) {
-    return badge(findGame(line, games, opts), games);
+    var g = findGame(line, games, opts);
+    var ev = setting(g, games);
+    if (!ev) return "";
+    var title = ev === "lan" ? "This match is on LAN" : "This match is online";
+    return ' <span class="pill ev ' + ev + '" title="' + esc(title) + '">' + label(ev) + "</span>";
   }
 
   var api = {
@@ -89,6 +132,9 @@
     setting: setting,
     label: label,
     badge: badge,
+    tierOf: tierOf,
+    tierSetting: tierSetting,
+    tierBadge: tierBadge,
     gameKey: gameKey,
     findGame: findGame,
     badgeForLine: badgeForLine
