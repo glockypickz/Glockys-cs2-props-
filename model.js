@@ -289,7 +289,7 @@ function v1Result(ctx,mu,line,st,book,odds,reasons,period,nPlayers,shrink){if(li
 // Opponent adjustment (kills / HS conceded) by event tier: single Maps 1-2 props only. Same values and rule as OPP_ADJ_* in
 // grader.py (see the comment there; tests/test_opp_adj.py checks parity). Needs o.start (match start) and o.tier.
 var OPP_ADJ_TAG='oa-tier-1',OPP_ADJ_W={T1:1.0,T2:1.5,T3:1.5},OPP_ADJ_W_UNKNOWN=0.0,OPP_ADJ_PRIOR={kills:150.0,hs:75.0},OPP_ADJ_MIN_MAPS=10,OPP_ADJ_UTC_OFFSET_H=-6;
-function eventTier(r){var t=parseInt(r,10);if(r==null||isNaN(t)||t<=0)return null;return t<=2?'T1':(t===3?'T2':'T3')}
+function eventTier(r){if(r==null||typeof r==='boolean')return null;var t=parseInt(r,10);if(isNaN(t)||Number(r)!==t)return null;return t===1?'T1':t===2?'T2':t===3?'T3':null}
 function oaDay(start){var s=String(start||'');if(s.length<=10)return s.slice(0,10)||null;var t=Date.parse(s);if(isNaN(t))return s.slice(0,10);
  return new Date(t+OPP_ADJ_UTC_OFFSET_H*36e5).toISOString().slice(0,10)}
 function oaBuild(ctx){if(ctx._oa)return ctx._oa;var rows=[];
@@ -315,7 +315,7 @@ function oppFactor(ctx,opp,st,day){var oa=oaBuild(ctx),hs=st==='hs',pr=OPP_ADJ_P
  if(h){i=lowerBound(h[0],day);if(i>0){a=h[1][i-1];o=hs?a[2]:a[0];e=hs?a[3]:a[1];f0=e>0?(o+pr)/(e+pr):1.0}}
  i=lowerBound(oa.glob[0],day);if(i>0){a=oa.glob[1][i-1];o=hs?a[2]:a[0];e=hs?a[3]:a[1];g=e?o/e:1.0}
  return f0/g}
-// Event tier from games.json "tier" (bo3.gg tournament tier_rank): same team pair within 30 hours (closest start), else one of
+// Event tier from games.json "tier" (site tier, update_games.site_tier): same team pair within 30 hours (closest start), else one of
 // the two teams within 3 hours when exactly one game fits (a renamed team). Same as Grader.match_tier.
 function matchTier(team,opp,start,games){var t0=Date.parse(String(start||''));if(isNaN(t0)||!team||!opp)return null;var best=null,one=null;
  (games||[]).forEach(function(g){var tier=eventTier(g.tier);if(!tier)return;var t1=Date.parse(String(g.start||''));if(isNaN(t1))return;var dt=Math.abs(t1-t0);

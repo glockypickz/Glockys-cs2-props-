@@ -131,8 +131,9 @@ def _ev(x):
 
 
 def site_tier(rank):
-    """bo3.gg tournament tier_rank -> the site's Tier pill: 1 or 2 (S/A) = Tier 1, 3 (B) = Tier 2, 4 (C) = Tier 3.
-    Anything else is unknown (None) and gets no pill."""
+    """bo3.gg tournament tier_rank -> the site's Tier (for the Tier pill and the grader): 1 or 2 (S/A) = 1, 3 (B) = 2,
+    4 (C) = 3. Anything else is unknown (None). games.json "tier" stores this site tier, one shared field for the pill
+    (lan_badge.js) and the opponent adjustment (grader.event_tier / model.js eventTier read 1 = T1, 2 = T2, 3 = T3)."""
     try:
         r = int(rank)
     except (TypeError, ValueError):
@@ -218,9 +219,6 @@ async def main():
                 tour = m.get("tournament") or {}
                 if tour.get("id") is not None:
                     g["tournament_id"] = tour["id"]
-                # event tier for the grader's opponent adjustment (grader.event_tier): bo3.gg tier_rank 1-2 = T1, 3 = T2, 4+ = T3
-                if isinstance(tour.get("tier_rank"), int):
-                    g["tier"] = tour["tier_rank"]
                 ev = _ev(tour.get("event_type")) or evmap.get(str(tour.get("id")))
                 if ev:
                     g["ev"] = ev
