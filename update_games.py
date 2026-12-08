@@ -218,6 +218,9 @@ async def main():
                 tour = m.get("tournament") or {}
                 if tour.get("id") is not None:
                     g["tournament_id"] = tour["id"]
+                # event tier for the grader's opponent adjustment (grader.event_tier): bo3.gg tier_rank 1-2 = T1, 3 = T2, 4+ = T3
+                if isinstance(tour.get("tier_rank"), int):
+                    g["tier"] = tour["tier_rank"]
                 ev = _ev(tour.get("event_type")) or evmap.get(str(tour.get("id")))
                 if ev:
                     g["ev"] = ev

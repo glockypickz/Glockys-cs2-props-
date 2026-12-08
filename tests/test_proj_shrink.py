@@ -118,7 +118,7 @@ class _FakeGrader:
     def find(self, name, team=None):
         return {"name": name}
 
-    def grade(self, p, st, line, opp, team=None, book=None, odds=None, before="9999", period=None, ev=None, maps=None, shrink=None):
+    def grade(self, p, st, line, opp, team=None, book=None, odds=None, before="9999", period=None, ev=None, maps=None, shrink=None, **kw):
         k = PROJ_SHRINK if shrink is None else shrink
         self.calls.append(k)
         return self.real._v1_result(30.0, line, st, book, odds, period=period, shrink=k)
