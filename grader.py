@@ -200,7 +200,7 @@ CAP_STAKE = 0.5
 
 H2H_EXTRA_LIVE = True   # live v1 blend also sees the older meetings in h2h.json (owner, Nov 19). Set False to go back to players.json logs only.
 
-ALIASES = {"4Z": "EP.-4Z", "Ag1l": "agl", "koala": "koaLx", "EmiliaQAQ": "Emilia-3-"}
+ALIASES = {"4Z": "EP.-4Z", "Ag1l": "agl", "koala": "koaLx", "EmiliaQAQ": "Emilia-3-", "abizz": "abz"}
 # Book / bo3.gg team-name variants (keys and values are tn() keys). Same table in model.js.
 TEAM_ALIASES = {"betm33": "33", "wraithpcific": "pcific", "lowcortisolbr": "lowcortisol", "lifesagame": "lag", "dendelecs": "dendele", "honved": "honvd", "1win": "1w", "betclicapogee": "betclic"}
 
