@@ -2,7 +2,7 @@
 (function(){
   function init(){
     var d=document.createElement('div');d.id='enter';
-    d.innerHTML='<div class="box"><div class="t">GLOCKYS PROP GRADER</div><button type="button">ENTER</button><div class="s">Tap to enter</div></div>';
+    d.innerHTML='<div class="box"><img class="logo" src="assets/logo-swing.png" alt=""><div class="t">GLOCKYS PROP GRADER</div><button type="button">ENTER</button><div class="s">Tap to enter</div></div>';
     document.body.appendChild(d);
     d.querySelector('button').onclick=function(){d.classList.add('out');setTimeout(function(){d.remove()},500)};
   }

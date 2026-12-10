@@ -308,3 +308,93 @@ body.aipanel-open #aibtn{display:none}
 .aif .aiup{flex:none;margin-top:0;padding:0 12px;font:800 13px system-ui;background:transparent;color:var(--green);border:1px solid var(--green)}
 .aif .slip-fname{max-width:90px;margin:0}
 @media(max-width:500px){.slip-row .row{flex-direction:column}}
+
+/* ==== UI refresh: same logo, 𝕏 handle and matrix rain; tighter layout, terminal accents, better touch + focus states ==== */
+:root{--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;--glow:0 0 18px rgba(0,255,102,.35)}
+::selection{background:#00ff6655;color:#fff}
+html{scrollbar-color:#00ff6655 #030705}
+body{font-variant-numeric:tabular-nums}
+/* faint CRT scanlines over the rain, under the content */
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.35;background:repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0 1px,transparent 1px 3px)}
+.wrap{padding-bottom:150px}
+
+/* header: full logo on Home, compact on the other tabs so the tool sits above the fold */
+header{padding:12px 0 4px}
+header img{max-width:240px;transition:max-width .35s ease}
+body[data-tab]:not([data-tab="dash"]) header img{max-width:140px}
+@media(min-width:1024px){header img{max-width:320px}body[data-tab]:not([data-tab="dash"]) header img{max-width:180px}}
+/* 𝕏 handle lives outside the swinging logo so it never flips or mirrors */
+.handle{margin-top:2px}
+.x{display:inline-flex;align-items:center;gap:6px;margin:0;padding:6px 14px;border:1px solid rgba(0,255,102,.45);border-radius:99px;background:rgba(3,7,5,.78);font:700 13px/1 var(--mono);letter-spacing:.06em;color:var(--green);text-shadow:0 0 8px rgba(0,255,102,.6);box-shadow:0 0 14px rgba(0,255,102,.2);transition:background .2s,color .2s,box-shadow .2s}
+.x:hover{background:var(--green);color:#000;text-shadow:none;box-shadow:var(--glow)}
+
+/* status chips: one swipeable row on phones instead of three wrapped rows */
+.chip{background:rgba(3,7,5,.72);white-space:nowrap}
+.chip.g{box-shadow:0 0 10px rgba(0,255,102,.18)}
+@media(max-width:767px){
+ .chips{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;margin:10px -12px 8px;padding:0 12px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+ .chips::-webkit-scrollbar{display:none}
+ .chip{flex:none}
+}
+
+/* desktop tabs: sticky terminal bar */
+@media(min-width:1024px){
+ nav.top{position:sticky;top:0;z-index:30;margin:8px -24px 16px;padding:10px 24px;background:rgba(3,7,5,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(0,255,102,.18)}
+ nav.top button{flex:0 0 auto;min-width:110px;font:700 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;background:rgba(8,12,10,.85);transition:color .15s,border-color .15s,box-shadow .15s}
+ nav.top button:hover{color:#fff;border-color:rgba(0,255,102,.5)}
+ nav.top button.on{background:#00ff6614;box-shadow:var(--glow);text-shadow:0 0 8px rgba(0,255,102,.6)}
+}
+/* phone tab bar: room for every tab (swipes if the admin Shadow tab is on), glowing indicator on the active one */
+@media(max-width:1023px){
+ nav.bot{overflow-x:auto;scrollbar-width:none;gap:2px;padding-left:4px;padding-right:4px}
+ nav.bot::-webkit-scrollbar{display:none}
+ nav.bot button{flex:1 0 50px;position:relative;min-height:48px;padding:6px 0;font-size:10.5px;letter-spacing:.02em;transition:color .15s}
+ nav.bot button i{font-size:19px;margin-bottom:2px}
+ nav.bot button.on{background:transparent;text-shadow:0 0 10px rgba(0,255,102,.7)}
+ nav.bot button.on::before{content:"";position:absolute;top:-6px;left:24%;right:24%;height:2px;border-radius:2px;background:var(--green);box-shadow:0 0 10px var(--green)}
+}
+
+/* cards + section titles: terminal prompt look */
+.card{border-radius:16px;background:linear-gradient(180deg,rgba(0,255,102,.05),transparent 70px),rgba(8,12,10,.88);transition:border-color .2s}
+@media(hover:hover){.card:hover{border-color:rgba(0,255,102,.36)}}
+h2{font:800 13px/1.3 var(--mono);letter-spacing:.12em;color:#d6ffe6}
+h2::before{content:"▸ ";color:var(--green);text-shadow:0 0 8px var(--green)}
+th{font:700 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.grade{text-shadow:0 0 24px currentColor}
+.st{background:rgba(0,0,0,.25)}.st b{font-family:var(--mono)}
+.item{transition:background .15s}
+
+/* buttons + inputs: feedback on hover / press, visible keyboard focus */
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button.b,button.g,.gp-on,.gp-no,#aibtn,.gp-sup-btn,.slink{transition:transform .08s,box-shadow .2s,background .2s,border-color .2s,color .2s}
+button.b{box-shadow:0 0 12px rgba(0,255,102,.22)}
+@media(hover:hover){button.b:hover{box-shadow:0 0 22px rgba(0,255,102,.5)}button.g:hover{border-color:rgba(0,255,102,.55);color:#fff}}
+button.b:active,button.g:active,.gp-on:active,#aibtn:active{transform:scale(.97)}
+button:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+select,input,textarea{background:rgba(5,9,7,.9);transition:border-color .15s,box-shadow .15s}
+select:focus,input:focus,textarea:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(0,255,102,.18)}
+input::placeholder,textarea::placeholder{color:#5f6a64}
+.toast{box-shadow:0 0 28px rgba(0,255,102,.45);font-family:var(--mono);letter-spacing:.04em}
+
+/* Ask Glocky: smaller on phones so it covers less; respects the iPhone home bar (the old rule used an undefined var) */
+#aibtn{font:800 14px var(--mono);letter-spacing:.04em;border:1px solid #7dffb0;bottom:calc(86px + var(--safe-bot))}
+#aibtn::before{content:"▸ "}
+@media(max-width:1023px){#aibtn{right:12px;padding:10px 15px;font-size:13px;bottom:calc(82px + var(--safe-bot))}#aipanel{bottom:calc(72px + var(--safe-bot))}}
+@media(min-width:1024px){#aibtn{bottom:24px}}
+.aih{font:800 13px var(--mono);letter-spacing:.08em}
+
+/* welcome screen: logo + blinking cursor */
+#enter{background:rgba(3,7,5,.9)}
+#enter .logo{display:block;width:min(220px,60vw);margin:0 auto 18px;filter:drop-shadow(0 0 18px rgba(0,255,102,.5));animation:gpglow 3.5s ease-in-out infinite}
+#enter .t::after{content:"_";animation:gpblink 1s steps(1) infinite}
+#enter button{cursor:pointer;transition:transform .1s,box-shadow .2s}
+#enter button:hover{box-shadow:0 0 40px rgba(0,255,102,.75)}
+@keyframes gpblink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#enter .t::after,#enter .logo{animation:none}}
+
+/* thin green scrollbars (desktop) */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:#030705}
+::-webkit-scrollbar-thumb{background:#00ff6640;border-radius:99px;border:2px solid #030705}
+::-webkit-scrollbar-thumb:hover{background:#00ff6680}
