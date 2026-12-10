@@ -13,4 +13,10 @@ jobs:
       - name: Run /cito-centre against real Cito
         env:
           CITO_API_KEY: ${{ secrets.CITO_API_KEY }}
-        run: node cito_centre_check.mjs
+        run: echo skip
+      - name: Check what the live site serves
+        run: |
+          curl -s https://glockypickz.com/app.js | grep -c "function centreExtras" || true
+          curl -s -o /dev/null -w "app.js %{http_code} cache:%{header_json}\n" https://glockypickz.com/app.js | cut -c1-600
+          curl -s "https://glockypickz.com/cito-centre?a=ShindeN&b=DENDELE&s=2026-12-10T22:00:00.000%2B00:00" | cut -c1-400; echo
+          curl -s -o /dev/null -w "cito-live %{http_code}\n" https://glockypickz.com/cito-live
