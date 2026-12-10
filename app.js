@@ -277,7 +277,7 @@ function citoBlock(g){if(!STRENGTH)return '<div class="cito muted">No Cito data 
  if(od&&od.p)src.push('odds: '+esc(String(od.src||'').replace(/_/g,' '))+', '+esc(ftime(od.at)));else src.push(STRENGTH.odds?'odds: n/a for this match':'odds: n/a (needs Cito Pro)');
  return h+'<div class="muted cs">'+notes.concat(src).join(' · ')+'</div></div>'}
 function liveCard(g){var sc=(g.s1!=null&&g.s2!=null)?' <span style="color:var(--green);margin-left:8px">'+g.s1+' – '+g.s2+'</span>':'';
- return '<div class="card"><div class="muted"><span class="pill">LIVE</span> '+esc(g.tournament||'')+evBadge(g)+' · started '+esc(ftime(g.start))+(g.bo?' · Bo'+esc(g.bo):'')+'</div><div class="big">'+esc(g.team1)+' <span class="vs">vs</span> '+esc(g.team2)+sc+'</div>'+blowGameLine(g)+citoBlock(g)+(function(){var m=matchFor(g);return m&&Object.keys(m.props).length?'<h3 style="margin:10px 0 4px">Prop tracker</h3>'+trackerBlock(m,true):''})()+'<div class="btns"><button class="g" data-act="gamegrade" data-i="'+g.id+'">See props</button><button class="g" data-act="gsub" data-v="started">Pre-game lines</button></div>'+streamBlock(g,true)+'</div>'}
+ return '<div class="card"><div class="muted"><span class="pill">LIVE</span> '+esc(g.tournament||'')+evBadge(g)+' · started '+esc(ftime(g.start))+(g.bo?' · Bo'+esc(g.bo):'')+'</div><div class="big">'+esc(g.team1)+' <span class="vs">vs</span> '+esc(g.team2)+sc+'</div>'+(function(){var m=smFor(g);return m&&m.maps&&m.maps.length?smMapPills(m,smFlip(g,m)):''})()+blowGameLine(g)+citoBlock(g)+(function(){var m=matchFor(g);return m&&Object.keys(m.props).length?'<h3 style="margin:10px 0 4px">Prop tracker</h3>'+trackerBlock(m,true):''})()+'<div class="btns"><button class="g" data-act="gamegrade" data-i="'+g.id+'">See props</button><button class="g" data-act="gsub" data-v="started">Pre-game lines</button></div>'+streamBlock(g,true)+'</div>'}
 // ---- Started games: pre-game line + live prop tracker (display only; nothing is saved).
 // Pre-game line = the last line the lines feed saw before the start (lines_history.json keeps updating a line only until
 // the match starts). Opening line = first seen. "Now" = the book\'s current line in lines.json when it differs.
@@ -343,9 +343,69 @@ function pollLive(force){if(LIVE_OK===false||!liveView())return;if(typeof locati
  var ids=startedMatches().filter(function(m){return m.game&&isLive(m.game)&&Object.keys(m.props).length}).map(function(m){return m.game.id});if(!ids.length)return;var changed=false;
  Promise.all(ids.map(function(id){return fetch('/live/'+encodeURIComponent(id)).then(function(r){if(r.status===404){LIVE_OK=false;return null}return r.ok?r.json():null}).then(function(d){if(!d||!d.maps)return;var o=LIVE[id];
   if(!o||JSON.stringify(o.maps)!==JSON.stringify(d.maps)||JSON.stringify(o.players)!==JSON.stringify(d.players)){LIVE[id]=d;changed=true}}).catch(function(){})})).then(function(){if(changed&&liveView()&&!document.getElementById('imgov'))render()})}
-function viewGames(){if(!GAMES.length)return '<div class="card"><h2>Games</h2><div class="warn">No schedule loaded yet. Run the "Update CS2 games" workflow once to create games.json.</div></div>';
- var lv=liveGames(),up=upGames(),v=sel.gv||(lv.length?'live':'up'),age=gamesAge();
- var sm=startedMatches().filter(startedHasBookLines);pollLive();var h='<div class="btns" style="margin-bottom:10px"><button class="'+(v==='live'?'b':'g')+'" data-act="gsub" data-v="live">Live · '+lv.length+'</button><button class="'+(v==='started'?'b':'g')+'" data-act="gsub" data-v="started">Started today · '+sm.length+'</button><button class="'+(v==='up'?'b':'g')+'" data-act="gsub" data-v="up">Upcoming · '+up.length+'</button></div>';
+// ---- Sport Micro scores (Worker /sm/*, the key stays on the server). Display only: never a grader input.
+// Scores tab = every CS2 match of a Central day (live, upcoming, results), tap one for its Match Centre (maps, round
+// strip, event standings). Live cards also show Sport Micro map scores when the same match is found.
+var SMD={},SMM={},SMS={},SM_OK=null,SM_BUSY={},SM_ERR={};
+var SM_AL={'NIP':'Ninjas in Pyjamas','NaVi':'Natus Vincere'};function smT(t){return SM_AL[t]||t} // Sport Micro short names -> the names our lines and bo3.gg use
+function smFix(m){m.home=smT(m.home);m.away=smT(m.away);return m}
+function smOn(){return SM_OK!==false&&!(typeof location!=='undefined'&&/github\.io$|^$/.test(location.hostname||''))}
+function smGet(u,key,done){if(SM_BUSY[key]||(SM_ERR[key]&&NOW()-SM_ERR[key]<60000))return;SM_BUSY[key]=1;fetch(u,{credentials:'include'}).then(function(r){if(r.status===503){SM_OK=false;return null}return r.ok?r.json():null}).catch(function(){return null}).then(function(j){SM_BUSY[key]=0;if(j){SM_OK=true;SM_ERR[key]=0;done(j)}else SM_ERR[key]=NOW();if(tab==='games'&&!document.getElementById('imgov'))render()})} // a failed call waits 60 s before retrying
+function smLive(s){return ['upcoming','notstarted','finished','ended','canceled','cancelled','postponed',''].indexOf(String(s||'').toLowerCase())<0}
+function smDay(d,force){if(!smOn())return;var x=SMD[d],live=x&&x.ms.some(function(m){return smLive(m.status)});if(!force&&x&&NOW()-x.t<(live?30000:120000))return;smGet('/sm/day?d='+d,'d'+d,function(j){if(j.matches)SMD[d]={t:NOW(),at:j.at,ms:j.matches.map(smFix)}})}
+function smMatch(id,force){if(!smOn())return;var x=SMM[id];if(!force&&x&&NOW()-x.t<(smLive(x.m.status)?30000:300000))return;smGet('/sm/match?id='+id,'m'+id,function(j){if(j.match)SMM[id]={t:NOW(),m:smFix(j.match)}})}
+function smStand(s){if(!smOn()||SMS[s])return;smGet('/sm/standings?season='+s,'s'+s,function(j){SMS[s]=(j.stages||[]).map(function(st){st.teams.forEach(function(t){t.team=smT(t.team)});return st})})}
+setInterval(function(){if(document.hidden||tab!=='games')return;var d=sel.smd||cday();smDay(d);if(d!==cday())smDay(cday());if(sel.smo)smMatch(sel.smo)},30000);
+function smLogo(t){var u=window.GPCards?GPCards.logoUrl(t):null;return u?'<img src="'+esc(u)+'" alt="" loading="lazy" onerror="this.outerHTML=\'<span class=&quot;smk-mono&quot;>'+esc(String(t||'?').slice(0,2).toUpperCase())+'</span>\'">':'<span class="smk-mono">'+esc(String(t||'?').slice(0,2).toUpperCase())+'</span>'}
+function smProps(m){var n=0;LINES.forEach(function(l){if((teq(l.team,m.home)&&teq(l.opponent,m.away))||(teq(l.team,m.away)&&teq(l.opponent,m.home)))n++});return n}
+function smGame(m){var t=Date.parse(m.start)||0;for(var i=0;i<GAMES.length;i++){var g=GAMES[i];if(((teq(g.team1,m.home)&&teq(g.team2,m.away))||(teq(g.team1,m.away)&&teq(g.team2,m.home)))&&Math.abs((Date.parse(g.start)||0)-t)<8*36e5)return g}return null}
+function smFor(g){var t=Date.parse(g.start)||0,best=null;[cday(),addDays(cday(),-1)].forEach(function(d){(SMD[d]?SMD[d].ms:[]).forEach(function(m){if(((teq(g.team1,m.home)&&teq(g.team2,m.away))||(teq(g.team1,m.away)&&teq(g.team2,m.home)))&&Math.abs((Date.parse(m.start)||0)-t)<8*36e5)best=m})});return best}
+function smFlip(g,m){return teq(g.team1,m.away)} // bo3.gg team1 is Sport Micro's away team
+function smMapPills(m,flip){var ms=m.maps||[];if(!ms.length)return '';var cur=smLive(m.status)?ms.filter(function(x){return !x.win}).map(function(x){return x.n})[0]:null;
+ return '<div class="smk-maps">'+ms.map(function(x){var h=flip?x.a:x.h,a=flip?x.h:x.a,w=x.win?(flip?(x.win==='h'?'a':'h'):x.win):null;var nm=x.map||'Map '+x.n,sc=h!=null&&a!=null?' '+h+'–'+a:'';
+  return '<span class="'+(x.n===cur?'cur':w?'won':'')+'">'+esc(nm)+esc(sc)+(x.n===cur&&sc===''?' · live':'')+(w&&!sc?' · '+esc(w==='h'?(flip?m.away:m.home):(flip?m.home:m.away)):'')+'</span>'}).join('')+'</div>'}
+function smBadge(m){var s=String(m.status||'').toLowerCase();if(smLive(s))return '<span class="smk-live">● LIVE</span>';if(s==='finished'||s==='ended')return '<span class="smk-fin">FINAL</span>';if(s==='canceled'||s==='cancelled'||s==='postponed')return '<span class="smk-fin">'+esc(s.toUpperCase())+'</span>';return '<span class="smk-t">'+esc(ftime(m.start))+' CT</span>'}
+function smScore(m){if(m.hs==null||m.as==null||String(m.status).toLowerCase()==='upcoming'||(!m.hs&&!m.as&&!smLive(m.status)))return '<div class="smk-sc vs">VS</div>';return '<div class="smk-sc"><b class="'+(m.hs>m.as?'w':'')+'">'+m.hs+'</b><i>:</i><b class="'+(m.as>m.hs?'w':'')+'">'+m.as+'</b></div>'}
+function smRow(m){var open=String(sel.smo)===String(m.id),n=smProps(m),g=smGame(m);
+ return '<div class="smk-row'+(smLive(m.status)?' lv':'')+(open?' open':'')+'"><button type="button" class="smk-hit" data-act="smopen" data-id="'+m.id+'" aria-expanded="'+(open?'true':'false')+'"><div class="smk-meta">'+smBadge(m)+(n?'<span class="smk-props">'+n+' props</span>':'')+'</div><div class="smk-teams"><div class="smk-tm">'+smLogo(m.home)+'<span>'+esc(m.home)+'</span></div>'+smScore(m)+'<div class="smk-tm r"><span>'+esc(m.away)+'</span>'+smLogo(m.away)+'</div></div>'+smMapPills(m,false)+'</button>'+(open?smCentre(m,g,n):'')+'</div>'}
+function smCentre(m0,g,n){smMatch(m0.id);var x=SMM[m0.id],m=x?x.m:m0,h='<div class="smk-centre">'+(!x&&SM_ERR['m'+m0.id]?'<div class="muted">Match details are unavailable right now.</div>':'');
+ var ms=m.maps||[];if(!ms.length)h+='<div class="muted">'+(String(m.status).toLowerCase()==='upcoming'?'Maps show here once the match starts.':'Sport Micro has no map details for this match.')+'</div>';
+ ms.forEach(function(mp){var nm='Map '+mp.n+(mp.map?' · '+mp.map:''),sc=mp.h!=null&&mp.a!=null?'<b><em class="'+(mp.h>mp.a?'w':'')+'">'+mp.h+'</em> – <em class="'+(mp.a>mp.h?'w':'')+'">'+mp.a+'</em></b>':mp.win?'<b class="w">'+esc(mp.win==='h'?m.home:m.away)+' won</b>':'<b>'+(smLive(m.status)?'live':'–')+'</b>';
+  h+='<div class="smk-mp"><div class="smk-mph"><span>'+esc(nm)+'</span>'+sc+'</div>';
+  if(mp.list&&mp.list.length)h+='<div class="smk-strip">'+mp.list.map(function(r,i){return '<i class="'+r+'" title="Round '+(i+1)+'"></i>'}).join('')+'</div>';
+  else if(mp.h!=null&&mp.a!=null&&mp.h+mp.a>0)h+='<div class="smk-bar"><i style="width:'+Math.round(mp.h/(mp.h+mp.a)*100)+'%"></i></div>';
+  h+='</div>'});
+ if(ms.some(function(mp){return mp.list&&mp.list.length}))h+='<div class="smk-leg"><span><i class="h"></i>'+esc(m.home)+'</span><span><i class="a"></i>'+esc(m.away)+'</span><span>each block = 1 round</span></div>';
+ h+='<div class="btns" style="margin-top:10px">'+(g&&n?'<button class="b" data-act="gamegrade" data-i="'+g.id+'">See '+n+' props</button>':'')+(m.season_id?'<button class="g" data-act="smst" data-s="'+m.season_id+'">'+(String(sel.smst)===String(m.season_id)?'Hide standings':'Event standings')+'</button>':'')+'</div>';
+ if(m.season_id&&String(sel.smst)===String(m.season_id))h+=smTable(m.season_id,m);
+ return h+'</div>'}
+function smTable(s,m){smStand(s);var st=SMS[s];if(!st)return '<div class="muted">'+(SM_ERR['s'+s]?'Standings are unavailable right now.':'Loading standings…')+'</div>';if(!st.length)return '<div class="muted">No standings for this event.</div>';
+ var i=Math.min(+sel.smsi||0,st.length-1);if(sel.smsi==null&&m){var best=-1,bs=-1;st.forEach(function(x,k){var sc=(x.name===m.event?2:0)+(x.teams.some(function(t){return teq(t.team,m.home)||teq(t.team,m.away)})?3:0);if(sc>bs){bs=sc;best=k}});i=best<0?0:best}
+ var cur=st[i],sw=cur.teams.length&&cur.teams.every(function(t){return t.w<=3&&t.l<=3});
+ var h=(st.length>1?'<div class="smk-tabs" style="margin:10px 0 6px">'+st.map(function(x,k){return '<button type="button" class="'+(k===i?'on':'')+'" data-act="smsi" data-i="'+k+'">'+esc(x.name)+'</button>'}).join('')+'</div>':'')+'<table class="smk-tbl"><tr><th>#</th><th>Team</th><th>W–L</th>'+(sw?'<th></th>':'')+'</tr>';
+ cur.teams.forEach(function(t,k){var c=sw?(t.w>=3?'adv':t.l>=3?'out':'alive'):'';var hl=m&&(teq(t.team,m.home)||teq(t.team,m.away));
+  h+='<tr class="'+c+(hl?' hl':'')+'"><td>'+(k+1)+'</td><td><span class="smk-tm">'+smLogo(t.team)+'<span>'+esc(t.team)+'</span></span></td><td>'+t.w+'–'+t.l+'</td>'+(sw?'<td><span class="smk-st '+c+'">'+(c==='adv'?'ADVANCED':c==='out'?'OUT':'ALIVE')+'</span></td>':'')+'</tr>'});
+ return h+'</table><div class="muted" style="margin-top:6px">From Sport Micro; can lag behind the event.</div>'}
+function smView(){var t=cday(),d=sel.smd||t;smDay(d);
+ var days=[addDays(t,-1),t,addDays(t,1)],h='<div class="smk-tabs" style="margin:0 0 8px">'+days.map(function(x){return '<button type="button" class="'+(x===d?'on':'')+'" data-act="smday" data-d="'+x+'">'+esc(x===t?'Today':dayLabel(x))+'</button>'}).join('')+'</div>';
+ if(!smOn())return h+'<div class="card"><div class="muted">Scores are not available here. They load on the live site once the Sport Micro key is set up.</div></div>';
+ var x=SMD[d];if(!x)return h+'<div class="card"><div class="muted">'+(SM_ERR['d'+d]?'Scores are unavailable right now. They will try again in a minute.':'Loading CS2 scores…')+'</div></div>';
+ var ms=x.ms,f=sel.smf||'all',isF=function(m){var s=String(m.status).toLowerCase();return s==='finished'||s==='ended'||s==='canceled'||s==='cancelled'||s==='postponed'};
+ var c={all:ms.length,live:ms.filter(function(m){return smLive(m.status)}).length,up:ms.filter(function(m){return String(m.status).toLowerCase()==='upcoming'}).length,res:ms.filter(isF).length};
+ h+='<div class="smk-tabs" style="margin:0 0 4px">'+[['all','All'],['live','● Live'],['up','Upcoming'],['res','Results']].map(function(b){return '<button type="button" class="'+(f===b[0]?'on':'')+'" data-act="smf" data-f="'+b[0]+'">'+b[1]+' '+c[b[0]]+'</button>'}).join('')+'</div>';
+ var list=ms.filter(function(m){return f==='all'||(f==='live'?smLive(m.status):f==='up'?String(m.status).toLowerCase()==='upcoming':isF(m))});
+ if(!list.length)return h+'<div class="card"><div class="muted">No CS2 matches '+(f==='live'?'live right now':f==='up'?'still to come':f==='res'?'finished':'')+' on this day.</div></div>';
+ var groups={},order=[];list.forEach(function(m){var k=(m.league||'Other')+(m.event&&m.event!==m.league?' · '+String(m.event).replace(m.league,'').replace(/^[\s\-–·]+/,''):'');if(!groups[k]){groups[k]=[];order.push(k)}groups[k].push(m)});
+ order.sort(function(a,b){var p=function(k){return groups[k].some(function(m){return smLive(m.status)})?0:groups[k].some(function(m){return smProps(m)})?1:2};return p(a)-p(b)});
+ h+='<div class="smk">'+order.map(function(k){return '<div class="smk-ev">'+esc(k)+'</div><div class="smk-grid">'+groups[k].map(smRow).join('')+'</div>'}).join('')+'</div>';
+ return h+'<div class="muted" style="margin-top:6px">CS2 scores from Sport Micro'+(x.at?', checked '+esc(ftime(x.at))+' CT':'')+'. Times are Central. Scores refresh about every 10 minutes while a match is live. Tap a match for maps and standings.</div>'}
+function viewGames(){var smc=SMD[cday()]?SMD[cday()].ms.length:null;smDay(cday());
+ if(!GAMES.length&&(sel.gv||'scores')!=='scores')sel.gv='scores';
+ var lv=liveGames(),up=upGames(),v=sel.gv||(lv.length?'live':smOn()?'scores':'up'),age=gamesAge();
+ var tabsH=function(){return '<div class="btns gsubs" style="margin-bottom:10px"><button class="'+(v==='live'?'b':'g')+'" data-act="gsub" data-v="live">Live · '+lv.length+'</button>'+(smOn()?'<button class="'+(v==='scores'?'b':'g')+'" data-act="gsub" data-v="scores">Scores'+(smc!=null?' · '+smc:'')+'</button>':'')};
+ if(v==='scores')return tabsH()+'<button class="g" data-act="gsub" data-v="started">Started today</button><button class="g" data-act="gsub" data-v="up">Upcoming · '+up.length+'</button></div>'+smView();
+ if(!GAMES.length)return '<div class="card"><h2>Games</h2><div class="warn">No schedule loaded yet. Run the "Update CS2 games" workflow once to create games.json.</div></div>';
+ var sm=startedMatches().filter(startedHasBookLines);pollLive();var h=tabsH()+'<button class="'+(v==='started'?'b':'g')+'" data-act="gsub" data-v="started">Started today · '+sm.length+'</button><button class="'+(v==='up'?'b':'g')+'" data-act="gsub" data-v="up">Upcoming · '+up.length+'</button></div>';
  h+='<div class="muted" style="margin-bottom:8px">From bo3.gg, updated '+esc(META.games_at||'')+(age!=null?' ('+Math.round(age)+' min ago)':'')+'. Times are Central. Refreshes about every 10 minutes.</div>';
  if(age!=null&&age>90)h+='<div class="warn">This game data is '+(Math.round(age/6)/10)+' hours old, so live status may be out of date.</div>';
  h+=emptyBoardHtml();
@@ -980,6 +1040,11 @@ document.addEventListener('click',function(e){var b=e.target.closest('[data-act]
  if(a==='go')go(b.dataset.t);
  else if(a==='reload'){toast('Reloading…');boot()}
  else if(a==='gsub'){sel.gv=b.dataset.v;render();pollLive(true)}
+ else if(a==='smday'){sel.smd=b.dataset.d;sel.smo=null;render()}
+ else if(a==='smf'){sel.smf=b.dataset.f;render()}
+ else if(a==='smopen'){var id=b.dataset.id;sel.smo=String(sel.smo)===id?null:id;sel.smst=null;sel.smsi=null;render()}
+ else if(a==='smst'){sel.smst=String(sel.smst)===b.dataset.s?null:b.dataset.s;sel.smsi=null;render()}
+ else if(a==='smsi'){sel.smsi=+b.dataset.i;render()}
  else if(a==='watch'){var id=b.dataset.i,si=+b.dataset.s;if(sel.watch&&String(sel.watch.id)===String(id)&&+sel.watch.s===si)sel.watch=null;else sel.watch={id:id,s:si};render()}
  else if(a==='lday'){sel.ld=b.dataset.d;render()}
  else if(a==='lbook'){sel.lb=b.dataset.b;render()}

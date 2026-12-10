@@ -29,3 +29,4 @@ ask_lookup.js
 wins_api.js
 potd_auto.mjs
 potd_out
+sm_api.js
