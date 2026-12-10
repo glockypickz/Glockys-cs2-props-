@@ -580,3 +580,19 @@ table.tight button{margin:0;padding:5px 10px}
 .smk-nowsc span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.smk-nowsc span:last-child{text-align:right}
 .smk-nowsc b{font:800 22px var(--mono);white-space:nowrap}.smk-nowsc b em{font-style:normal}.smk-nowsc b em.w{color:var(--green)}
 .smk-side{font:800 9px var(--mono);font-style:normal;padding:1px 5px;border-radius:4px;background:rgba(255,255,255,.08);color:var(--silver);margin:0 6px}
+/* Match Centre: Cito veto, halves, event */
+.cv{margin:4px 0 10px}
+.cv-row{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.cv span.cv{display:inline-flex;flex-direction:column;padding:5px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);margin:0}
+.cv-row .cv{display:inline-flex;flex-direction:column;padding:5px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);margin:0}
+.cv-row .cv b{font:800 12px var(--mono);color:#fff}.cv-row .cv em{font-style:normal;font-size:10px;color:var(--muted)}
+.cv-row .cv.pk{border-color:rgba(57,255,20,.45);background:rgba(57,255,20,.07)}.cv-row .cv.pk b{color:var(--green)}
+.cv-row .cv.bn{opacity:.75}.cv-row .cv.bn b{text-decoration:line-through;text-decoration-color:rgba(255,59,59,.7)}
+.cv-row .cv.dc{border-color:rgba(255,200,0,.45)}
+.cv-map{margin:4px 0}.cv-map b em{font-style:normal}.cv-map b em.w{color:var(--green)}
+.cv-ev{font-size:13px;color:#fff}
+.cv-br{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.cv-m{border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:4px 8px;font-size:12px}.cv-m.me{border-color:rgba(57,255,20,.5)}
+.cv-m div{display:flex;justify-content:space-between;gap:6px;color:var(--muted)}.cv-m div.w{color:#fff;font-weight:700}.cv-m b{font-family:var(--mono)}
+.cv-pl{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.cv-pl span{font-size:11px;padding:3px 7px;border-radius:6px;background:rgba(255,255,255,.04);color:var(--silver)}
+.cv-pl span.me{color:var(--green);background:rgba(57,255,20,.08)}.cv-pl em{font-style:normal;font-family:var(--mono);color:var(--muted)}

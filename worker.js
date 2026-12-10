@@ -138,6 +138,101 @@ async function citoStats(url, env, ctx) {
   return out;
 }
 
+// Match Centre extras from Cito: /cito-centre?a=<team1>&b=<team2>&s=<start ISO> -> map veto (picks / bans), half-time scores per
+// map, and the event (stage, this bracket round, placements so far). Loaded only when someone opens a match. Every Cito read is
+// edge-cached (lists 10 min, match maps 60 s live / 1 day finished, event 30 min), so a match costs a few credits once, not per viewer.
+async function citoGet(env, ctx, path, ttl) {
+  const cache = caches.default, key = new Request("https://cito-get-cache.internal" + path);
+  const hit = await cache.match(key);
+  if (hit) return hit.json();
+  const r = await fetch(CITO + path, { headers: { "x-api-key": env.CITO_API_KEY, accept: "application/json", "user-agent": "glockys-prop-grader" } });
+  if (!r.ok) throw new Error("cito " + r.status);
+  const b = await r.json();
+  ctx.waitUntil(cache.put(key, new Response(JSON.stringify(b), { headers: { "content-type": "application/json", "Cache-Control": "public, max-age=" + ttl } })));
+  return b;
+}
+const TK_SKIP = new Set(["team", "esports", "esport", "gaming", "club", "clan", "gg"]);
+const TK_ALIAS = { "1w": "1win", "betclicapogee": "betclic", "dendelecs": "dendele" };
+function tk(s) {
+  const k = String(s || "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && !TK_SKIP.has(w)).join("");
+  return TK_ALIAS[k] || k;
+}
+function teamEq(a, b) {
+  a = tk(a); b = tk(b);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const [s, l] = a.length < b.length ? [a, b] : [b, a];
+  return s.length >= 4 && l.startsWith(s);
+}
+const rowsOf = (b) => (Array.isArray(b) ? b : Array.isArray(b && b.data) ? b.data : (b && b.data && (b.data.matches || b.data.standings)) || []);
+
+async function citoCentre(url, env, ctx) {
+  const a = url.searchParams.get("a") || "", b = url.searchParams.get("b") || "", st = url.searchParams.get("s") || "";
+  if (!a || !b) return citoJson({ ok: false, error: "teams needed" }, 400);
+  if (!env.CITO_API_KEY) return citoJson({ ok: false, error: "no key" });
+  const cache = caches.default, key = new Request("https://cito-centre-cache.internal/" + encodeURIComponent(tk(a) + "|" + tk(b) + "|" + st.slice(0, 10)));
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  let out, ttl = 60;
+  try {
+    const t0 = st ? Date.parse(st) : Date.now();
+    let m = null, live = false;
+    for (const [path, isLive] of [["/cs2/live", true], ["/cs2/matches/upcoming?limit=100", false], ["/cs2/matches/recent?limit=100", false]]) {
+      const ms = rowsOf(await citoGet(env, ctx, path, isLive ? 10 : 600));
+      m = ms.find((x) => ((teamEq(x.team1Name, a) && teamEq(x.team2Name, b)) || (teamEq(x.team1Name, b) && teamEq(x.team2Name, a))) &&
+        (!x.startsAt || isNaN(t0) || Math.abs(Date.parse(x.startsAt) - t0) < 36 * 3600e3));
+      if (m) { live = isLive; break; }
+    }
+    if (!m) {
+      out = citoJson({ ok: true, found: false });
+    } else {
+      const id = m.matchId || m.id, flip = teamEq(m.team1Name, b) && !teamEq(m.team1Name, a);
+      const done = /complet|finish|ended/i.test(String(m.status || ""));
+      let veto = m.vetoOrder, vetoStatus = m.vetoStatus;
+      if (live && !veto) {
+        const d = (await citoGet(env, ctx, "/cs2/matches/" + id, 600)).data || {};
+        veto = d.vetoOrder; vetoStatus = d.vetoStatus;
+      }
+      let maps = [];
+      if (live || done) {
+        maps = rowsOf(await citoGet(env, ctx, "/cs2/matches/" + id + "/maps", done ? 86400 : 60)).map((x) => {
+          const s1 = x.team1Score, s2 = x.team2Score, h1 = x.team1Halves, h2 = x.team2Halves;
+          return { n: x.mapNumber, map: x.mapName, status: x.status, score: flip ? [s2, s1] : [s1, s2], halves: flip ? [h2, h1] : [h1, h2] };
+        });
+      }
+      let event = { name: m.eventName || null, stage: m.stageName || null, id: m.eventId || null };
+      if (m.eventId) {
+        try {
+          const br = (await citoGet(env, ctx, "/cs2/events/" + m.eventId + "/bracket", 1800)).data || {};
+          for (const bk of br.bracket || []) for (const rd of bk.rounds || []) {
+            if ((rd.matches || []).some((x) => x.id === id || "cs2-match-" + x.matchId === id)) {
+              event.round = { bracket: bk.name || null, name: rd.name || null, matches: (rd.matches || []).filter((x) => !x.hidden).map((x) => ({
+                id: x.id, status: x.matchStatus || null, start: x.startsAt || null,
+                teams: (x.teams || []).map((t) => ({ name: t.name || null, score: t.score ?? null, winner: t.winner ?? null })) })) };
+            }
+          }
+        } catch (e) { /* no bracket for this event */ }
+        try {
+          const sd = (await citoGet(env, ctx, "/cs2/events/" + m.eventId + "/standings", 1800)).data || {};
+          event.placements = (sd.standings || []).filter((r) => r.placement).map((r) => ({ team: r.teamName, place: r.placement, from: r.placementFrom ?? null }))
+            .sort((x, y) => (x.from ?? 999) - (y.from ?? 999));
+          event.teams = (sd.standings || []).length;
+        } catch (e) { /* no standings */ }
+      }
+      ttl = done ? 600 : live ? 60 : 300;
+      out = citoJson({ ok: true, found: true, id, status: m.status || null, flip, vetoStatus: vetoStatus || null,
+        veto: (veto || []).map((v) => ({ order: v.order, action: v.action, map: v.mapName || v.map, team: v.teamName || null, n: v.mapNumber ?? null })),
+        maps, event });
+    }
+  } catch (e) {
+    out = citoJson({ ok: false, error: "cito unreachable" });
+    ttl = 30;
+  }
+  out.headers.set("Cache-Control", "public, max-age=" + ttl);
+  ctx.waitUntil(cache.put(key, out.clone()));
+  return out;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -158,6 +253,7 @@ export default {
     if (url.pathname.startsWith("/live/")) return live(url, ctx);
     if (url.pathname === "/cito-live") return citoLive(env, ctx);
     if (url.pathname.startsWith("/cito-stats/")) return citoStats(url, env, ctx);
+    if (url.pathname === "/cito-centre") return citoCentre(url, env, ctx);
     if (url.pathname === "/lines_history.json" || url.pathname === "/tune_report.json") {
       // Admin only: the admin key header (as before) or a logged-in admin account / admin session cookie.
       const sent = String(request.headers.get("X-Admin-Key") || "").trim();

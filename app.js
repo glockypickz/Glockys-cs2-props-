@@ -392,6 +392,25 @@ function gCitoBlock(g){var c=citoFor(g);if(!c||(c.m1==null&&!c.map&&c.round==nul
  return '<div class="smk-now"><div class="smk-k">Live now'+(c.map?' · '+esc(c.map):'')+(c.round!=null?' · round '+c.round:'')+(tl?' · '+tl:'')+'</div>'+
   (c.m1!=null?'<div class="smk-nowsc"><span>'+esc(g.team1)+side(true)+'</span><b><em class="'+(c.m1>c.m2?'w':'')+'">'+c.m1+'</em> – <em class="'+(c.m2>c.m1?'w':'')+'">'+c.m2+'</em></b><span>'+side(false)+esc(g.team2)+'</span></div><div class="smk-bar"><i style="width:'+(c.m1+c.m2>0?Math.round(c.m1/(c.m1+c.m2)*100):50)+'%"></i></div>':'')+
   '<div class="muted" style="font-size:11px;margin-top:4px">Live score updates about every 10 seconds; player kills after every round.</div></div>'}
+// ---- Match Centre extras from Cito (/cito-centre, loaded when a match is opened): map veto, half-time scores, event round + placements.
+var CCEN={};
+function centreLoad(g){var c=CCEN[g.id],lv=isLive(g);if(c&&(c.loading||NOW()-c.t<(lv?60000:600000)))return;if(typeof location!=='undefined'&&/github\.io$|^$/.test(location.hostname||''))return;
+ CCEN[g.id]={loading:true,t:NOW(),d:c&&c.d};
+ fetch('/cito-centre?a='+encodeURIComponent(g.team1)+'&b='+encodeURIComponent(g.team2)+'&s='+encodeURIComponent(g.start||'')).then(function(r){return r.ok?r.json():null}).then(function(d){
+  var o=CCEN[g.id]&&CCEN[g.id].d;CCEN[g.id]={t:NOW(),d:d&&d.ok?d:o};if(d&&d.ok&&JSON.stringify(d)!==JSON.stringify(o)&&tab==='games'&&String(sel.gopen)===String(g.id)&&!document.getElementById('imgov'))render()}).catch(function(){CCEN[g.id]={t:NOW(),d:o}})}
+function cMap(m){m=String(m||'').replace(/^de_/,'');return m?m.charAt(0).toUpperCase()+m.slice(1):'?'}
+function centreExtras(g){centreLoad(g);var c=CCEN[g.id],d=c&&c.d;if(!d||!d.found)return '';var h='';
+ if(d.veto&&d.veto.length){h+='<div class="smk-k">Map veto</div><div class="cv-row">'+d.veto.slice().sort(function(a,b){return a.order-b.order}).map(function(v){var pk=v.action==='pick',left=!v.team&&(v.action==='decider'||v.action==='left over'||v.action==='leftover');
+   return '<span class="cv '+(pk?'pk':left?'dc':'bn')+'"><b>'+esc(cMap(v.map))+'</b><em>'+(left||!v.team?'decider':esc(v.team)+' '+(pk?'pick':'ban'))+(v.n?' · map '+v.n:'')+'</em></span>'}).join('')+'</div>'}
+ else if(d.vetoStatus==='pending')h+='<div class="smk-k">Map veto</div><div class="muted">Not done yet. It shows here once the teams pick and ban.</div>';
+ var hm=(d.maps||[]).filter(function(x){return x.score&&x.score[0]!=null&&(x.score[0]+x.score[1]>0)});
+ if(hm.length){h+='<div class="smk-k">Maps</div>'+hm.map(function(x){var a=+x.score[0],b=+x.score[1],hv=x.halves&&x.halves[0]&&x.halves[1]?' <span class="muted">('+x.halves[0].map(function(v,i){return v+'–'+(x.halves[1][i]!=null?x.halves[1][i]:'?')}).join(' / ')+')</span>':'';
+   return '<div class="smk-mph cv-map"><span>Map '+x.n+' · '+esc(cMap(x.map))+(/live/i.test(x.status||'')?' · live':'')+'</span><b><em class="'+(a>b?'w':'')+'">'+a+'</em> – <em class="'+(b>a?'w':'')+'">'+b+'</em>'+hv+'</b></div>'}).join('')+'<div class="muted" style="font-size:11px">Half-time split in brackets: first half / second half'+(hm.some(function(x){return x.halves&&x.halves[0]&&x.halves[0].length>2})?' / overtime':'')+'.</div>'}
+ var ev=d.event||{};if(ev.name){h+='<div class="smk-k">Event</div><div class="cv-ev"><b>'+esc(ev.name)+'</b>'+(ev.stage?' <span class="muted">· '+esc(ev.stage)+'</span>':'')+'</div>';
+  if(ev.round&&ev.round.matches&&ev.round.matches.length)h+='<div class="muted" style="margin:6px 0 4px">'+esc([ev.round.bracket,ev.round.name].filter(Boolean).join(' · '))+'</div><div class="cv-br">'+ev.round.matches.map(function(x){var me=x.id===d.id,t=x.teams||[];
+   return '<div class="cv-m'+(me?' me':'')+'">'+[0,1].map(function(i){var tt=t[i]||{};return '<div class="'+(tt.winner?'w':'')+'"><span>'+esc(tt.name||'TBD')+'</span><b>'+(tt.score!=null?tt.score:'–')+'</b></div>'}).join('')+'</div>'}).join('')+'</div>';
+  if(ev.placements&&ev.placements.length)h+='<div class="muted" style="margin-top:8px">Placements so far'+(ev.teams?' ('+ev.placements.length+' of '+ev.teams+' teams placed)':'')+'</div><div class="cv-pl">'+ev.placements.slice(0,12).map(function(r){var me=teq(r.team,g.team1)||teq(r.team,g.team2);return '<span class="'+(me?'me':'')+'"><em>'+esc(r.place)+'</em> '+esc(r.team)+'</span>'}).join('')+(ev.placements.length>12?'<span class="muted">+'+(ev.placements.length-12)+' more</span>':'')+'</div>'}
+ return h?'<div class="cv">'+h+'</div>':''}
 function gLogo(t){var u=window.GPCards?GPCards.logoUrl(t):null,ini=esc(String(t||'?').replace(/[^A-Za-z0-9]/g,'').slice(0,2).toUpperCase()||'?');return u?'<img src="'+esc(u)+'" alt="" loading="lazy" onerror="this.outerHTML=\'<span class=&quot;smk-mono&quot;>'+ini+'</span>\'">':'<span class="smk-mono">'+ini+'</span>'}
 function gProps(g){var n=0;LINES.forEach(function(l){if((teq(l.team,g.team1)&&teq(l.opponent,g.team2))||(teq(l.team,g.team2)&&teq(l.opponent,g.team1)))n++});return n}
 function gMaps(g){var L=LIVE[g.id];return L&&L.maps?L.maps:[]} // maps 1-2 from /live: {n, map, status, score:[team1, team2]}
@@ -410,6 +429,7 @@ function gCentre(g,n){var lv=isLive(g),h='<div class="smk-centre">',w=eloWinp(g.
    h+='<div class="smk-mp"><div class="smk-mph"><span>Map '+x.n+(x.map?' · '+esc(gMapName(x)):'')+'</span>'+(a!=null?'<b><em class="'+(a>b?'w':'')+'">'+a+'</em> – <em class="'+(b>a?'w':'')+'">'+b+'</em></b>':'<b>'+esc(x.status==='current'?'live':x.status||'–')+'</b>')+'</div>'+(a!=null&&a+b>0?'<div class="smk-bar"><i style="width:'+Math.round(a/(a+b)*100)+'%"></i></div>':'')+'</div>'});
   var m=matchFor(g);if(m&&Object.keys(m.props).length)h+='<div class="smk-k">Prop tracker · Maps 1-2</div>'+trackerBlock(m,true)}
  else if(w!=null){var p=Math.round(w*100);h+='<div class="smk-k">Win chance (Glocky model)</div><div class="smk-mph"><span>'+esc(g.team1)+' <b class="'+(p>=50?'w':'')+'">'+p+'%</b></span><span><b class="'+(p<50?'w':'')+'">'+(100-p)+'%</b> '+esc(g.team2)+'</span></div><div class="smk-bar"><i style="width:'+p+'%"></i></div>'}
+ h+=centreExtras(g);
  h+=blowGameLine(g);
  if(!lv)h+='<div class="smk-two"><div><div class="smk-k">'+esc(g.team1)+(rankOf(g.team1)?' · #'+rankOf(g.team1):'')+'</div>'+gRoster(g.team1)+'</div><div><div class="smk-k">'+esc(g.team2)+(rankOf(g.team2)?' · #'+rankOf(g.team2):'')+'</div>'+gRoster(g.team2)+'</div></div>';
  h+='<div class="btns" style="margin-top:10px">'+(n?'<button class="b" data-act="gamegrade" data-i="'+g.id+'">See '+n+' props</button>':'')+'<button class="g" data-act="gcito" data-i="'+g.id+'">'+(String(sel.gcito)===String(g.id)?'Hide team strength':'Team strength (Cito)')+'</button></div>';
