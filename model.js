@@ -289,6 +289,9 @@ function v1Result(ctx,mu,line,st,book,odds,reasons,period,nPlayers,shrink){if(li
 // Opponent adjustment (kills / HS conceded) by event tier: single Maps 1-2 props only. Same values and rule as OPP_ADJ_* in
 // grader.py (see the comment there; tests/test_opp_adj.py checks parity). Needs o.start (match start) and o.tier.
 var OPP_ADJ_TAG='oa-tier-1',OPP_ADJ_W={T1:1.0,T2:1.5,T3:1.5},OPP_ADJ_W_UNKNOWN=0.0,OPP_ADJ_PRIOR={kills:150.0,hs:75.0},OPP_ADJ_MIN_MAPS=10,OPP_ADJ_UTC_OFFSET_H=-6;
+// Same as OPP_ADJ_STAT and TEAM_STR in grader.py (tune_daily.py rewrites both files together).
+var OPP_ADJ_STAT={"kills": 1.0, "hs": 0.0};
+var TEAM_STR={"kills": 0.00, "hs": 0.00};
 function eventTier(r){if(r==null||typeof r==='boolean')return null;var t=parseInt(r,10);if(isNaN(t)||Number(r)!==t)return null;return t===1?'T1':t===2?'T2':t===3?'T3':null}
 function oaDay(start){var s=String(start||'');if(s.length<=10)return s.slice(0,10)||null;var t=Date.parse(s);if(isNaN(t))return s.slice(0,10);
  return new Date(t+OPP_ADJ_UTC_OFFSET_H*36e5).toISOString().slice(0,10)}
@@ -325,15 +328,17 @@ function matchTier(team,opp,start,games){var t0=Date.parse(String(start||''));if
  return best?best[1]:(one&&one!=='many'?one:null)}
 function oppAdjust(ctx,name,team,opp,st,start,period,tier){var out={mult:1.0,f:null,w:0.0,tier:null,tag:OPP_ADJ_TAG};
  if(isMap1Period(period)||!start||!opp)return out;var day=oaDay(start);out.tier=tier||null;
- var w=tier?(Object.prototype.hasOwnProperty.call(OPP_ADJ_W,tier)?OPP_ADJ_W[tier]:OPP_ADJ_W_UNKNOWN):OPP_ADJ_W_UNKNOWN;out.w=w;if(!w)return out;
+ var w=(tier?(Object.prototype.hasOwnProperty.call(OPP_ADJ_W,tier)?OPP_ADJ_W[tier]:OPP_ADJ_W_UNKNOWN):OPP_ADJ_W_UNKNOWN)*(OPP_ADJ_STAT[st]==null?1:OPP_ADJ_STAT[st]);out.w=w;if(!w)return out;
  var m=oaPlayerMaps(ctx,name,team,day);if(m==null||m<OPP_ADJ_MIN_MAPS)return out;
  var f=oppFactor(ctx,opp,st,day);out.f=Math.round(f*1e6)/1e6;out.mult=1+w*(f-1);return out}
 function grade(ctx,p,st,line,opp,o){o=o||{};if(line==null||isNaN(line))return null;var maps=o.maps||confirmedMaps(ctx,o.team||p.team,opp,o.before||o.start);var det=v1ProjectParts(ctx,p,st,opp,o.before,o.period,o.ev,maps);if(!det)return null;
  var nV1=series(ctx,p,o.period).filter(function(c){return c.date<(o.before||'9999')}).length;
  var oa=o.oppAdj===false?null:oppAdjust(ctx,o.name||p.name,o.team||p.team,opp,st,o.start,o.period,o.tier);
  if(oa&&oa.mult!==1){det=Object.assign({},det);det.projUnadj=det.proj;det.proj=det.proj*oa.mult}
+ var ts=o.teamStr!=null?+o.teamStr:(TEAM_STR[st]||0),tm=o.team||p.team,tsd=null;
+ if(ts&&opp&&tm){var pw=pwin(ctx,tm,opp,o.before||'9999');tsd={k:ts,pwin:Math.round(pw*1e4)/1e4,mult:Math.round((1+ts*(2*pw-1))*1e6)/1e6};det=Object.assign({},det);if(det.projUnadj==null)det.projUnadj=det.proj;det.proj=det.proj*(1+ts*(2*pw-1))}
  var r=v1Result(ctx,det.proj,+line,st,o.book,o.odds,filters(ctx,p,o.team,nV1,o.before,o.period),o.period,1,o.shrink==null?PROJ_SHRINK:o.shrink);if(!r)return null;
- r.v1=det;r.period=isMap1Period(o.period)?'Map 1':'Maps 1-2';
+ if(tsd)r.teamStr=tsd;r.v1=det;r.period=isMap1Period(o.period)?'Map 1':'Maps 1-2';
  if(oa)r.oppAdj=oa;
  var hits=hitrates(ctx,p,st,+line,opp,o.before,o.period);r.hits={l5:hits.l5,l10:hits.l10,l15:hits.l15,l20:hits.l20,szn:hits.szn,h2h:hits.h2h};r.pHr=hits.p;
  var csAll=series(ctx,p,o.period).filter(function(c){return c.date<(o.before||'9999')}),rows=csAll.filter(function(c){return c.rd&&c[st]!=null}).slice(0,ctx.P.n_max);
@@ -360,7 +365,7 @@ function shadowDaily(hist,key,dayOf,nowMs,opts){var maps12Only=!!(opts&&opts.map
   [row,tot].forEach(function(r){r.n++;if(hit)r.w++;if(lh!=null){r.ln++;if(lh)r.lw++}if(STAKED_LETTERS[x.grade]){r.pn++;if(hit)r.pw++}
    if(st==='h'){r.hn++;if(hit)r.hw++}else{r.kn++;if(hit)r.kw++}if(over){r.on++;if(hit)r.ow++}else{r.un++;if(hit)r.uw++}})});
  return{days:Object.keys(by).sort().reverse().map(function(d){return by[d]}),total:tot}}
-var api={PARAMS:PARAMS,OPP_ADJ_TAG:OPP_ADJ_TAG,OPP_ADJ_W:OPP_ADJ_W,OPP_ADJ_W_UNKNOWN:OPP_ADJ_W_UNKNOWN,OPP_ADJ_PRIOR:OPP_ADJ_PRIOR,OPP_ADJ_MIN_MAPS:OPP_ADJ_MIN_MAPS,eventTier:eventTier,oaDay:oaDay,oppFactor:oppFactor,oaPlayerMaps:oaPlayerMaps,matchTier:matchTier,oppAdjust:oppAdjust,VERSION:VERSION,PROJ_SHRINK:PROJ_SHRINK,v1Result:v1Result,TEAM_ALIASES:TEAM_ALIASES,CALIB:CALIB,GRADE_SCALE:GRADE_SCALE,FIT_CUTOFF:FIT_CUTOFF,PLAY_GRADES:PLAY_GRADES,CAP_LETTER:CAP_LETTER,tn:tn,teq:teq,norm:norm,breakEven:breakEven,americanBe:americanBe,nbProbs:nbProbs,lineMean:lineMean,erfAs:erfAs,normCdf:normCdf,laplaceCdf:laplaceCdf,residualProbs:residualProbs,letterFromEdge:letterFromEdge,calibOf:calibOf,applyGradeCap:applyGradeCap,capReasons:capReasons,
+var api={OPP_ADJ_STAT:OPP_ADJ_STAT,TEAM_STR:TEAM_STR,PARAMS:PARAMS,OPP_ADJ_TAG:OPP_ADJ_TAG,OPP_ADJ_W:OPP_ADJ_W,OPP_ADJ_W_UNKNOWN:OPP_ADJ_W_UNKNOWN,OPP_ADJ_PRIOR:OPP_ADJ_PRIOR,OPP_ADJ_MIN_MAPS:OPP_ADJ_MIN_MAPS,eventTier:eventTier,oaDay:oaDay,oppFactor:oppFactor,oaPlayerMaps:oaPlayerMaps,matchTier:matchTier,oppAdjust:oppAdjust,VERSION:VERSION,PROJ_SHRINK:PROJ_SHRINK,v1Result:v1Result,TEAM_ALIASES:TEAM_ALIASES,CALIB:CALIB,GRADE_SCALE:GRADE_SCALE,FIT_CUTOFF:FIT_CUTOFF,PLAY_GRADES:PLAY_GRADES,CAP_LETTER:CAP_LETTER,tn:tn,teq:teq,norm:norm,breakEven:breakEven,americanBe:americanBe,nbProbs:nbProbs,lineMean:lineMean,erfAs:erfAs,normCdf:normCdf,laplaceCdf:laplaceCdf,residualProbs:residualProbs,letterFromEdge:letterFromEdge,calibOf:calibOf,applyGradeCap:applyGradeCap,capReasons:capReasons,
  build:build,decodePlayers:decodePlayers,hitrates:hitrates,isBait:isBait,prepStrength:prepStrength,pRank:pRank,pwin:pwin,mapRounds:mapRounds,series:series,map1Combos:map1Combos,isMap1Period:isMap1Period,elo:elo,project:project,v1Project:v1Project,v1ProjectParts:v1ProjectParts,matchEv:matchEv,normMap:normMap,confirmedMaps:confirmedMaps,mapBlend:mapBlend,vetoWeights:vetoWeights,filters:filters,finish:finish,grade:grade,gradeCombo:gradeCombo,shadowDaily:shadowDaily};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.GPModel=api;
 })(typeof window!=='undefined'?window:this);

@@ -135,6 +135,12 @@ OPP_ADJ_W = {"T1": 1.0, "T2": 1.5, "T3": 1.5}
 OPP_ADJ_W_UNKNOWN = 0.0
 OPP_ADJ_PRIOR = {"kills": 150.0, "hs": 75.0}
 OPP_ADJ_MIN_MAPS = 10
+# Per-stat switch on the defense adjustment (multiplies the tier weight). Dec 2026 backtest: kills defense about even,
+# headshot defense cost about 2.5 points of hit rate (headshot rate is mostly the shooter), so HS is off. Same in model.js.
+OPP_ADJ_STAT = {"kills": 1.0, "hs": 0.0}
+# Team strength: proj *= 1 + TEAM_STR[stat] * (2 * pwin - 1), pwin = the player's team's chance to win (Elo + rank, pwin()).
+# Set by tune_daily.py only when it beats the live grader on recent days it did not train on; 0 = off. Same in model.js.
+TEAM_STR = {"kills": 0.00, "hs": 0.00}
 OPP_ADJ_UTC_OFFSET_H = -6
 
 
@@ -1643,7 +1649,7 @@ class Grader:
         if tier == "auto":
             tier = self.match_tier(team, opp, start)
         out["tier"] = tier
-        w = OPP_ADJ_W.get(tier, OPP_ADJ_W_UNKNOWN) if tier else OPP_ADJ_W_UNKNOWN
+        w = (OPP_ADJ_W.get(tier, OPP_ADJ_W_UNKNOWN) if tier else OPP_ADJ_W_UNKNOWN) * OPP_ADJ_STAT.get(st, 1.0)
         out["w"] = w
         if not w:
             return out
@@ -1656,7 +1662,7 @@ class Grader:
         return out
 
     def grade(self, p, st, line, opp, team=None, book=None, odds=None, before="9999", period=None, ev=None, maps=None, shrink=None,
-              start=None, name=None, tier="auto", opp_adj=True):
+              start=None, name=None, tier="auto", opp_adj=True, team_str=None):
         if line is None or (isinstance(line, float) and math.isnan(line)):
             return None
         if maps is None:
@@ -1671,10 +1677,20 @@ class Grader:
             det = dict(det)
             det["proj_unadj"] = det["proj"]
             det["proj"] = det["proj"] * oa["mult"]
+        ts = TEAM_STR.get(st, 0.0) if team_str is None else float(team_str)
+        tsd = None
+        if ts and opp and (team or p.get("team")):
+            pw = self.pwin(team or p.get("team"), opp, before)
+            tsd = {"k": ts, "pwin": round(pw, 4), "mult": round(1 + ts * (2 * pw - 1), 6)}
+            det = dict(det)
+            det.setdefault("proj_unadj", det["proj"])
+            det["proj"] = det["proj"] * (1 + ts * (2 * pw - 1))
         r = self._v1_result(det["proj"], float(line), st, book, odds, reasons, period=period,
                             shrink=PROJ_SHRINK if shrink is None else shrink)
         if not r:
             return None
+        if tsd:
+            r["team_str"] = tsd
         r["v1"] = det
         r["period"] = period_of(period)
         if oa:

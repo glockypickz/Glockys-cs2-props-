@@ -54,6 +54,7 @@ jobs:
             if [ -f lines.json ]; then git add lines.json; fi
             if [ -f lines_history.json ]; then git add lines_history.json; fi
             if [ -f pregame.json ]; then git add pregame.json; fi
+            if [ -f opp_lines.json ]; then git add opp_lines.json; fi
             if [ -f player_photos.json ]; then git add player_photos.json; fi
             if [ -f cito_odds.json ]; then git add cito_odds.json; fi
             if [ -f players_cito.json ]; then git add players_cito.json; fi

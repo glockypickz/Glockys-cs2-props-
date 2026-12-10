@@ -464,6 +464,7 @@ function tuneCard(){if(!TUNE||!HIST)return '';var t=TUNE,d=t.decision||{},y=t.ye
  var h='<div class="card" style="margin-top:12px"><h2>Daily grader check</h2><div class="muted">Runs every 12 hours (about 4:47 AM and 4:47 PM Central): works out why the picks settled since the last check won or lost, then retunes the live projection cut from the last '+((t.rule||{}).window_days||21)+' days of results (newer days count more, at most '+Math.round(100*((t.rule||{}).max_step||.02))+' points per check). Updated '+esc(fmt(t.updated))+'.</div>';
  h+='<div class="stats"><div class="st"><b>'+(rc.w!=null?rc.w+'-'+rc.l:'–')+'</b><span>'+(y.since?'Settled since '+esc(fmt(y.since)):esc(dayLabel(y.day||'')))+(rc.pct!=null?' · '+rc.pct+'%':'')+'</span></div><div class="st"><b>'+(d.to!=null?pct(d.to):'–')+'</b><span>Projection cut now'+(d.changed?' (was '+pct(d.from)+')':'')+'</span></div><div class="st"><b>'+(d.best!=null?pct(d.best):'–')+'</b><span>Best cut, last '+(d.window_days||21)+' days'+(d.best_hit!=null?' ('+d.best_hit+'%)':'')+'</span></div></div>';
  h+='<div class="muted" style="margin-bottom:6px">'+esc(d.why||'')+'</div>';
+ var ts=t.team_strength;if(ts&&ts.to){var tv=function(v){return v?'on ('+v.toFixed(2)+')':'off'};h+='<div class="item"><div><b>Team strength</b> <span class="muted">favorites up, underdogs down · checked on the last '+(ts.hold_days||4)+' days it did not train on</span><div class="muted" style="margin-top:4px">'+esc(ts.why||'')+'</div></div><div><span class="pill">Kills '+tv(ts.to.kills)+'</span> <span class="pill">HS '+tv(ts.to.hs)+'</span></div></div>'}
  if(y.notes&&y.notes.length)h+='<h2 style="margin-top:8px">What happened</h2>'+y.notes.map(function(n){return '<div class="item"><div>'+esc(n)+'</div></div>'}).join('');
  var inner=tbl('Over / Under',y.side)+tbl('Series length',y.length)+tbl('Blowouts',y.blowout)+tbl('Stat',y.stat)+tbl('LAN / online',y.ev)+tbl('Grade',y.grade)+tbl('Matches',y.match)+tbl('Worst teams',y.team);
  if(y.misses&&y.misses.length)inner+='<h2 style="margin-top:12px">Biggest misses</h2>'+y.misses.map(function(m){return '<div class="item"><div><b>'+esc(m.player)+'</b> <span class="muted">'+esc(m.team)+' vs '+esc(m.opp)+' · '+esc(m.stat)+' · '+esc(m.pick)+' '+m.line+' · got '+m.act+' · proj '+m.proj+(m.rounds?' · '+m.rounds+' rounds':'')+'</span></div><div><span class="pill u">'+esc(m.grade||'')+'</span></div></div>'}).join('');
@@ -762,7 +763,55 @@ function pdDash(g,o){o=o||{};var combo=isCombo(g.player),p=combo?null:find(g.pla
   row('Season',sAvg!=null?sAvg.toFixed(1):'–',season.length?'avg · '+season.filter(function(c){return pdHit(c[g.stat],g)}).length+'/'+season.length+' '+side:'',sAvg==null?'':pdHit(sAvg,g)?'g':'r')+'</table></div>';
  var t2='';if(sp){t2='<div class="pd-box"><div class="pd-k">By match result'+(winp!=null?' · '+esc(g.team)+' '+Math.round(winp*100)+'% to win':'')+'</div><table class="pd-t">'+sp.map(function(r){return row(esc(r.k),r.n?r.hit+' of '+r.n+' '+side:'–',r.avg!=null?'avg '+r.avg.toFixed(1):'',r.n?(r.hit/r.n>0.5?'g':'r'):'')}).join('')+
   (fm&&fm.rating!=null?row('Rating (0–10), last 10',fm.rating.toFixed(2),fm.maps+' maps',''):'')+(fm&&fm.fk!=null?row('Opening kills / map',fm.fk.toFixed(1),'last 10',''):'')+(role?row('Role',esc(role),'',''):'')+'</table></div>'}
- return '<div class="pd">'+top+board+tiles+pdChart(g)+'<div class="pd-two">'+t1+t2+'</div>'+(g.reasons&&g.reasons.length?'<div class="warn">⚑ '+esc(g.reasons.join('; '))+'</div>':'')+blowPropLine(g,{start:start})+'</div>'}
+ return '<div class="pd">'+top+board+tiles+pdChart(g)+'<div class="pd-two">'+t1+t2+'</div>'+pdOpp(Object.assign({start:start},g))+pdDef(g)+(g.reasons&&g.reasons.length?'<div class="warn">⚑ '+esc(g.reasons.join('; '))+'</div>':'')+blowPropLine(g,{start:start})+'</div>'}
+// ---- Grade screen: "Other players vs <opponent>" (opp_lines.json, written by fetch_lines.py: settled lines + results, no grades)
+// and "Defense rankings" (players.json logs). Display only: the backtest (3,936 picks) found other players' over/under vs an
+// opponent does not predict the next pick, so neither panel feeds the grade.
+var OPPL=null,OPPW={},OPPWN=0,OPPF={role:0,win:0},DEFC=null,DEFN=-1;
+function oppLinesLoad(){getJSON('opp_lines.json').then(function(d){OPPL=d||{rows:[]};oppFill()}).catch(function(){OPPL={rows:[]};oppFill()})}
+function oppFill(){document.querySelectorAll('.opl-wait').forEach(function(el){var g=OPPW[el.getAttribute('data-k')];if(g)el.outerHTML=pdOpp(g)})}
+function pdMapRes(player,team,opp,day){var p=find(player,team);if(!p||!p.logs)return '';var t0=new Date(day+'T12:00:00Z').getTime();
+ var ls=p.logs.filter(function(l){return teq(l.opp,opp)&&l.rw!=null&&l.rd&&Math.abs(new Date(String(l.date).slice(0,10)+'T12:00:00Z').getTime()-t0)<=1.5*864e5&&(l.n===1||l.n===2)}).sort(function(a,b){return a.n-b.n});
+ return ls.map(function(l){var w=l.rw*2>l.rd;return '<span class="opl-m '+(w?'w':'l')+'">'+(w?'W':'L')+' '+l.rw+'-'+(l.rd-l.rw)+'</span>'}).join('')}
+function pdOpp(g){if(!g||!g.opp||isCombo(g.player))return '';
+ if(!OPPL){var k='o'+(++OPPWN);OPPW[k]=g;return '<div class="opl-wait" data-k="'+k+'"></div>'}
+ var st=g.stat==='hs'?'h':'k',per=g.period==='Map 1'?'1':'2',me=rkey(g.player),myRole=roleFor(g),myR=myRole?myRole.split('/')[0].trim():null;
+ var mw=g.team?eloWinp(g.team,g.opp,g.start||''):null;
+ var all=(OPPL.rows||[]).filter(function(r){return r[4]===st&&r[5]===per&&teq(r[3],g.opp)&&rkey(r[1])!==me&&r[6]>0});
+ if(!all.length)return '';
+ var rs=all.filter(function(r){if(OPPF.role&&myR){var ro=roleFor({player:r[1],team:r[2]});if(!ro||ro.split('/')[0].trim()!==myR)return false}
+  if(OPPF.win&&mw!=null){if(r[8]==null||Math.abs(r[8]-mw)>0.12)return false}return true});
+ var k='o'+(++OPPWN);OPPW[k]=g;
+ var chip=function(f,on,lab,dis){return '<button type="button" class="fchip'+(on?' on':'')+'" data-act="oplf" data-f="'+f+'" data-k="'+k+'"'+(dis?' disabled':'')+'>'+lab+'</button>'};
+ var h='<div class="pd-box opl" data-k="'+k+'"><div class="pd-ch"><span class="pd-k">Other players vs '+esc(g.opp)+'</span><span class="pd-note">last '+(OPPL.days||120)+' days · '+(st==='h'?'headshots':'kills')+' · '+(per==='1'?'Map 1':'Maps 1-2')+'</span></div>'+
+  '<div class="fchips opl-f">'+chip('role',!OPPF.role,'Any role')+chip('role',OPPF.role,myR?'Same role ('+esc(myR)+')':'Same role',!myR)+chip('win',!OPPF.win,'Any win %')+chip('win',OPPF.win,mw!=null?'Similar win % ('+Math.round(mw*100)+'%)':'Similar win %',mw==null)+'</div>';
+ if(!rs.length)return h+'<div class="muted">No settled lines vs '+esc(g.opp)+' with these filters.</div></div>';
+ var ov=rs.filter(function(r){return r[7]>r[6]}).length,pu=rs.filter(function(r){return r[7]===r[6]}).length,dif=rs.map(function(r){return r[7]-r[6]}),pct=rs.map(function(r){return (r[7]-r[6])/r[6]});
+ var ad=mean(dif),ap=mean(pct),today=cday();
+ h+='<div class="opl-sum"><div class="opl-s"><b class="'+(ov*2>rs.length?'g':ov*2<rs.length-pu?'r':'')+'">'+ov+' of '+rs.length+'</b><span>went over their line'+(pu?' · '+pu+' push':'')+'</span></div><div class="opl-s"><b class="'+(ad>0?'g':ad<0?'r':'')+'">'+(ad>0?'+':'')+ad.toFixed(1)+'</b><span>avg vs line ('+(ap>0?'+':'')+Math.round(ap*100)+'%)</span></div></div>';
+ h+='<div class="opl-strip"><i class="z"></i>'+pct.map(function(x){var c=Math.max(-0.8,Math.min(0.8,x));return '<i class="d '+(x>0?'o':x<0?'u':'p')+'" style="left:'+(50+c/0.8*50).toFixed(1)+'%"></i>'}).join('')+'<span class="l">-80%</span><span class="m">line</span><span class="r">+80%</span></div>';
+ h+='<div class="opl-rows">'+rs.slice(0,12).map(function(r){var d=r[7]-r[6],p=d/r[6],ago=Math.round((new Date(today+'T12:00:00Z')-new Date(r[0]+'T12:00:00Z'))/864e5),w=Math.min(50,Math.abs(p)/0.8*50);
+  return '<div class="opl-r"><div class="opl-n"><b>'+esc(r[1])+'</b><span>'+esc(r[2])+' · '+(ago<=0?'today':ago+'d ago')+(r[8]!=null?' · '+Math.round(r[8]*100)+'% win':'')+'</span><span class="opl-ms">'+pdMapRes(r[1],r[2],r[3],r[0])+'</span></div>'+
+  '<div class="opl-v"><b class="'+(d>0?'g':d<0?'r':'')+'">'+r[7]+' <small>vs '+r[6]+'</small></b><div class="opl-bar"><i class="z"></i><i class="b '+(d>0?'o':'u')+'" style="'+(d>=0?'left:50%':'right:50%')+';width:'+w.toFixed(1)+'%"></i></div></div></div>'}).join('')+'</div>';
+ if(rs.length>12)h+='<div class="muted">Latest 12 of '+rs.length+' shown.</div>';
+ return h+'<div class="muted">Each player vs their own line against '+esc(g.opp)+'. For context only: in our backtest this does not predict the next prop, so it is not part of the grade.</div></div>'}
+function defTable(){if(DEFC&&DEFN===DB.length)return DEFC;var lo=addDays(cday(),-120),pl={},T={};
+ DB.forEach(function(p){var ls=(p.logs||[]).filter(function(l){return String(l.date).slice(0,10)>=lo&&l.rd&&l.kills!=null&&l.opp});if(ls.length<8)return;
+  var s={k:0,h:0,d:0,a:0,n:0};ls.forEach(function(l){s.k+=+l.kills;s.h+=+(l.hs||0);s.d+=+(l.d||0);s.a+=+(l.a||0);s.n++});
+  ls.forEach(function(l){var t=tn(l.opp);if(!t)return;var x=T[t]=T[t]||{name:l.opp,maps:{},o:{k:0,h:0,d:0,a:0},e:{k:0,h:0,d:0,a:0},n:0};x.maps[l.mid+'-'+l.n]=1;x.n++;
+   x.o.k+=+l.kills;x.o.h+=+(l.hs||0);x.o.d+=+(l.d||0);x.o.a+=+(l.a||0);x.e.k+=s.k/s.n;x.e.h+=s.h/s.n;x.e.d+=s.d/s.n;x.e.a+=s.a/s.n})});
+ var teams=Object.keys(T).filter(function(t){return Object.keys(T[t].maps).length>=10}),R={};
+ ['k','h','d','a'].forEach(function(s){var arr=teams.map(function(t){var x=T[t];return [t,x.e[s]?x.o[s]/x.e[s]:1]});arr.sort(function(a,b){return s==='d'?b[1]-a[1]:a[1]-b[1]});arr.forEach(function(a,i){(R[a[0]]=R[a[0]]||{})[s]=i+1})});
+ DEFC={T:T,R:R,n:teams.length};DEFN=DB.length;return DEFC}
+function pdDef(g){if(!g||!g.opp||!DB.length)return '';var D=defTable(),t=tn(g.opp),x=D.T[t];if(!x||!D.R[t])return '';var nm=Object.keys(x.maps).length;
+ var lab=function(s,r){var tough=s==='d'?r>=1.03:r<=0.97,soft=s==='d'?r<=0.97:r>=1.03;return tough?['TOUGH','r']:soft?['SOFT','g']:['NEUTRAL','']};
+ var names={k:'Kills',h:'Headshots',d:'Deaths',a:'Assists'},ord=g.stat==='hs'?['h','k','d','a']:['k','h','d','a'];
+ var ord1=function(n){var s=['th','st','nd','rd'],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0])};
+ return '<div class="pd-box def"><div class="pd-ch"><span class="pd-k">Defense rankings · '+esc(g.opp)+'</span><span class="pd-note">last 120 days · '+nm+' maps · per player per map</span></div><div class="def-g">'+
+  ord.map(function(s){var o=x.o[s]/x.n,e=x.e[s]/x.n,r=e?x.o[s]/x.e[s]:1,L=lab(s,r),w=Math.min(50,Math.abs(r-1)/0.15*50);
+   return '<div class="def-c'+(s===(g.stat==='hs'?'h':'k')?' on':'')+'"><div class="def-t"><span>'+names[s]+'</span><b class="def-l '+L[1]+'">'+L[0]+'</b></div><div class="def-v"><b>'+o.toFixed(1)+'</b> <small>vs '+e.toFixed(1)+' avg</small></div>'+
+   '<div class="opl-bar"><i class="z"></i><i class="b '+(r>=1?'o':'u')+'" style="'+(r>=1?'left:50%':'right:50%')+';width:'+w.toFixed(1)+'%"></i></div><div class="def-r">'+ord1(D.R[t][s])+' of '+D.n+' · '+(r>=1?'+':'')+Math.round((r-1)*100)+'% vs their usual</div></div>'}).join('')+
+  '</div><div class="muted">What players average against '+esc(g.opp)+' compared with their own average over the same 120 days. Rank 1 = toughest (fewest kills, headshots and assists allowed; most deaths caused). '+(g.stat==='hs'?'Headshot defense is shown for context; the grade no longer uses it (it did not help in December).':'Kills defense feeds the grade for tiered events.')+'</div></div>'}
 function gradeCard(g,o){o=o||{};var tab=sel.gtab||'insights';
  var head=pdDash(g,o);
  var tabs='<div class="gtabs" role="tablist">'+[['insights','Insights'],['grade','Breakdown'],['card','Card']].map(function(t){return '<button type="button" class="g'+(tab===t[0]?' on':'')+'" role="tab" aria-selected="'+(tab===t[0]?'true':'false')+'" data-act="gtab" data-tab="'+t[0]+'">'+t[1]+'</button>'}).join('')+'</div>';
@@ -1055,6 +1104,7 @@ document.addEventListener('click',function(e){var b=e.target.closest('[data-act]
  else if(a==='lday'){sel.ld=b.dataset.d;sel.lmore=1;render()}
  else if(a==='lbook'){sel.lb=b.dataset.b;sel.lmore=1;render()}
  else if(a==='lper'){sel.lp=b.dataset.p;sel.lmore=1;render()}else if(a==='lmore'){sel.lmore=(sel.lmore||1)+1;render()}else if(a==='rall'){sel.rall=!sel.rall;render()}else if(a==='pmore'){sel.pmore=(sel.pmore||1)+1;render()}
+ else if(a==='oplf'){var f=b.dataset.f;OPPF[f]=OPPF[f]?0:1;var box=b.closest('.opl'),gg=box&&OPPW[box.getAttribute('data-k')];if(gg)box.outerHTML=pdOpp(gg)}
  else if(a==='gtab'){sel.gtab=b.dataset.tab||'insights';var card=b.closest('.gresult');if(card){card.querySelectorAll('.gtabs [data-act="gtab"]').forEach(function(x){var on=x.dataset.tab===sel.gtab;x.classList.toggle('on',on);x.setAttribute('aria-selected',on?'true':'false')});card.querySelectorAll('.gview').forEach(function(x){x.classList.toggle('hide',x.getAttribute('data-gview')!==sel.gtab)})}else render()}
  else if(a==='rday'){sel.rd=b.dataset.d;render()}
  else if(a==='gamegrade'){openGP(b.dataset.i)}
@@ -1109,7 +1159,7 @@ var FEED_V=0;function applyFeeds(g,l,h,p){FEED_V++;
  if(h&&h.entries)HIST=h.entries;if(p&&p.entries)PREG=p.entries}
 function feeds(){return Promise.all([getJSON('games.json').catch(function(){return null}),getJSON('lines.json').catch(function(){return null}),getJSON('lines_history.json').catch(function(){return null}),HIST?Promise.resolve(null):getJSON('pregame.json').catch(function(){return null})])}
 function boot(){Promise.all([getJSON('players.json'),feeds(),getJSON('team_strength.json').catch(function(){return null}),getJSON('roles.json').catch(function(){return null})]).then(function(r){
- STRENGTH=r[2]||null;ROLES=(r[3]&&r[3].roles)||{};ROLES_N={};Object.keys(ROLES).forEach(function(k){ROLES_N[rkey(k)]=ROLES[k]});MCTX=null;r[0]=GPModel.decodePlayers(r[0])||{};DB=r[0].players||[];RANK=r[0].ranks||{};META.updated=r[0].updated||'';applyFeeds(r[1][0],r[1][1],r[1][2],r[1][3]);render();if(HIST)getJSON('tune_report.json').then(function(t){TUNE=t;if(tab==='dash')render()}).catch(function(){});
+ STRENGTH=r[2]||null;ROLES=(r[3]&&r[3].roles)||{};ROLES_N={};Object.keys(ROLES).forEach(function(k){ROLES_N[rkey(k)]=ROLES[k]});MCTX=null;r[0]=GPModel.decodePlayers(r[0])||{};DB=r[0].players||[];RANK=r[0].ranks||{};META.updated=r[0].updated||'';applyFeeds(r[1][0],r[1][1],r[1][2],r[1][3]);render();oppLinesLoad();if(HIST)getJSON('tune_report.json').then(function(t){TUNE=t;if(tab==='dash')render()}).catch(function(){});
  }).catch(function(){$('main').innerHTML='<div class="card"><div class="warn">Could not load players.json. Open this from the hosted site.</div></div>';nav()})}
 setInterval(function(){if(document.hidden||!DB.length)return;var ae=document.activeElement;if(ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName))return;if(['games','lines','dash'].indexOf(tab)<0)return;
  feeds().then(function(r){applyFeeds(r[0],r[1],r[2],r[3]);if(!document.getElementById('imgov'))render();if(tab==='games')pollLive(true)})},60000);

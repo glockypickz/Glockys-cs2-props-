@@ -28,7 +28,7 @@ jobs:
       - run: python tune_daily.py
       - name: Tests (grader parity and shrink)
         run: |
-          python -m pytest -q tests/test_proj_shrink.py tests/test_calib.py tests/test_map_blend.py tests/test_settle_bo1.py
+          python -m pytest -q tests/test_team_str.py tests/test_proj_shrink.py tests/test_calib.py tests/test_map_blend.py tests/test_settle_bo1.py
           node tests/test_proj_shrink_js.js
       - name: Commit
         run: |

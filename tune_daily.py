@@ -11,12 +11,20 @@
    When it changes, grader.py and model.js get the new value (they must match) and fetch_lines.REGRADE_TAG becomes
    "tune-<value>", so every prop that has not started is regraded once at the next hourly lines run. Started and
    settled picks are never touched. Replay Nov 28 - Dec 10 2026 (4,814 settled picks): 51.3% vs 49.6% live.
+3. Team strength (grader.TEAM_STR = model.js TEAM_STR): projection * (1 + t * (2 * win chance - 1)) per stat, win chance
+   from grader.pwin (Elo + rank). Fitted on the window minus the last HOLD days, then checked on those HOLD days it never
+   saw. It moves toward the fitted value (at most TS_STEP per check) only when that beats the current value on the
+   held-out days by TS_MARGIN with at least TS_MIN_HOLD picks, and steps back toward 0 when 0 does better there. 0 = off.
+   Replay Nov 29 - Dec 10 2026: no gain (51.4% vs 51.6%), so it starts off and turns on only if results say so.
 Run with --dry-run to print the report and decision without writing anything.
 """
 import datetime, json, re, sys
 from collections import defaultdict
 
 WINDOW, HALF_LIFE, MIN_PICKS, MARGIN, STEP, LO, HI = 21, 7.0, 600, 0.005, 0.02, 0.90, 1.00   # range: grader tests pass across it
+HOLD, TS_STEP, TS_MARGIN, TS_MIN_HOLD, TS_MAX = 4, 0.03, 0.01, 150, 0.15
+TSG = [round(0.03 * i, 2) for i in range(int(round(TS_MAX / 0.03)) + 1)]
+TS_SRC = {"grader.py": r'^(TEAM_STR = )(\{[^}]*\})', "model.js": r'^(var TEAM_STR=)(\{[^}]*\})(;)'}
 KS = [round(LO + 0.01 * i, 2) for i in range(int(round((HI - LO) / 0.01)) + 1)]
 CT = datetime.timezone(datetime.timedelta(hours=-6))   # Central, fixed UTC-6 (same as the site's Track Record)
 SRC = {"grader.py": r"^(PROJ_SHRINK = )([0-9.]+)", "model.js": r"^(var PROJ_SHRINK=)([0-9.]+)(;)"}
@@ -87,6 +95,93 @@ def decide(rows, today, cur):
     d["why"] = "best cut %d%% would hit %.1f%% vs %.1f%% now (last %d days, %d picks): moving %d%% -> %d%%" % (
         round(100 * (1 - best)), 100 * sm[best], 100 * sm[curk], WINDOW, len(win), round(100 * (1 - cur)), round(100 * (1 - new)))
     return d
+
+
+def current_ts():
+    m = re.search(TS_SRC["grader.py"], open("grader.py", encoding="utf-8").read(), re.M)
+    return {k: float(v) for k, v in json.loads(m.group(2)).items()}
+
+
+def add_pwin(rows, gr):
+    """Win chance of the pick's own team (grader.pwin, as the live grade sees it) and the projection before team strength."""
+    for x in rows:
+        e = x["e"]
+        x["st"] = "hs" if "head" in str(e.get("stat", "")).lower() else "kills"
+        x["pw"] = None
+        if gr is None or "+" in e.get("player", "") or not e.get("team") or not e.get("opponent"):
+            continue
+        try:
+            x["pw"] = gr.pwin(e["team"], e["opponent"], str(e["start"])[:10])
+        except Exception:
+            continue
+        ts = x["lk"].get("team_str") or {}
+        x["base"] = x["raw"] / float(ts.get("mult") or 1.0)
+
+
+def decide_ts(rows, today, k, cur):
+    """Per stat: fit t on the window minus the last HOLD days, check on those HOLD days. See the module docstring."""
+    out = {"hold_days": HOLD, "from": dict(cur), "to": dict(cur), "changed": False, "stats": {}}
+    lo = today - datetime.timedelta(days=WINDOW)
+    cut = today - datetime.timedelta(days=HOLD)
+    def hit(x, t):
+        return (x["act"] > x["line"]) == (x["base"] * k * (1 + t * (2 * x["pw"] - 1)) > x["line"])
+    whys = []
+    for st in ("kills", "hs"):
+        rs = [x for x in rows if x.get("pw") is not None and x["st"] == st and lo <= x["day"] <= today]
+        tr = [x for x in rs if x["day"] <= cut]
+        ho = [x for x in rs if x["day"] > cut]
+        c = cur.get(st, 0.0)
+        info = {"train": len(tr), "held_out": len(ho), "from": c, "to": c}
+        out["stats"][st] = info
+        if len(tr) < MIN_PICKS // 2 or not ho:
+            info["why"] = "not enough picks"
+            whys.append("%s: not enough picks" % st)
+            continue
+        def tscore(t):
+            w = h = 0.0
+            for x in tr:
+                wt = 0.5 ** ((cut - x["day"]).days / HALF_LIFE)
+                w += wt
+                h += wt * hit(x, t)
+            return h / w
+        sc = {t: tscore(t) for t in TSG}
+        best = max(TSG, key=lambda t: (sc[t], -abs(t - c)))
+        hh = lambda t: sum(hit(x, t) for x in ho) / len(ho)
+        hb, hc, h0 = hh(best), hh(c), hh(0.0)
+        info.update(best=best, held_hit_best=round(100 * hb, 1), held_hit_now=round(100 * hc, 1), held_hit_off=round(100 * h0, 1))
+        new = c
+        if best != c and len(ho) >= TS_MIN_HOLD and hb - hc >= TS_MARGIN:
+            new = round(c + max(-TS_STEP, min(TS_STEP, best - c)), 2)
+            info["why"] = "fitted %.2f beat %.2f on the last %d days it did not train on (%.1f%% vs %.1f%%, %d picks)" % (best, c, HOLD, 100 * hb, 100 * hc, len(ho))
+        elif c > 0 and h0 - hc >= TS_MARGIN / 2:
+            new = round(max(0.0, c - TS_STEP), 2)
+            info["why"] = "off did better than %.2f on the last %d days (%.1f%% vs %.1f%%): stepping down" % (c, HOLD, 100 * h0, 100 * hc)
+        else:
+            info["why"] = "no clear gain on the last %d days (fitted %.2f: %.1f%%, now %.2f: %.1f%%, %d picks): no change" % (HOLD, best, 100 * hb, c, 100 * hc, len(ho))
+        info["to"] = new
+        out["to"][st] = new
+        whys.append("%s: %s" % ("Kills" if st == "kills" else "Headshots", info["why"]))
+    out["changed"] = out["to"] != out["from"]
+    out["why"] = "; ".join(whys)
+    return out
+
+
+def write_ts(ts):
+    txt = '{"kills": %.2f, "hs": %.2f}' % (ts["kills"], ts["hs"])
+    for f, pat in TS_SRC.items():
+        s = open(f, encoding="utf-8").read()
+        s2, n = re.subn(pat, lambda m: m.group(1) + txt + (m.group(3) if m.lastindex >= 3 else ""), s, count=1, flags=re.M)
+        assert n == 1, f
+        open(f, "w", encoding="utf-8").write(s2)
+
+
+def write_tag(k, ts):
+    tag = "tune-%.2f-t%.2f-%.2f" % (k, ts["kills"], ts["hs"])
+    s = open("fetch_lines.py", encoding="utf-8").read()
+    s2, n = re.subn(r'^REGRADE_TAG = "[^"]*"', 'REGRADE_TAG = "%s"' % tag, s, count=1, flags=re.M)
+    assert n == 1
+    open("fetch_lines.py", "w", encoding="utf-8").write(s2)
+    return tag
 
 
 def series_rounds(players):
@@ -223,6 +318,14 @@ def main(argv):
         dec.update(to=v, changed=v != cur, why="Set by hand to %d%% after reviewing the last day's losses. The daily rule alone would have moved to %d%% today (it moves at most %d points a day); the best cut over the last %d days is %s." % (
             round(100 * (1 - v)), round(100 * (1 - rule_to)), round(100 * STEP), WINDOW,
             "%d%% (%.1f%% vs %.1f%% at the old cut)" % (round(100 * (1 - dec["best"])), dec["best_hit"], dec["cur_hit"]) if dec.get("best") is not None else "not known yet"))
+    gr = None
+    try:
+        d = grader.load_players("players.json")
+        gr = grader.Grader(d.get("players", []), d.get("ranks") or {}, strength=grader.load_strength())
+    except Exception as ex:
+        print("grader not built, team strength not checked:", ex)
+    add_pwin(rows, gr)
+    tsd = decide_ts(rows, today, dec["to"], current_ts())
     try:
         old = json.load(open("tune_report.json", encoding="utf-8"))
     except Exception:
@@ -234,15 +337,21 @@ def main(argv):
     rep = report(rows, since, now, players)
     histlog = old.get("history", [])   # one entry per check (two a day)
     entry = {"date": today.isoformat(), "at": now.isoformat(timespec="minutes"), "from": dec["from"], "to": dec["to"], "changed": dec["changed"], "picks": dec["picks"],
-             "why": dec["why"], "yesterday": rep.get("record"), "manual": "--set" in argv}
+             "why": dec["why"], "yesterday": rep.get("record"), "manual": "--set" in argv,
+             "ts_from": tsd["from"], "ts_to": tsd["to"], "ts_why": tsd["why"]}
     out = {"updated": now.isoformat(timespec="seconds"), "model": grader.MODEL_VERSION, "rule": {
         "window_days": WINDOW, "half_life_days": HALF_LIFE, "min_picks": MIN_PICKS, "margin_pts": 100 * MARGIN,
-        "max_step": STEP, "range": [LO, HI]}, "decision": dec, "yesterday": rep, "history": ([entry] + histlog)[:120]}
+        "max_step": STEP, "range": [LO, HI]}, "decision": dec, "team_strength": tsd, "yesterday": rep, "history": ([entry] + histlog)[:120]}
+    print(json.dumps({"team_strength": tsd}, indent=1))
     print(json.dumps({"decision": {k: v for k, v in dec.items() if k != "table"}, "notes": rep.get("notes"), "record": rep.get("record")}, indent=1))
     if dry:
         return
     if dec["changed"]:
-        out["decision"]["regrade_tag"] = write_value(dec["to"])
+        write_value(dec["to"])
+    if tsd["changed"]:
+        write_ts(tsd["to"])
+    if dec["changed"] or tsd["changed"]:
+        out["decision"]["regrade_tag"] = write_tag(dec["to"], tsd["to"])
     json.dump(out, open("tune_report.json", "w", encoding="utf-8"), indent=1)
 
 

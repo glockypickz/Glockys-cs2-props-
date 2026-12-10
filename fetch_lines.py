@@ -223,7 +223,7 @@ def try_lock(gr, e, now, t0):
     _lock(gr, e, now)
 
 
-REGRADE_TAG = "tune-0.97"   # bump to regrade every not-yet-started prop once more (the grader changed); started props are never touched
+REGRADE_TAG = "tune-0.97-t0.00-0.00-hs0"   # bump to regrade every not-yet-started prop once more (the grader changed); started props are never touched
 # shrink-1 (was h2h-2): grader.PROJ_SHRINK added, so every saved lock whose match has not started is regraded once with it.
 
 
@@ -405,6 +405,10 @@ def update_history(lines, now_iso):
         write_pregame(keep, now)
     except Exception as ex:
         print("pregame.json not written:", ex)
+    try:
+        write_opp_lines(keep, now)
+    except Exception as ex:
+        print("opp_lines.json not written:", ex)
 
 
 PREGAME_FILE = "pregame.json"
@@ -433,6 +437,46 @@ def write_pregame(entries, now):
     json.dump({"updated": now.isoformat(timespec="seconds"), "entries": out}, open(PREGAME_FILE, "w", encoding="utf-8"),
               separators=(",", ":"), ensure_ascii=False)
     print(PREGAME_FILE + ":", len(out), "started props")
+
+
+OPP_LINES_FILE = "opp_lines.json"
+OPP_LINES_DAYS = 120
+
+
+def write_opp_lines(entries, now):
+    """Public, for the grade screen's "Other players vs <opponent>" panel: settled single-player props from the last
+    OPP_LINES_DAYS days, one row per player/match/stat/period (the pre-game line, PrizePicks first): the line and the
+    result only, no grades or picks (the Track Record stays admin-only). Row: [day, player, team, opponent, stat k/h,
+    period 1 (Map 1) / 2 (Maps 1-2), line, result, team win chance from the match odds or null]."""
+    if now is None:
+        return
+    lo = (now - datetime.timedelta(days=OPP_LINES_DAYS)).isoformat()
+    seen = {}
+    for e in entries:
+        r = e.get("result")
+        if "+" in e.get("player", "") or not isinstance(r, dict) or r.get("act") is None or r.get("outcome") == "void":
+            continue
+        if str(e.get("start", "")) < lo[:19]:
+            continue
+        lk = e.get("lock") or {}
+        st = "h" if "head" in str(e.get("stat", "")).lower() else "k"
+        per = "1" if str(e.get("period") or "").lower().startswith("map 1") else "2"
+        k = (e["player"].lower(), str(e.get("opponent", "")).lower(), str(e.get("start", ""))[:10], st, per)
+        if k in seen and seen[k][0] == "PrizePicks":
+            continue
+        mo = lk.get("mo") or {}
+        pw = None
+        try:
+            a, b = float(mo["p"][0]), float(mo["p"][1])
+            pw = round(a / (a + b), 3)
+        except Exception:
+            pass
+        seen[k] = (e.get("book"), [str(e["start"])[:10], e["player"], e.get("team", ""), e.get("opponent", ""), st, per,
+                                   lk.get("line", e.get("line")), r["act"], pw])
+    rows = sorted((v[1] for v in seen.values()), key=lambda x: x[0], reverse=True)
+    json.dump({"updated": now.isoformat(timespec="seconds"), "days": OPP_LINES_DAYS, "rows": rows},
+              open(OPP_LINES_FILE, "w", encoding="utf-8"), separators=(",", ":"), ensure_ascii=False)
+    print(OPP_LINES_FILE + ":", len(rows), "settled props")
 
 
 LINES_FILE = "lines.json"
