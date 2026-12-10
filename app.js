@@ -698,7 +698,7 @@ function pdDash(g,o){o=o||{};var combo=isCombo(g.player),p=combo?null:find(g.pla
   (g.opp?row('H2H vs '+esc(g.opp),hAvg!=null?hAvg.toFixed(1):'–',hh.length?'avg · '+hh.filter(function(c){return pdHit(c[g.stat],g)}).length+'/'+hh.length+' '+side:'no games',hAvg==null?'':pdHit(hAvg,g)?'g':'r'):'')+
   row('Season',sAvg!=null?sAvg.toFixed(1):'–',season.length?'avg · '+season.filter(function(c){return pdHit(c[g.stat],g)}).length+'/'+season.length+' '+side:'',sAvg==null?'':pdHit(sAvg,g)?'g':'r')+'</table></div>';
  var t2='';if(sp){t2='<div class="pd-box"><div class="pd-k">By match result'+(winp!=null?' · '+esc(g.team)+' '+Math.round(winp*100)+'% to win':'')+'</div><table class="pd-t">'+sp.map(function(r){return row(esc(r.k),r.n?r.hit+' of '+r.n+' '+side:'–',r.avg!=null?'avg '+r.avg.toFixed(1):'',r.n?(r.hit/r.n>0.5?'g':'r'):'')}).join('')+
-  (fm&&fm.rating!=null?row('Rating (0–10), last 10',fm.rating.toFixed(2),fm.maps+' maps',''):'')+(fm&&fm.fk!=null?row('Opening kills / map',fm.fk.toFixed(1),'last 10',''):'')+(role?row('Role',esc(role),'<a class="pd-src" href="https://csdailygame.com" target="_blank" rel="noopener">via CS Daily Game</a>',''):'')+'</table></div>'}
+  (fm&&fm.rating!=null?row('Rating (0–10), last 10',fm.rating.toFixed(2),fm.maps+' maps',''):'')+(fm&&fm.fk!=null?row('Opening kills / map',fm.fk.toFixed(1),'last 10',''):'')+(role?row('Role',esc(role),'',''):'')+'</table></div>'}
  return '<div class="pd">'+top+board+tiles+pdChart(g)+'<div class="pd-two">'+t1+t2+'</div>'+(g.reasons&&g.reasons.length?'<div class="warn">⚑ '+esc(g.reasons.join('; '))+'</div>':'')+blowPropLine(g,{start:start})+'</div>'}
 function gradeCard(g,o){o=o||{};var tab=sel.gtab||'insights';
  var head=pdDash(g,o);
