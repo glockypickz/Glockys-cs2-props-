@@ -37,5 +37,6 @@ jobs:
           git add tune_report.json grader.py model.js fetch_lines.py
           git diff --staged --quiet && exit 0
           git commit -m "Grader check and tune"
-          for i in 1 2 3 4; do git pull --rebase && git push && exit 0; sleep $((i*15)); done
+          git status --short
+          for i in 1 2 3 4; do git pull --rebase --autostash && git push && exit 0; sleep $((i*15)); done
           exit 1
