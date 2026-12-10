@@ -33,8 +33,9 @@ var MCTX=null,MCTXN=-1;
 function mctx(){if(!MCTX||MCTXN!==DB.length){MCTX=GPModel.build(DB,null,STRENGTH,RANK);MCTXN=DB.length}return MCTX} // STRENGTH = team_strength.json (Cito-derived), null if absent; RANK = players.json ordinal ranks for the v1 same-tier term
 function pc1(x){return x==null||isNaN(x)?'–':(x*100).toFixed(1)+'%'}
 var ROLES={},ROLES_N={};function rkey(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'')}
-function roleFor(g){if(!g||!g.player||!g.team||isCombo(g.player))return null;var k=rkey(g.player),r=ROLES_N[k];if(r&&r.r&&r.t&&teq(r.t,g.team))return r.r;
- var best=null;if(k.length>=4)Object.keys(ROLES_N).forEach(function(n){var x=ROLES_N[n];if(n.length<4||!x.r||!x.t||!teq(x.t,g.team))return;if(k.indexOf(n)>-1||n.indexOf(k)>-1)best=best?'':x.r});return best||null} // same team, one name inside the other (bo3.gg '1junior' vs board 'junior'); two candidates -> none // roles.json: CS Daily Game roles, used with permission. Display only, shown only when their team matches the prop's team.
+function roleFor(g){if(!g||!g.player||!g.team||isCombo(g.player))return null;var k=rkey(g.player),r=ROLES_N[k];if(r&&r.r&&r.t&&teq(r.t,g.team))return rshort(r.r);
+ var best=null;if(k.length>=4)Object.keys(ROLES_N).forEach(function(n){var x=ROLES_N[n];if(n.length<4||!x.r||!x.t||!teq(x.t,g.team))return;if(k.indexOf(n)>-1||n.indexOf(k)>-1)best=best?'':x.r});return best?rshort(best):null}
+function rshort(r){return String(r).replace(/In-game leader/g,'IGL')} // same team, one name inside the other (bo3.gg '1junior' vs board 'junior'); two candidates -> none // roles.json: CS Daily Game roles, used with permission. Display only, shown only when their team matches the prop's team.
 var STRENGTH=null,DB=[],RANK={},GAMES=[],LINES=[],LINES_FEED=null,HIST=null,META={updated:'',lines_at:'',games_at:'',games_iso:''};
 var TABS=[['dash','⌂','Home'],['games','▦','Games'],['lines','↗','Lines'],['grader','⚡','Grader'],['slip','◎','Slip'],['wins','★','Wins'],['players','☰','Players']];
 var tab='dash',slip=[],manual=[],sel={player:'',stat:'kills',line:'',opp:''};
