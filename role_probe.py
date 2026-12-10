@@ -53,6 +53,7 @@ async def show(s, label, path, params=None):
 
 
 async def main():
+    U.SEM = asyncio.Semaphore(1)  # update_data.py makes this in its own main(); one request at a time here
     async with aiohttp.ClientSession(headers=U.H) as s:
         for name in PLAYERS:
             d = await show(s, "player search " + name, "/players", {"page[limit]": 3, "filter[players.nickname][eq]": name})
