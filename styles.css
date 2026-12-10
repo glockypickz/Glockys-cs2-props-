@@ -459,7 +459,7 @@ input::placeholder,textarea::placeholder{color:#5f6a64}
 @container (min-width:760px){.pd-two{grid-template-columns:1fr 1fr}}
 /* player role chip (roles.json) */
 .pd-role{display:inline-block;margin:6px 0 0 6px;padding:3px 9px;border-radius:999px;border:1px solid rgba(0,255,102,.45);background:rgba(0,255,102,.08);color:var(--green);font:700 11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle}
-/* ---- Games › Scores (Sport Micro) */
+/* ---- Games tab: live-score list + Match Centre (our data) */
 .smk{background:rgba(10,14,10,.88);border:1px solid #00ff6633;border-radius:14px;padding:6px 12px 12px;box-shadow:inset 0 0 30px #00ff660a}
 .smk-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.smk-tabs::-webkit-scrollbar{display:none}
 .smk-tabs button{font:700 12px var(--mono);padding:7px 12px;border:1px solid var(--line);border-radius:99px;color:var(--silver);background:var(--card);white-space:nowrap;cursor:pointer}
@@ -481,13 +481,15 @@ input::placeholder,textarea::placeholder{color:#5f6a64}
 .smk-centre{border-top:1px dashed #00ff6633;padding:8px 12px 12px;background:#0a0c0a}
 .smk-mp{border-top:1px solid var(--line);padding:10px 0}.smk-mp:first-child{border-top:0}
 .smk-mph{display:flex;justify-content:space-between;gap:8px;font:700 12px var(--mono);color:var(--silver)}.smk-mph b{color:var(--muted)}.smk-mph em{font-style:normal}.smk-mph .w{color:var(--green)}
-.smk-strip{display:flex;gap:2px;margin-top:8px}.smk-strip i{flex:1;height:16px;border-radius:2px;background:#2a2f2a}
-.smk-strip i.h,.smk-leg i.h{background:var(--green);box-shadow:0 0 6px #00ff6688}.smk-strip i.a,.smk-leg i.a{background:#8b9297}
-.smk-leg{display:flex;flex-wrap:wrap;gap:12px;margin-top:4px;font:600 10.5px var(--mono);color:var(--muted)}.smk-leg span{display:flex;align-items:center;gap:5px}.smk-leg i{width:10px;height:10px;border-radius:2px}
 .smk-bar{height:8px;background:#8b9297;border-radius:99px;margin-top:8px;overflow:hidden}.smk-bar i{display:block;height:100%;background:var(--green);box-shadow:0 0 8px #00ff6655}
-.smk-tbl{width:100%;border-collapse:collapse;font-size:13px}.smk-tbl th{font:700 10px var(--mono);letter-spacing:.12em;color:var(--muted);text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
-.smk-tbl td{padding:7px 4px;border-bottom:1px solid #ffffff0d;color:var(--silver)}.smk-tbl td:nth-child(3){font:800 13px var(--mono);color:#fff}.smk-tbl tr.out td{opacity:.55}.smk-tbl tr.hl td{background:#00ff660d}
-.smk-st{font:800 9.5px var(--mono);letter-spacing:.1em;padding:3px 7px;border-radius:99px;border:1px solid}.smk-st.adv{color:var(--green);border-color:#00ff6677}.smk-st.out{color:var(--red);border-color:#ff4d6d66}.smk-st.alive{color:var(--amber);border-color:#ffc53d66}
 .card .smk-maps{margin:6px 0 2px}
 @media(max-width:700px){.btns.gsubs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.btns.gsubs::-webkit-scrollbar{display:none}.btns.gsubs button{flex:none;white-space:nowrap}}
 @media(min-width:900px){.smk-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-items:start}.smk-grid .smk-row.open{grid-column:1/-1}}
+.smk-badges{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.smk-tier{font:800 10px var(--mono);letter-spacing:.08em;padding:3px 7px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}.smk-tier.lan{color:#7cb8ff;border-color:#3b82f666}
+.smk-day{font:800 13px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--green);margin:16px 2px 2px;text-shadow:var(--glow)}.smk-day:first-child{margin-top:8px}
+.smk-k{font:700 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:12px 0 6px}.smk-centre>.smk-k:first-child{margin-top:4px}
+.smk-mph b.w{color:var(--green)}
+.smk-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:420px){.smk-two{grid-template-columns:1fr}}
+.smk-roster{display:flex;flex-direction:column;gap:4px}.smk-roster span{font-size:13px;color:var(--silver)}.smk-roster em{font:700 10px var(--mono);font-style:normal;color:var(--green);margin-left:4px;text-transform:uppercase;letter-spacing:.06em}
+.smk-centre .stream,.smk-centre .cito{margin-top:10px}
