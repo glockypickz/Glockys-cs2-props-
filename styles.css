@@ -457,3 +457,6 @@ input::placeholder,textarea::placeholder{color:#5f6a64}
 .pd{container-type:inline-size}
 @container (min-width:860px){.pd-tiles{grid-template-columns:repeat(6,1fr)}}
 @container (min-width:760px){.pd-two{grid-template-columns:1fr 1fr}}
+/* player role (CS Daily Game, used with permission) */
+.pd-role{display:inline-block;margin:6px 0 0 6px;padding:3px 9px;border-radius:999px;border:1px solid rgba(0,255,102,.45);background:rgba(0,255,102,.08);color:var(--green);font:700 11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle}
+.pd-src{color:var(--muted);text-decoration:underline;text-underline-offset:2px}

@@ -32,6 +32,9 @@ function gradesIn(rows){var all=['A+','B','C','D','F','A+ (old)','B (old)','C (o
 var MCTX=null,MCTXN=-1;
 function mctx(){if(!MCTX||MCTXN!==DB.length){MCTX=GPModel.build(DB,null,STRENGTH,RANK);MCTXN=DB.length}return MCTX} // STRENGTH = team_strength.json (Cito-derived), null if absent; RANK = players.json ordinal ranks for the v1 same-tier term
 function pc1(x){return x==null||isNaN(x)?'–':(x*100).toFixed(1)+'%'}
+var ROLES={},ROLES_N={};function rkey(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'')}
+function roleFor(g){if(!g||!g.player||!g.team||isCombo(g.player))return null;var k=rkey(g.player),r=ROLES_N[k];if(r&&r.r&&r.t&&teq(r.t,g.team))return r.r;
+ var best=null;if(k.length>=4)Object.keys(ROLES_N).forEach(function(n){var x=ROLES_N[n];if(n.length<4||!x.r||!x.t||!teq(x.t,g.team))return;if(k.indexOf(n)>-1||n.indexOf(k)>-1)best=best?'':x.r});return best||null} // same team, one name inside the other (bo3.gg '1junior' vs board 'junior'); two candidates -> none // roles.json: CS Daily Game roles, used with permission. Display only, shown only when their team matches the prop's team.
 var STRENGTH=null,DB=[],RANK={},GAMES=[],LINES=[],LINES_FEED=null,HIST=null,META={updated:'',lines_at:'',games_at:'',games_iso:''};
 var TABS=[['dash','⌂','Home'],['games','▦','Games'],['lines','↗','Lines'],['grader','⚡','Grader'],['slip','◎','Slip'],['wins','★','Wins'],['players','☰','Players']];
 var tab='dash',slip=[],manual=[],sel={player:'',stat:'kills',line:'',opp:''};
@@ -675,9 +678,9 @@ function pdChart(g){var rows=(g.cs||[]).filter(function(c){return c[g.stat]!=nul
 function pdDash(g,o){o=o||{};var combo=isCombo(g.player),p=combo?null:find(g.player,g.team),side=pdSide(g),up=g.pick!=='UNDER',start=o.start||'';
  var gc=gclass(g.grade),gcol=gc===''?'g':gc===' mid'?'a':'r',season=pdSeason(g),h=g.hits||{},h2=h.h2h||[0,0],h2x=up?h2[0]:h2[1]-h2[0];
  var winp=g.opp?eloWinp(g.team,g.opp,start):null,sp=combo?null:pdSplits(g,p),fm=combo?null:pdForm(p,g),us=pdUsual(g);
- var photo=!combo&&window.GPCards&&GPCards.photoSrc?GPCards.photoSrc(g.player):null,logo=window.GPCards?GPCards.logoUrl(g.team):null,when=start?dayLabel(cday(start))+' '+ftime(start)+' CT':'';
+ var role=roleFor(g),photo=!combo&&window.GPCards&&GPCards.photoSrc?GPCards.photoSrc(g.player):null,logo=window.GPCards?GPCards.logoUrl(g.team):null,when=start?dayLabel(cday(start))+' '+ftime(start)+' CT':'';
  var top='<div class="pd-top"><div class="pd-who"><div class="pd-name">'+esc(g.player)+'</div><div class="pd-sub">'+esc(g.team)+(g.opp?' <span>vs</span> '+esc(g.opp):'')+(when?' · '+esc(when):'')+'</div>'+
-  '<div class="pd-pick '+(up?'o':'u')+'">'+(up?'▲ OVER':'▼ UNDER')+'</div><div class="pd-flags">'+baitBadge(g)+blowBadge(g,{start:start})+warnIcon(g,{start:start})+(g.lan?' <span class="pill lan">LAN data</span>':'')+'</div></div>'+
+  '<div class="pd-pick '+(up?'o':'u')+'">'+(up?'▲ OVER':'▼ UNDER')+'</div>'+(role?'<span class="pd-role">'+esc(role)+'</span>':'')+'<div class="pd-flags">'+baitBadge(g)+blowBadge(g,{start:start})+warnIcon(g,{start:start})+(g.lan?' <span class="pill lan">LAN data</span>':'')+'</div></div>'+
   '<div class="pd-lineb"><div class="pd-line">'+g.line+'</div><div class="pd-stat">'+esc(sname(g.stat,g.period)).replace(' ',' · ').toUpperCase()+'</div></div></div>';
  var board='<div class="pd-mid"><div class="pd-bk"><div class="pd-bkc">'+(photo?'<img src="'+esc(photo)+'" alt="">':logo?'<img class="lg" src="'+esc(logo)+'" alt="" crossorigin="anonymous" onerror="this.remove()">':'<div class="pd-ini">'+esc(String(g.player).slice(0,2).toUpperCase())+'</div>')+
   '<div class="pd-bkt">'+esc(g.team)+'</div><b>'+esc(g.player)+'</b><div class="pd-bkt">'+(g.opp?'vs '+esc(g.opp)+' · ':'')+esc(g.period||'Maps 1-2')+(when?' · '+esc(when):'')+'</div><div class="pd-bkl">'+g.line+' <span>'+esc(sname(g.stat,g.period))+'</span></div>'+
@@ -695,7 +698,7 @@ function pdDash(g,o){o=o||{};var combo=isCombo(g.player),p=combo?null:find(g.pla
   (g.opp?row('H2H vs '+esc(g.opp),hAvg!=null?hAvg.toFixed(1):'–',hh.length?'avg · '+hh.filter(function(c){return pdHit(c[g.stat],g)}).length+'/'+hh.length+' '+side:'no games',hAvg==null?'':pdHit(hAvg,g)?'g':'r'):'')+
   row('Season',sAvg!=null?sAvg.toFixed(1):'–',season.length?'avg · '+season.filter(function(c){return pdHit(c[g.stat],g)}).length+'/'+season.length+' '+side:'',sAvg==null?'':pdHit(sAvg,g)?'g':'r')+'</table></div>';
  var t2='';if(sp){t2='<div class="pd-box"><div class="pd-k">By match result'+(winp!=null?' · '+esc(g.team)+' '+Math.round(winp*100)+'% to win':'')+'</div><table class="pd-t">'+sp.map(function(r){return row(esc(r.k),r.n?r.hit+' of '+r.n+' '+side:'–',r.avg!=null?'avg '+r.avg.toFixed(1):'',r.n?(r.hit/r.n>0.5?'g':'r'):'')}).join('')+
-  (fm&&fm.rating!=null?row('Rating (0–10), last 10',fm.rating.toFixed(2),fm.maps+' maps',''):'')+(fm&&fm.fk!=null?row('Opening kills / map',fm.fk.toFixed(1),'last 10',''):'')+'</table></div>'}
+  (fm&&fm.rating!=null?row('Rating (0–10), last 10',fm.rating.toFixed(2),fm.maps+' maps',''):'')+(fm&&fm.fk!=null?row('Opening kills / map',fm.fk.toFixed(1),'last 10',''):'')+(role?row('Role',esc(role),'<a class="pd-src" href="https://csdailygame.com" target="_blank" rel="noopener">via CS Daily Game</a>',''):'')+'</table></div>'}
  return '<div class="pd">'+top+board+tiles+pdChart(g)+'<div class="pd-two">'+t1+t2+'</div>'+(g.reasons&&g.reasons.length?'<div class="warn">⚑ '+esc(g.reasons.join('; '))+'</div>':'')+blowPropLine(g,{start:start})+'</div>'}
 function gradeCard(g,o){o=o||{};var tab=sel.gtab||'insights';
  var head=pdDash(g,o);
@@ -705,7 +708,7 @@ function gradeCard(g,o){o=o||{};var tab=sel.gtab||'insights';
  (g.hits?'<h2 style="margin-top:12px">Hit rate vs '+g.line+'</h2>'+hitBoxes(g.hits)+'<div class="muted">Series ('+(g.period==='Map 1'?'Map 1':'Maps 1-2')+') that went over this exact line: the last 5 / 10 / 15 / 20, vs '+esc(g.opp||'this opponent')+' this season, and the full season. Display only: the letter comes from the edge versus the book\'s break-even, not from these hit rates. '+(GPModel.PARAMS.w_hr>0?'Blended into the chance at weight '+GPModel.PARAMS.w_hr+'.':'Shown for reference only: the backtest found it does not improve the grade, so it is not used in it.')+'</div>':'')+
  '<h2 style="margin-top:12px">Last 20 '+(g.stat==='hs'?'headshots':'kills')+' ('+(g.period==='Map 1'?'Map 1':'Maps 1-2')+')</h2>'+chart(g.cs,g.stat,g.line,20)+'<div class="muted">Oldest to newest, with the date under each bar. The grade uses every series this season ('+g.of+'); the chart shows the latest 20. Dashed line = '+g.line+'. Green = over, red = under.</div>'+
  '<h2 style="margin-top:12px">Breakdown</h2><div class="scroll"><table class="comp-table"><tr><th>Part</th><th>Value</th><th>Series used</th></tr>'+g.comp.map(function(c){return '<tr><td>'+esc(c.k)+'</td><td class="comp-val">'+(c.txt!=null?esc(c.txt):c.v==null?'no data':c.v.toFixed(c.f==null?1:c.f)+(c.u||''))+'</td><td>'+(c.n==null?'':c.n)+'</td></tr>'}).join('')+'</table></div>'+
- '<div class="muted" style="margin-top:6px">'+esc(g.adj)+'. '+GRADE_LEGEND+' Role and map veto are not in the data.</div>'+
+ '<div class="muted" style="margin-top:6px">'+esc(g.adj)+'. '+GRADE_LEGEND+' Role is shown for context and is not a grade input; map veto is not in the data.</div>'+
  '<h2 style="margin-top:12px">Last 10 ('+(g.period==='Map 1'?'Map 1':'Maps 1-2')+')</h2><div class="scroll"><table><tr><th>Date</th><th>Opp</th><th>Maps</th><th>'+(g.stat==='hs'?'HS':'Kills')+'</th></tr>'+g.cs.slice(0,10).map(function(c){return '<tr><td>'+esc(c.date)+'</td><td>'+esc(c.opp)+'</td><td>'+esc(c.maps)+'</td><td>'+(c[g.stat]==null?'':c[g.stat])+'</td></tr>'}).join('')+'</table></div>';
  var btns='<div class="btns"><button class="b" data-act="gadd">Add to slip</button><button class="g" data-act="gimg">Download image</button><button class="g" data-act="gshare">Share</button></div>';
  var card='<div class="gview'+(tab==='card'?'':' hide')+'" data-gview="card" role="tabpanel">'+(window.GPCards?GPCards.html(g):'')+'<div class="muted" style="text-align:center">This card is what Download image and Share send.</div></div>';
@@ -1031,8 +1034,8 @@ var FEED_V=0;function applyFeeds(g,l,h,p){FEED_V++;
  if(l){LINES_FEED=l;LINES=l.lines||[];META.lines_at=l.observed_at?fmt(l.observed_at):(l.fetched_at?fmt(l.fetched_at):'')}
  if(h&&h.entries)HIST=h.entries;if(p&&p.entries)PREG=p.entries}
 function feeds(){return Promise.all([getJSON('games.json').catch(function(){return null}),getJSON('lines.json').catch(function(){return null}),getJSON('lines_history.json').catch(function(){return null}),HIST?Promise.resolve(null):getJSON('pregame.json').catch(function(){return null})])}
-function boot(){Promise.all([getJSON('players.json'),feeds(),getJSON('team_strength.json').catch(function(){return null})]).then(function(r){
- STRENGTH=r[2]||null;MCTX=null;r[0]=GPModel.decodePlayers(r[0])||{};DB=r[0].players||[];RANK=r[0].ranks||{};META.updated=r[0].updated||'';applyFeeds(r[1][0],r[1][1],r[1][2],r[1][3]);render();
+function boot(){Promise.all([getJSON('players.json'),feeds(),getJSON('team_strength.json').catch(function(){return null}),getJSON('roles.json').catch(function(){return null})]).then(function(r){
+ STRENGTH=r[2]||null;ROLES=(r[3]&&r[3].roles)||{};ROLES_N={};Object.keys(ROLES).forEach(function(k){ROLES_N[rkey(k)]=ROLES[k]});MCTX=null;r[0]=GPModel.decodePlayers(r[0])||{};DB=r[0].players||[];RANK=r[0].ranks||{};META.updated=r[0].updated||'';applyFeeds(r[1][0],r[1][1],r[1][2],r[1][3]);render();
  }).catch(function(){$('main').innerHTML='<div class="card"><div class="warn">Could not load players.json. Open this from the hosted site.</div></div>';nav()})}
 setInterval(function(){if(document.hidden||!DB.length)return;var ae=document.activeElement;if(ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName))return;if(['games','lines','dash'].indexOf(tab)<0)return;
  feeds().then(function(r){applyFeeds(r[0],r[1],r[2],r[3]);if(!document.getElementById('imgov'))render();if(tab==='games')pollLive(true)})},60000);
