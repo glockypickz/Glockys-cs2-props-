@@ -17,6 +17,12 @@ RETRY_DAYS = 3         # a player not found on Cito is tried again after this ma
 MAX_PER_RUN = 25       # matches read per team per run
 MAX_SECONDS = 240      # stop reading after this long (the lines job has a 10 minute limit)
 MAX_MATCHES = 60       # newest season matches kept per team
+# Cito charges matches older than 90 days to a small monthly "deep history" allowance (PRO: 2,500 credits). A results call
+# with limit 100 reaches back past 90 days for busy teams, so once that allowance was spent every call was refused
+# (HTTP 429 HISTORICAL_ARCHIVE_CAP_EXCEEDED) and no new player was filled in. Ask for fewer rows, keep only the last
+# RECENT_DAYS, and fall back to a smaller page if the bigger one is still refused.
+RESULTS_LIMITS = (25, 10)
+RECENT_DAYS = 89
 
 
 def _jload(p, d):
@@ -126,15 +132,21 @@ def run(now=None, lines_path="lines.json", players_path="players.json"):
                 store["tried"]["%s|%s" % (canon(n), tk)] = today
             continue
         if fresh or retry or not age_ok:
-            try:
-                res = cito_api.rows(cito_api.get("/cs2/teams/%s/results" % slug, {"limit": 100}))
-            except Exception as e:
-                print("  %s: results failed: %s" % (team, e))
+            res, err = None, None
+            for lim in RESULTS_LIMITS:
+                try:
+                    res = cito_api.rows(cito_api.get("/cs2/teams/%s/results" % slug, {"limit": lim}))
+                    break
+                except Exception as e:
+                    err = e
+            if res is None:
+                print("  %s: results failed: %s" % (team, err))
                 continue
+            cutoff = max(SEASON_START, (now.date() - datetime.timedelta(days=RECENT_DAYS)).isoformat())
             known = set(stt["mids"]) | {m for m, _ in stt["pending"]}
             for r in res:
                 dt = str(r.get("startsAt") or "")[:10]
-                if str(r.get("status")).lower() not in ("completed", "finished", "done", "ended") or not r.get("id") or dt < SEASON_START:
+                if str(r.get("status")).lower() not in ("completed", "finished", "done", "ended") or not r.get("id") or dt < cutoff:
                     continue
                 if r["id"] not in known:
                     stt["pending"].append([r["id"], dt])
