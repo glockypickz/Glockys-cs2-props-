@@ -216,9 +216,9 @@ def main(argv):
         old = json.load(open("tune_report.json", encoding="utf-8"))
     except Exception:
         old = {}
-    histlog = [h for h in old.get("history", []) if h.get("date") != today.isoformat()]
+    histlog = [h for h in old.get("history", []) if h.get("date") != today.isoformat() or h.get("manual")]   # a hand-set entry is kept
     entry = {"date": today.isoformat(), "from": dec["from"], "to": dec["to"], "changed": dec["changed"], "picks": dec["picks"],
-             "why": dec["why"], "yesterday": rep.get("record")}
+             "why": dec["why"], "yesterday": rep.get("record"), "manual": "--set" in argv}
     out = {"updated": now.isoformat(timespec="seconds"), "model": grader.MODEL_VERSION, "rule": {
         "window_days": WINDOW, "half_life_days": HALF_LIFE, "min_picks": MIN_PICKS, "margin_pts": 100 * MARGIN,
         "max_step": STEP, "range": [LO, HI]}, "decision": dec, "yesterday": rep, "history": ([entry] + histlog)[:60]}
