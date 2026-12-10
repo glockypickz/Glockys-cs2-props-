@@ -57,6 +57,47 @@ async function live(url, ctx) {
   return out;
 }
 
+// Live scores from Cito (/cs2/live costs 0 credits): one call per CITO_LIVE_TTL seconds at most, shared by every viewer through
+// the edge cache. The key (CITO_API_KEY, a Worker secret) never reaches the browser. Only the fields the Games tab uses are passed on.
+const CITO = "https://api.citoapi.com/api/v1";
+const CITO_LIVE_TTL = 15;
+const CITO_KEEP = ["id", "matchId", "status", "bestOf", "eventName", "team1Id", "team2Id", "team1Name", "team2Name", "team1Score", "team2Score",
+  "score", "currentMapScore", "currentMap", "currentRound", "roundTimeSeconds", "roundTimeLeft", "currentScoreCt", "currentScoreT",
+  "ctTeam", "tTeam", "latestSnapshotAt", "liveDataAvailable", "liveSource", "availableSubresources", "teams", "maps"];
+
+function citoJson(obj, status) {
+  return new Response(JSON.stringify(obj), { status: status || 200,
+    headers: { "content-type": "application/json", "Cache-Control": "public, max-age=" + CITO_LIVE_TTL } });
+}
+
+async function citoLive(env, ctx) {
+  const cache = caches.default, key = new Request("https://cito-live-cache.internal/v1");
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  if (!env.CITO_API_KEY) return citoJson({ ok: false, error: "no key", matches: [] });
+  let out;
+  try {
+    const r = await fetch(CITO + "/cs2/live", { headers: { "x-api-key": env.CITO_API_KEY, accept: "application/json",
+      "user-agent": "glockys-prop-grader" } });
+    if (!r.ok) {
+      out = citoJson({ ok: false, error: "cito " + r.status, matches: [] });
+    } else {
+      const b = await r.json();
+      const rows = Array.isArray(b) ? b : Array.isArray(b.data) ? b.data : (b.data && (b.data.matches || b.data.live)) || b.matches || [];
+      const matches = rows.filter((m) => m && typeof m === "object").map((m) => {
+        const o = {};
+        for (const k of CITO_KEEP) if (m[k] !== undefined) o[k] = m[k];
+        return o;
+      });
+      out = citoJson({ ok: true, at: new Date().toISOString(), matches });
+    }
+  } catch (e) {
+    out = citoJson({ ok: false, error: "cito unreachable", matches: [] });
+  }
+  ctx.waitUntil(cache.put(key, out.clone()));
+  return out;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -75,6 +116,7 @@ export default {
     if (isWinsPath(url.pathname)) return handleWins(request, env, url, KEY_HASH);
     if (isSlipPath(url.pathname)) return handleSlip(request, env, url, KEY_HASH);
     if (url.pathname.startsWith("/live/")) return live(url, ctx);
+    if (url.pathname === "/cito-live") return citoLive(env, ctx);
     if (url.pathname === "/lines_history.json" || url.pathname === "/tune_report.json") {
       // Admin only: the admin key header (as before) or a logged-in admin account / admin session cookie.
       const sent = String(request.headers.get("X-Admin-Key") || "").trim();

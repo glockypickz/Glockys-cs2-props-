@@ -84,7 +84,7 @@ function h2hSeasonWindow(cs,st,opp,n,before){before=before||'9999';if(!opp)retur
 function h2hSeasonRows(cs,st,opp,before){return[10,15].map(function(n){var h=h2hSeasonWindow(cs,st,opp,n,before);return{k:'H2H last '+n+' (this season)',txt:h.txt,v:null,n:h.n||'',f:1}})}
 function NOW(){return Date.now()}
 function boN(b){var n=parseInt(String(b==null?'':b).replace(/\D/g,''),10);return isNaN(n)?null:n}
-function isLive(g){if(g.status!=='live')return false;var n=boN(g.bo),age=(NOW()-new Date(g.start).getTime())/3600000;
+function isLive(g){if(g.status!=='finished'&&citoFor(g)&&new Date(g.start).getTime()<NOW()+30*60000)return true;if(g.status!=='live')return false;var n=boN(g.bo),age=(NOW()-new Date(g.start).getTime())/3600000;
  if(n&&n>=3&&g.s1!=null&&g.s2!=null&&Math.max(g.s1,g.s2)>=Math.floor(n/2)+1)return false;
  return age<({1:3,3:8,5:12}[n]||12)}
 function isUp(g){if(g.status==='live'||g.status==='finished')return false;return new Date(g.start).getTime()>NOW()-10*60000}
@@ -355,20 +355,45 @@ function pollLive(force){if(LIVE_OK===false||!liveView())return;if(typeof locati
   if(!o||JSON.stringify(o.maps)!==JSON.stringify(d.maps)||JSON.stringify(o.players)!==JSON.stringify(d.players)){LIVE[id]=d;changed=true}}).catch(function(){})})).then(function(){if(changed&&liveView()&&!document.getElementById('imgov'))render()})}
 // ---- Games tab: live-score list + tap-to-open Match Centre (layout idea from Sport Micro's widgets, data all ours:
 // games.json from bo3.gg every ~10 min, /live/<id> maps and kills every ~1 min while live, our lines, Cito, roles).
+// ---- Live scores from Cito (/cito-live: the Worker reads Cito's free live feed, at most every 15 s, shared by every viewer).
+// Current map score, round, round timer and CT/T sides; matches flip to LIVE as soon as Cito has them. Player kills still come
+// from bo3.gg per finished map (/live/<id>). Field shapes vary, so everything is read defensively and simply skipped when missing.
+var CLIVE={list:[],at:0,ok:null,t:0};
+function cName(x){return x==null?'':typeof x==='object'?(x.name||x.teamName||x.slug||x.id||''):String(x)}
+function cNum(x){if(x==null||x==='')return null;var n=+x;return isNaN(n)?null:n}
+function citoFor(g){if(!CLIVE.list.length||!g||!g.team1||!g.team2)return null;
+ for(var i=0;i<CLIVE.list.length;i++){var m=CLIVE.list[i],a=m.team1Name||cName((m.teams||[])[0]),b=m.team2Name||cName((m.teams||[])[1]);
+  if(teq(a,g.team1)&&teq(b,g.team2))return citoView(m,false);if(teq(a,g.team2)&&teq(b,g.team1))return citoView(m,true)}return null}
+function citoView(m,flip){var s1=cNum(m.team1Score),s2=cNum(m.team2Score);if(s1==null&&m.score&&typeof m.score==='object'){s1=cNum(m.score.team1!=null?m.score.team1:m.score[0]);s2=cNum(m.score.team2!=null?m.score.team2:m.score[1])}
+ var c=m.currentMapScore,a=null,b=null;if(c&&typeof c==='object'){a=cNum(c.team1!=null?c.team1:c[0]);b=cNum(c.team2!=null?c.team2:c[1])}
+ var ct=cName(m.ctTeam),t1=m.team1Name||'',t1id=m.team1Id||'',ctIs1=ct&&(teq(ct,t1)||ct===t1id)?true:ct&&(teq(ct,m.team2Name||'')||ct===m.team2Id)?false:null;
+ if(a==null&&ctIs1!=null){var sc=cNum(m.currentScoreCt),st=cNum(m.currentScoreT);if(sc!=null&&st!=null){a=ctIs1?sc:st;b=ctIs1?st:sc}}
+ var map=m.currentMap&&typeof m.currentMap==='object'?(m.currentMap.name||m.currentMap.map||''):(m.currentMap||'');map=String(map).replace(/^de_/,'');if(map)map=map.charAt(0).toUpperCase()+map.slice(1);
+ var v={s1:s1,s2:s2,m1:a,m2:b,map:map,round:cNum(m.currentRound),left:cNum(m.roundTimeLeft),ct1:ctIs1,at:m.latestSnapshotAt||CLIVE.at};
+ if(flip)v={s1:v.s2,s2:v.s1,m1:v.m2,m2:v.m1,map:v.map,round:v.round,left:v.left,ct1:v.ct1==null?null:!v.ct1,at:v.at};return v}
+function pollCito(force){if(CLIVE.ok===false&&!force)return;if(tab!=='games'||(typeof document!=='undefined'&&document.hidden))return;if(typeof location!=='undefined'&&/github\.io$|^$/.test(location.hostname||''))return;
+ if(!force&&NOW()-CLIVE.t<18000)return;CLIVE.t=NOW();
+ fetch('/cito-live').then(function(r){if(r.status===404){CLIVE.ok=false;return null}return r.ok?r.json():null}).then(function(d){if(!d)return;if(d.ok===false&&d.error==='no key'){CLIVE.ok=false;return}
+  var nx=JSON.stringify(d.matches||[]);if(nx!==JSON.stringify(CLIVE.list)){CLIVE.list=d.matches||[];CLIVE.at=d.at||'';CLIVE.ok=true;if(tab==='games'&&!document.getElementById('imgov'))render()}}).catch(function(){})}
+function gCitoBlock(g){var c=citoFor(g);if(!c||(c.m1==null&&!c.map&&c.round==null))return '';
+ var side=function(one){return c.ct1==null?'':'<em class="smk-side">'+((c.ct1===one)?'CT':'T')+'</em>'},tl=c.left!=null&&c.left>=0?Math.floor(c.left/60)+':'+('0'+Math.floor(c.left%60)).slice(-2):'';
+ return '<div class="smk-now"><div class="smk-k">Live now'+(c.map?' · '+esc(c.map):'')+(c.round!=null?' · round '+c.round:'')+(tl?' · '+tl:'')+'</div>'+
+  (c.m1!=null?'<div class="smk-nowsc"><span>'+esc(g.team1)+side(true)+'</span><b><em class="'+(c.m1>c.m2?'w':'')+'">'+c.m1+'</em> – <em class="'+(c.m2>c.m1?'w':'')+'">'+c.m2+'</em></b><span>'+side(false)+esc(g.team2)+'</span></div><div class="smk-bar"><i style="width:'+(c.m1+c.m2>0?Math.round(c.m1/(c.m1+c.m2)*100):50)+'%"></i></div>':'')+
+  '<div class="muted" style="font-size:11px;margin-top:4px">Live score updates about every 20 seconds. Player kills update after each map.</div></div>'}
 function gLogo(t){var u=window.GPCards?GPCards.logoUrl(t):null,ini=esc(String(t||'?').replace(/[^A-Za-z0-9]/g,'').slice(0,2).toUpperCase()||'?');return u?'<img src="'+esc(u)+'" alt="" loading="lazy" onerror="this.outerHTML=\'<span class=&quot;smk-mono&quot;>'+ini+'</span>\'">':'<span class="smk-mono">'+ini+'</span>'}
 function gProps(g){var n=0;LINES.forEach(function(l){if((teq(l.team,g.team1)&&teq(l.opponent,g.team2))||(teq(l.team,g.team2)&&teq(l.opponent,g.team1)))n++});return n}
 function gMaps(g){var L=LIVE[g.id];return L&&L.maps?L.maps:[]} // maps 1-2 from /live: {n, map, status, score:[team1, team2]}
 function gMapName(x){return x.map?String(x.map).replace(/^de_/,'').replace(/^./,function(c){return c.toUpperCase()}):'Map '+x.n}
-function gCurMap(g){var ms=gMaps(g),cur=ms.filter(function(x){return x.status==='current'})[0];return cur?cur.n:(g.s1!=null&&g.s2!=null&&isLive(g)?(+g.s1)+(+g.s2)+1:null)}
+function gCurMap(g){var ms=gMaps(g),cur=ms.filter(function(x){return x.status==='current'})[0];if(cur)return cur.n;var cl=isLive(g)&&citoFor(g);if(cl&&cl.s1!=null&&cl.s2!=null)return cl.s1+cl.s2+1;return g.s1!=null&&g.s2!=null&&isLive(g)?(+g.s1)+(+g.s2)+1:null}
 function gPills(g){var ms=gMaps(g);if(!ms.length)return '';return '<div class="smk-maps">'+ms.map(function(x){var sc=x.score&&x.score[0]!=null?' '+x.score[0]+'–'+x.score[1]:'';return '<span class="'+(x.status==='current'?'cur':x.status==='finished'?'won':'')+'">'+esc(gMapName(x))+esc(sc)+(x.status==='current'?' · live':'')+'</span>'}).join('')+'</div>'}
-function gStatus(g){if(isLive(g)){var c=gCurMap(g);return '<span class="smk-live">● LIVE'+(c?' · MAP '+c:'')+'</span>'}return '<span class="smk-t">'+esc(ftime(g.start))+' CT</span>'} // the day is the list's group header
-function gScore(g){if(!isLive(g)||g.s1==null||g.s2==null)return '<div class="smk-sc vs">'+(g.bo?'BO'+esc(g.bo):'VS')+'</div>';return '<div class="smk-sc"><b class="'+(+g.s1>+g.s2?'w':'')+'">'+g.s1+'</b><i>:</i><b class="'+(+g.s2>+g.s1?'w':'')+'">'+g.s2+'</b></div>'}
+function gStatus(g){if(isLive(g)){var c=gCurMap(g),cl=citoFor(g);return '<span class="smk-live">● LIVE'+(c?' · MAP '+c:'')+(cl&&cl.map?' · '+esc(cl.map):'')+(cl&&cl.m1!=null?' '+cl.m1+'–'+cl.m2:'')+(cl&&cl.round!=null?' · R'+cl.round:'')+'</span>'}return '<span class="smk-t">'+esc(ftime(g.start))+' CT</span>'} // the day is the list's group header
+function gScore(g){var cl=isLive(g)&&citoFor(g);if(cl&&cl.s1!=null&&cl.s2!=null)g=Object.assign({},g,{s1:cl.s1,s2:cl.s2});if(!isLive(g)||g.s1==null||g.s2==null)return '<div class="smk-sc vs">'+(g.bo?'BO'+esc(g.bo):'VS')+'</div>';return '<div class="smk-sc"><b class="'+(+g.s1>+g.s2?'w':'')+'">'+g.s1+'</b><i>:</i><b class="'+(+g.s2>+g.s1?'w':'')+'">'+g.s2+'</b></div>'}
 function gRow(g){var open=String(sel.gopen)===String(g.id),n=gProps(g),lv=isLive(g);
  return '<div class="smk-row'+(lv?' lv':'')+(open?' open':'')+'"><button type="button" class="smk-hit" data-act="gopen" data-i="'+g.id+'" aria-expanded="'+(open?'true':'false')+'"><div class="smk-meta">'+gStatus(g)+'<span class="smk-badges">'+(g.tier?'<span class="smk-tier">T'+esc(g.tier)+'</span>':'')+(g.ev==='lan'?'<span class="smk-tier lan">LAN</span>':'')+(n?'<span class="smk-props">'+n+' props</span>':'')+'</span></div>'+
   '<div class="smk-teams"><div class="smk-tm">'+gLogo(g.team1)+'<span>'+esc(g.team1)+'</span></div>'+gScore(g)+'<div class="smk-tm r"><span>'+esc(g.team2)+'</span>'+gLogo(g.team2)+'</div></div>'+(lv?gPills(g):'')+'</button>'+(open?gCentre(g,n):'')+'</div>'}
 function gRoster(team){var ps=roster(team);if(!ps.length)return '<div class="muted">No roster data</div>';return '<div class="smk-roster">'+ps.map(function(p){var r=roleFor({player:p,team:team});return '<span>'+esc(p)+(r?' <em>'+esc(r)+'</em>':'')+'</span>'}).join('')+'</div>'}
 function gCentre(g,n){var lv=isLive(g),h='<div class="smk-centre">',w=eloWinp(g.team1,g.team2,g.start);
- if(lv){var ms=gMaps(g);if(!ms.length)h+='<div class="muted">'+(LIVE_OK===false?'Live map scores are not available here.':'Map scores load within a minute…')+'</div>';
+ if(lv){var cb=gCitoBlock(g);h+=cb;var ms=gMaps(g);if(!ms.length&&!cb)h+='<div class="muted">'+(LIVE_OK===false?'Live map scores are not available here.':'Map scores load within a minute…')+'</div>';
   ms.forEach(function(x){var a=x.score&&x.score[0]!=null?+x.score[0]:null,b=x.score&&x.score[1]!=null?+x.score[1]:null;
    h+='<div class="smk-mp"><div class="smk-mph"><span>Map '+x.n+(x.map?' · '+esc(gMapName(x)):'')+'</span>'+(a!=null?'<b><em class="'+(a>b?'w':'')+'">'+a+'</em> – <em class="'+(b>a?'w':'')+'">'+b+'</em></b>':'<b>'+esc(x.status==='current'?'live':x.status||'–')+'</b>')+'</div>'+(a!=null&&a+b>0?'<div class="smk-bar"><i style="width:'+Math.round(a/(a+b)*100)+'%"></i></div>':'')+'</div>'});
   var m=matchFor(g);if(m&&Object.keys(m.props).length)h+='<div class="smk-k">Prop tracker · Maps 1-2</div>'+trackerBlock(m,true)}
@@ -969,7 +994,7 @@ function viewShadow(){var rows=[],up=[],skip=0,voids=0,wait=0;
  h+='<div class="card" style="margin-top:12px"><h2>Settled shadow picks · '+rows.length+'</h2>'+(rows.length?rows.slice(0,80).map(function(it){return card(it,true)}).join('')+(rows.length>80?'<div class="muted">Showing the latest 80.</div>':''):'<div class="muted">Nothing settled yet. Results fill in by themselves after the matches finish.</div>')+'</div>';
  return h}
 function viewWins(){return typeof GPWins!=='undefined'?GPWins.html():'<div class="card"><h2>Wins</h2><div class="warn">Wins is not loaded.</div></div>'}
-function render(){if((tab==='shadow'||tab==='potd')&&!shadowOK())tab='dash';if(tab!=='potd')potdStop();document.body.setAttribute('data-tab',tab);nav();chips();var v={dash:viewDash,games:viewGames,lines:viewLines,grader:viewGrader,slip:viewSlip,wins:viewWins,players:viewPlayers,shadow:viewShadow,potd:viewPotd}[tab]();$('main').innerHTML=v+(tab==='lines'?opts():'');if(tab==='potd')potdMount();if(tab==='wins'&&typeof GPWins!=='undefined'){if(!GPWins.state.loaded)GPWins.load(function(){if(tab!=='wins')return;var r=document.getElementById('wins-root');if(r){r.outerHTML=GPWins.html();GPWins.afterRender()}});else GPWins.afterRender()}}
+function render(){if((tab==='shadow'||tab==='potd')&&!shadowOK())tab='dash';if(tab!=='potd')potdStop();document.body.setAttribute('data-tab',tab);if(tab==='games')setTimeout(function(){pollCito()},0);nav();chips();var v={dash:viewDash,games:viewGames,lines:viewLines,grader:viewGrader,slip:viewSlip,wins:viewWins,players:viewPlayers,shadow:viewShadow,potd:viewPotd}[tab]();$('main').innerHTML=v+(tab==='lines'?opts():'');if(tab==='potd')potdMount();if(tab==='wins'&&typeof GPWins!=='undefined'){if(!GPWins.state.loaded)GPWins.load(function(){if(tab!=='wins')return;var r=document.getElementById('wins-root');if(r){r.outerHTML=GPWins.html();GPWins.afterRender()}});else GPWins.afterRender()}}
 function go(t){gpClose();tab=t;render();window.scrollTo(0,0)}
 // ---- Pick of the Day video (admin only, same gate as Shadow). pick_video.js draws and records it in the browser.
 // Display only: it uses the grade already on the Lines board and never changes a grade, a lock or a line.
@@ -1172,6 +1197,7 @@ function boot(){Promise.all([getJSON('players.json'),feeds(),getJSON('team_stren
  }).catch(function(){$('main').innerHTML='<div class="card"><div class="warn">Could not load players.json. Open this from the hosted site.</div></div>';nav()})}
 setInterval(function(){if(document.hidden||!DB.length)return;var ae=document.activeElement;if(ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName))return;if(['games','lines','dash'].indexOf(tab)<0)return;
  feeds().then(function(r){applyFeeds(r[0],r[1],r[2],r[3]);if(!document.getElementById('imgov'))render();if(tab==='games')pollLive(true)})},60000);
+setInterval(function(){pollCito()},20000);
 // ---- Ask Glocky: questions go to /ai/ask. The Worker looks up facts in our data and grades
 // lines with the same v1e math as the Grader. Gemini only phrases the reply. The chat renders
 // the current Grader trading card (GPCards.html) when a grade comes back.

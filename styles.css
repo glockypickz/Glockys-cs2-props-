@@ -574,3 +574,9 @@ table.tight button{margin:0;padding:5px 10px}
 .opl-n span.opl-ms{display:block}.opl-n span.opl-m{display:inline-block;color:inherit}
 .opl-n span.opl-m.w{color:var(--green)}.opl-n span.opl-m.l{color:var(--red)}
 .opl .fchips{flex-wrap:wrap;overflow:visible}
+/* Games tab: live score from Cito */
+.smk-now{background:rgba(57,255,20,.05);border:1px solid rgba(57,255,20,.25);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.smk-nowsc{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0 2px;font-size:13px;color:#fff}
+.smk-nowsc span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.smk-nowsc span:last-child{text-align:right}
+.smk-nowsc b{font:800 22px var(--mono);white-space:nowrap}.smk-nowsc b em{font-style:normal}.smk-nowsc b em.w{color:var(--green)}
+.smk-side{font:800 9px var(--mono);font-style:normal;padding:1px 5px;border-radius:4px;background:rgba(255,255,255,.08);color:var(--silver);margin:0 6px}
