@@ -98,6 +98,41 @@ async function citoLive(env, ctx) {
   return out;
 }
 
+// Live player stats from Cito: /cito-stats/<cito match id> -> Maps 1-2 with status, score and each player's kills / headshots,
+// including the map being played (Cito source "live"). 1 Cito credit per call, edge-cached CITO_STATS_TTL seconds so every
+// viewer shares one call per match. Only asked for while someone has a live match open with props on it.
+const CITO_STATS_TTL = 30;
+
+async function citoStats(url, env, ctx) {
+  const id = (url.pathname.match(/^\/cito-stats\/(cs2-match-\d{1,12})$/) || [])[1];
+  if (!id) return citoJson({ ok: false, error: "bad match id", maps: [] }, 400);
+  const cache = caches.default, key = new Request("https://cito-stats-cache.internal/" + id);
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  if (!env.CITO_API_KEY) return citoJson({ ok: false, error: "no key", maps: [] });
+  let out;
+  try {
+    const r = await fetch(CITO + "/cs2/matches/" + id + "/maps", { headers: { "x-api-key": env.CITO_API_KEY, accept: "application/json",
+      "user-agent": "glockys-prop-grader" } });
+    if (!r.ok) {
+      out = citoJson({ ok: false, error: "cito " + r.status, maps: [] });
+    } else {
+      const b = await r.json();
+      const rows = Array.isArray(b) ? b : Array.isArray(b.data) ? b.data : [];
+      const maps = rows.filter((m) => m && (m.mapNumber === 1 || m.mapNumber === 2)).map((m) => ({
+        n: m.mapNumber, map: m.mapName || null, status: m.status || null, score: [m.team1Score ?? null, m.team2Score ?? null],
+        players: (m.playerStats || []).map((p) => ({ name: p.playerName || (p.player || {}).nickname || "", team: p.teamName || "",
+          kills: p.kills ?? null, hs: p.headshots ?? null })) }));
+      out = citoJson({ ok: true, id, at: new Date().toISOString(), maps });
+    }
+  } catch (e) {
+    out = citoJson({ ok: false, error: "cito unreachable", maps: [] });
+  }
+  out.headers.set("Cache-Control", "public, max-age=" + CITO_STATS_TTL);
+  ctx.waitUntil(cache.put(key, out.clone()));
+  return out;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -117,6 +152,7 @@ export default {
     if (isSlipPath(url.pathname)) return handleSlip(request, env, url, KEY_HASH);
     if (url.pathname.startsWith("/live/")) return live(url, ctx);
     if (url.pathname === "/cito-live") return citoLive(env, ctx);
+    if (url.pathname.startsWith("/cito-stats/")) return citoStats(url, env, ctx);
     if (url.pathname === "/lines_history.json" || url.pathname === "/tune_report.json") {
       // Admin only: the admin key header (as before) or a logged-in admin account / admin session cookie.
       const sent = String(request.headers.get("X-Admin-Key") || "").trim();

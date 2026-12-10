@@ -320,12 +320,15 @@ function oneLive(m,name,team,opp,st,period){var L=m.game&&LIVE[m.game.id],got={}
  if(L&&L.players)L.players.forEach(function(p){if(need.indexOf(p.n)>-1&&(norm(p.name)===nm||canon(p.name)===cn)&&(!team||sameTeam(p.team,team)||!L.players.some(function(q){return q!==p&&q.n===p.n&&norm(q.name)===nm})))got[p.n]=st==='hs'?p.hs:p.kills});
  var p=find(name,team),day=cday(m.start);
  if(p)(p.logs||[]).forEach(function(l){if(need.indexOf(l.n)>-1&&got[l.n]==null&&sameTeam(l.opp,opp)&&Math.abs((new Date(l.date)-new Date(day))/864e5)<=1){var x=st==='hs'?l.hs:l.kills;if(x!=null)got[l.n]=x}});
- var ns=Object.keys(got).map(Number).sort();if(!ns.length)return null;var v=0;ns.forEach(function(n){v+=+got[n]});return{v:v,maps:ns}}
+ var C=m.game&&CSTATS[m.game.id],cur=null;if(C&&C.maps)C.maps.forEach(function(x){if(need.indexOf(x.n)<0||got[x.n]!=null)return;var fin=citoDone(x.status),lv=/live|progress|running|current/i.test(String(x.status||''));if(!fin&&!lv)return;
+  var ps=(x.players||[]).filter(function(q){return (norm(q.name)===nm||canon(q.name)===cn)&&(!team||sameTeam(q.team,team)||(x.players||[]).filter(function(z){return norm(z.name)===nm}).length===1)});
+  if(ps.length===1){var val=st==='hs'?ps[0].hs:ps[0].kills;if(val!=null){got[x.n]=val;if(!fin)cur=x.n}}});
+ var ns=Object.keys(got).map(Number).sort();if(!ns.length)return null;var v=0;ns.forEach(function(n){v+=+got[n]});return{v:v,maps:ns.filter(function(n){return n!==cur}),cur:cur}}
 var PL_C={};
-function propLive(m,r){var ck=m.key+'|'+norm(r.book)+'|'+norm(r.player)+'|'+r.stat+'|'+(r.period||'')+'|'+(m.game&&LIVE[m.game.id]?LIVE[m.game.id].at:'');if(PL_C.hasOwnProperty(ck))return PL_C[ck];return PL_C[ck]=propLive0(m,r)}
-function propLive0(m,r){var names=isCombo(r.player)?r.player.split('+').map(function(s){return s.trim()}):[r.player],tot=0,maps=null,per=r.period||'Maps 1-2';
- for(var i=0;i<names.length;i++){var x=oneLive(m,names[i],r.team,r.opp,r.stat,per);if(!x)return r.result&&r.result.act!=null?{v:r.result.act,done:true,src:'result'}:null;tot+=x.v;maps=maps?maps.filter(function(n){return x.maps.indexOf(n)>-1}):x.maps}
- var done=maps.length===(per==='Map 1'?1:2);if(!done&&r.result&&r.result.act!=null)return{v:r.result.act,done:true,src:'result'};return{v:tot,maps:maps,done:done}}
+function propLive(m,r){var ck=m.key+'|'+norm(r.book)+'|'+norm(r.player)+'|'+r.stat+'|'+(r.period||'')+'|'+(m.game&&LIVE[m.game.id]?LIVE[m.game.id].at:'')+'|'+(m.game&&CSTATS[m.game.id]?CSTATS[m.game.id].at:'');if(PL_C.hasOwnProperty(ck))return PL_C[ck];return PL_C[ck]=propLive0(m,r)}
+function propLive0(m,r){var names=isCombo(r.player)?r.player.split('+').map(function(s){return s.trim()}):[r.player],tot=0,maps=null,cur=null,per=r.period||'Maps 1-2';
+ for(var i=0;i<names.length;i++){var x=oneLive(m,names[i],r.team,r.opp,r.stat,per);if(!x)return r.result&&r.result.act!=null?{v:r.result.act,done:true,src:'result'}:null;tot+=x.v;maps=maps?maps.filter(function(n){return x.maps.indexOf(n)>-1}):x.maps;if(x.cur)cur=x.cur}
+ var done=maps.length===(per==='Map 1'?1:2);if(!done&&r.result&&r.result.act!=null)return{v:r.result.act,done:true,src:'result'};return{v:tot,maps:maps,done:done,cur:cur}}
 var PP_C={};function propPick(r){if(r.lock)return r.lock.pick;var ck=norm(r.book)+'|'+norm(r.player)+'|'+r.stat+'|'+(r.period||'')+'|'+r.pre+'|'+r.start;if(PP_C.hasOwnProperty(ck))return PP_C[ck];return PP_C[ck]=propPick0(r)}
 function propPick0(r){if(isCombo(r.player))return null;var p=find(r.player,r.team);if(!p)return null;var g=grade(p,r.stat,r.pre,r.opp,{team:r.team,book:r.book,odds:r.odds,before:cday(r.start),period:r.period});return g?g.pick:null}
 function trackStatus(pick,line,lv){if(!lv)return{c:'',t:'waiting for map stats'};var v=lv.v;
@@ -341,9 +344,9 @@ function trackerBlock(m,compact){var rows=Object.keys(m.props).map(function(k){r
   h+='<tr class="'+(s.c==='cash'?'cashed':s.c==='lost'?'lostrow':'')+'"><td><b>'+esc(r.player)+'</b><div class="muted">'+esc(r.book||'')+'</div></td><td>'+(r.stat==='hs'?'HS':'Kills')+(r.period==='Map 1'?' Map 1':'')+'</td>'+
    '<td><b>'+esc(r.pre)+'</b>'+mv+(r.hist?'':'<div class="muted">last line seen</div>')+'</td><td>'+(r.now!=null?'<b>'+esc(r.now)+'</b> <span class="muted">'+(r.now>r.pre?'▲':'▼')+' '+Math.abs(r.now-r.pre).toFixed(1)+'</span>':'<span class="muted">–</span>')+'</td>'+
    '<td>'+(pick?'<span class="pill'+(pick==='UNDER'?' u':'')+'">'+pick+'</span>'+(r.lock?' <span class="muted">'+esc(oldG(r.lock))+'</span>':''):'<span class="muted">–</span>')+'</td>'+
-   '<td>'+(lv?'<b>'+esc(lv.v)+'</b> <span class="muted">/ '+esc(r.pre)+(lv.src==='result'?' · final':lv.done?' · both maps':' · map '+lv.maps.join('+')+' done')+'</span><div class="pbar"><i class="'+(s.c||'run')+'" style="width:'+pct+'%"></i></div>':'<span class="muted">–</span>')+'</td>'+
+   '<td>'+(lv?'<b>'+esc(lv.v)+'</b> <span class="muted">/ '+esc(r.pre)+(lv.src==='result'?' · final':lv.done?(r.period==='Map 1'?' · map 1':' · both maps'):(lv.maps.length?' · map '+lv.maps.join('+')+' done':'')+(lv.cur?' · map '+lv.cur+' live':''))+'</span><div class="pbar"><i class="'+(s.c||'run')+'" style="width:'+pct+'%"></i></div>':'<span class="muted">–</span>')+'</td>'+
    '<td><span class="tst '+s.c+'">'+esc(s.t)+'</span></td></tr>'});
- return h+'</table></div>'+(compact?'':'<div class="muted cs">Pre-game line = last line seen before the start (opening line in brackets when it moved). Maps 1-2 so far comes from bo3.gg per finished map (it posts a map\'s stats only after the map ends, sometimes late), checked about every minute; there is no round-by-round feed.</div>')}
+ return h+'</table></div>'+(compact?'':'<div class="muted cs">Pre-game line = last line seen before the start (opening line in brackets when it moved). Maps 1-2 so far: the map being played updates live from Cito (about every 30 seconds); finished maps come from bo3.gg, or Cito when bo3.gg is late.</div>')}
 function startedCard(m){var g=m.game,live=g&&isLive(g),sc=g&&g.s1!=null&&g.s2!=null?' <span style="color:var(--green);margin-left:8px">'+g.s1+' – '+g.s2+'</span>':'';
  var L=g&&LIVE[g.id],maps=L&&L.maps?L.maps.map(function(x){return 'Map '+x.n+(x.map?' '+esc(String(x.map).replace(/^de_/,'')):'')+': '+esc(x.status||'?')+(x.score&&x.score[0]!=null?' '+x.score[0]+'-'+x.score[1]:'')}).join(' · '):'';
  return '<div class="card">'+'<div class="muted">'+(live?'<span class="pill">LIVE</span> ':'')+'started '+esc(ftime(m.start))+(g&&g.tournament?' · '+esc(g.tournament):'')+evBadge(g)+'</div><div class="big">'+esc(m.t1)+' <span class="vs">vs</span> '+esc(m.t2)+sc+'</div>'+blowGameLine(g||{team1:m.t1,team2:m.t2,start:m.start})+(maps?'<div class="muted">'+maps+'</div>':'')+trackerBlock(m)+'</div>'}
@@ -366,15 +369,22 @@ function citoFor(g){if(!CLIVE.list.length||!g||!g.team1||!g.team2)return null;
   if(teq(a,g.team1)&&teq(b,g.team2))return citoView(m,false);if(teq(a,g.team2)&&teq(b,g.team1))return citoView(m,true)}return null}
 function citoView(m,flip){var s1=cNum(m.team1Score),s2=cNum(m.team2Score);if(s1==null&&m.score&&typeof m.score==='object'){s1=cNum(m.score.team1!=null?m.score.team1:m.score[0]);s2=cNum(m.score.team2!=null?m.score.team2:m.score[1])}
  var c=m.currentMapScore,a=null,b=null;if(c&&typeof c==='object'){a=cNum(c.team1!=null?c.team1:c[0]);b=cNum(c.team2!=null?c.team2:c[1])}
- var ct=cName(m.ctTeam),t1=m.team1Name||'',t1id=m.team1Id||'',ctIs1=ct&&(teq(ct,t1)||ct===t1id)?true:ct&&(teq(ct,m.team2Name||'')||ct===m.team2Id)?false:null;
+ var ct=cName(m.ctTeam),t1=m.team1Name||'',t1id=m.team1Id||'',ctIs1=ct==='team1'?true:ct==='team2'?false:ct&&(teq(ct,t1)||ct===t1id)?true:ct&&(teq(ct,m.team2Name||'')||ct===m.team2Id)?false:null;
  if(a==null&&ctIs1!=null){var sc=cNum(m.currentScoreCt),st=cNum(m.currentScoreT);if(sc!=null&&st!=null){a=ctIs1?sc:st;b=ctIs1?st:sc}}
  var map=m.currentMap&&typeof m.currentMap==='object'?(m.currentMap.name||m.currentMap.map||''):(m.currentMap||'');map=String(map).replace(/^de_/,'');if(map)map=map.charAt(0).toUpperCase()+map.slice(1);
- var v={s1:s1,s2:s2,m1:a,m2:b,map:map,round:cNum(m.currentRound),left:cNum(m.roundTimeLeft),ct1:ctIs1,at:m.latestSnapshotAt||CLIVE.at};
- if(flip)v={s1:v.s2,s2:v.s1,m1:v.m2,m2:v.m1,map:v.map,round:v.round,left:v.left,ct1:v.ct1==null?null:!v.ct1,at:v.at};return v}
+ var v={id:m.id||m.matchId,s1:s1,s2:s2,m1:a,m2:b,map:map,round:cNum(m.currentRound),left:cNum(m.roundTimeLeft),ct1:ctIs1,at:m.latestSnapshotAt||CLIVE.at};
+ if(flip)v={id:v.id,s1:v.s2,s2:v.s1,m1:v.m2,m2:v.m1,map:v.map,round:v.round,left:v.left,ct1:v.ct1==null?null:!v.ct1,at:v.at};return v}
 function pollCito(force){if(CLIVE.ok===false&&!force)return;if(tab!=='games'||(typeof document!=='undefined'&&document.hidden))return;if(typeof location!=='undefined'&&/github\.io$|^$/.test(location.hostname||''))return;
  if(!force&&NOW()-CLIVE.t<18000)return;CLIVE.t=NOW();
  fetch('/cito-live').then(function(r){if(r.status===404){CLIVE.ok=false;return null}return r.ok?r.json():null}).then(function(d){if(!d)return;if(d.ok===false&&d.error==='no key'){CLIVE.ok=false;return}
-  var nx=JSON.stringify(d.matches||[]);if(nx!==JSON.stringify(CLIVE.list)){CLIVE.list=d.matches||[];CLIVE.at=d.at||'';CLIVE.ok=true;if(tab==='games'&&!document.getElementById('imgov'))render()}}).catch(function(){})}
+  var nx=JSON.stringify(d.matches||[]);if(nx!==JSON.stringify(CLIVE.list)){CLIVE.list=d.matches||[];CLIVE.at=d.at||'';CLIVE.ok=true;if(tab==='games'&&!document.getElementById('imgov'))render()}pollCitoStats()}).catch(function(){})}
+// Live player stats for live matches that have props (or the open Match Centre): /cito-stats/<id>, 1 credit per call, shared 30 s cache.
+var CSTATS={},CSTATS_T={};
+function pollCitoStats(){GAMES.forEach(function(g){var c=isLive(g)&&citoFor(g);if(!c||!c.id||!/^cs2-match-\d+$/.test(c.id))return;if(!(String(sel.gopen)===String(g.id)||gameHasBookLines(g)))return;
+ if(NOW()-(CSTATS_T[g.id]||0)<28000)return;CSTATS_T[g.id]=NOW();
+ fetch('/cito-stats/'+encodeURIComponent(c.id)).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.ok||!d.maps)return;var o=CSTATS[g.id];
+  if(!o||JSON.stringify(o.maps)!==JSON.stringify(d.maps)){CSTATS[g.id]=d;PL_C={};if(tab==='games'&&!document.getElementById('imgov'))render()}}).catch(function(){})})}
+function citoDone(st){return /finish|complet|done|ended|final/i.test(String(st||''))}
 function gCitoBlock(g){var c=citoFor(g);if(!c||(c.m1==null&&!c.map&&c.round==null))return '';
  var side=function(one){return c.ct1==null?'':'<em class="smk-side">'+((c.ct1===one)?'CT':'T')+'</em>'},tl=c.left!=null&&c.left>=0?Math.floor(c.left/60)+':'+('0'+Math.floor(c.left%60)).slice(-2):'';
  return '<div class="smk-now"><div class="smk-k">Live now'+(c.map?' · '+esc(c.map):'')+(c.round!=null?' · round '+c.round:'')+(tl?' · '+tl:'')+'</div>'+
