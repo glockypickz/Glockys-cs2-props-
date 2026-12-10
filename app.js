@@ -399,7 +399,7 @@ function centreLoad(g){var c=CCEN[g.id],lv=isLive(g);if(c&&(c.loading||NOW()-c.t
  fetch('/cito-centre?a='+encodeURIComponent(g.team1)+'&b='+encodeURIComponent(g.team2)+'&s='+encodeURIComponent(g.start||'')).then(function(r){return r.ok?r.json():null}).then(function(d){
   var o=CCEN[g.id]&&CCEN[g.id].d;CCEN[g.id]={t:NOW(),d:d&&d.ok?d:o};if(d&&d.ok&&JSON.stringify(d)!==JSON.stringify(o)&&tab==='games'&&String(sel.gopen)===String(g.id)&&!document.getElementById('imgov'))render()}).catch(function(){CCEN[g.id]={t:NOW(),d:o}})}
 function cMap(m){m=String(m||'').replace(/^de_/,'');return m?m.charAt(0).toUpperCase()+m.slice(1):'?'}
-function centreExtras(g){centreLoad(g);var c=CCEN[g.id],d=c&&c.d;if(!d||!d.found)return '';var h='';
+function centreExtras(g){centreLoad(g);var c=CCEN[g.id],d=c&&c.d;if(!d||!d.found){var msg=c&&c.loading&&!d?'Loading map veto and event details…':d&&d.ok===false?'Match details are unavailable right now.':'No map veto or event details for this match yet.';return '<div class="cv"><div class="smk-k">Match details</div><div class="muted">'+msg+'</div></div>'}var h='';
  if(d.veto&&d.veto.length){h+='<div class="smk-k">Map veto</div><div class="cv-row">'+d.veto.slice().sort(function(a,b){return a.order-b.order}).map(function(v){var pk=v.action==='pick',left=!v.team&&(v.action==='decider'||v.action==='left over'||v.action==='leftover');
    return '<span class="cv '+(pk?'pk':left?'dc':'bn')+'"><b>'+esc(cMap(v.map))+'</b><em>'+(left||!v.team?'decider':esc(v.team)+' '+(pk?'pick':'ban'))+(v.n?' · map '+v.n:'')+'</em></span>'}).join('')+'</div>'}
  else if(d.vetoStatus==='pending')h+='<div class="smk-k">Map veto</div><div class="muted">Not done yet. It shows here once the teams pick and ban.</div>';
