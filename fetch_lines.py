@@ -223,7 +223,7 @@ def try_lock(gr, e, now, t0):
     _lock(gr, e, now)
 
 
-REGRADE_TAG = "tune-0.97-t0.00-0.00-hs0"   # bump to regrade every not-yet-started prop once more (the grader changed); started props are never touched
+REGRADE_TAG = "tune-0.97-t0.00-0.03"   # bump to regrade every not-yet-started prop once more (the grader changed); started props are never touched
 # shrink-1 (was h2h-2): grader.PROJ_SHRINK added, so every saved lock whose match has not started is regraded once with it.
 
 

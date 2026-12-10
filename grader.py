@@ -140,7 +140,7 @@ OPP_ADJ_MIN_MAPS = 10
 OPP_ADJ_STAT = {"kills": 1.0, "hs": 0.0}
 # Team strength: proj *= 1 + TEAM_STR[stat] * (2 * pwin - 1), pwin = the player's team's chance to win (Elo + rank, pwin()).
 # Set by tune_daily.py only when it beats the live grader on recent days it did not train on; 0 = off. Same in model.js.
-TEAM_STR = {"kills": 0.00, "hs": 0.00}
+TEAM_STR = {"kills": 0.00, "hs": 0.03}
 OPP_ADJ_UTC_OFFSET_H = -6
 
 

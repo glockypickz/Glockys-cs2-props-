@@ -291,7 +291,7 @@ function v1Result(ctx,mu,line,st,book,odds,reasons,period,nPlayers,shrink){if(li
 var OPP_ADJ_TAG='oa-tier-1',OPP_ADJ_W={T1:1.0,T2:1.5,T3:1.5},OPP_ADJ_W_UNKNOWN=0.0,OPP_ADJ_PRIOR={kills:150.0,hs:75.0},OPP_ADJ_MIN_MAPS=10,OPP_ADJ_UTC_OFFSET_H=-6;
 // Same as OPP_ADJ_STAT and TEAM_STR in grader.py (tune_daily.py rewrites both files together).
 var OPP_ADJ_STAT={"kills": 1.0, "hs": 0.0};
-var TEAM_STR={"kills": 0.00, "hs": 0.00};
+var TEAM_STR={"kills": 0.00, "hs": 0.03};
 function eventTier(r){if(r==null||typeof r==='boolean')return null;var t=parseInt(r,10);if(isNaN(t)||Number(r)!==t)return null;return t===1?'T1':t===2?'T2':t===3?'T3':null}
 function oaDay(start){var s=String(start||'');if(s.length<=10)return s.slice(0,10)||null;var t=Date.parse(s);if(isNaN(t))return s.slice(0,10);
  return new Date(t+OPP_ADJ_UTC_OFFSET_H*36e5).toISOString().slice(0,10)}
