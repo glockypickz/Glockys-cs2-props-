@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-10T08:53:43-06:00",
+ "updated": "2026-12-10T08:57:04-06:00",
  "model": "v1f",
  "rule": {
   "window_days": 21,
@@ -15,12 +15,12 @@
  "decision": {
   "window_days": 21,
   "picks": 5677,
-  "from": 0.9,
+  "from": 0.97,
   "to": 0.97,
   "best": 0.97,
-  "changed": true,
+  "changed": false,
   "best_hit": 53.0,
-  "cur_hit": 51.9,
+  "cur_hit": 53.0,
   "table": [
    [
     0.9,
@@ -67,8 +67,7 @@
     52.9
    ]
   ],
-  "why": "Set by hand to 3% after reviewing the last day's losses. The daily rule alone would have moved to 7% today (it moves at most 3 points a day); the best cut over the last 21 days is 3% (53.0% vs 51.9% at the old cut).",
-  "regrade_tag": "tune-0.97"
+  "why": "best cut 3% would hit 53.0% vs 53.0% now: less than 0.5 points better, no change"
  },
  "yesterday": {
   "day": "2026-12-09",
@@ -488,6 +487,20 @@
   ]
  },
  "history": [
+  {
+   "date": "2026-12-10",
+   "from": 0.97,
+   "to": 0.97,
+   "changed": false,
+   "picks": 5677,
+   "why": "best cut 3% would hit 53.0% vs 53.0% now: less than 0.5 points better, no change",
+   "yesterday": {
+    "w": 83,
+    "l": 98,
+    "pct": 45.9
+   },
+   "manual": false
+  },
   {
    "date": "2026-12-10",
    "from": 0.9,
