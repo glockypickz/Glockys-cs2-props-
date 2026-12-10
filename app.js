@@ -102,6 +102,11 @@ function pIndex(){if(IDX&&IDXN===DB.length)return IDX;IDX={exact:{},canon:{}};ID
  DB.forEach(function(p){var e=norm(p.name),c=canon(p.name);(IDX.exact[e]=IDX.exact[e]||[]).push(p);(IDX.canon[c]=IDX.canon[c]||[]).push(p)});return IDX}
 function nlogs(p){return (p.logs||[]).length}
 function pickBest(a){return a.slice().sort(function(x,y){return nlogs(y)-nlogs(x)})[0]}
+// Cito fallback players (players_cito.json, cito_players.py) that players.json has no entry for, same name + team. Same rule as
+// grader.merge_cito, so the site grades the same props the hourly job locks.
+function mergeCito(pl,c){var extra=(c&&c.players)||[];if(!extra.length)return pl;var have={};pl.forEach(function(p){(have[canon(p.name)]=have[canon(p.name)]||[]).push(p.team)});
+ var out=pl.slice();extra.forEach(function(e){if(!e.logs||!e.logs.length)return;var ks=[canon(e.name)].concat(ALIASES[e.name]?[canon(ALIASES[e.name])]:[]);
+  if(ks.some(function(k){return (have[k]||[]).some(function(t){return teq(t,e.team)})}))return;out.push({name:e.name,team:e.team,logs:e.logs,src:'cito'})});return out}
 function find(name,team){
  var ix=pIndex(),k=norm(name),mk=k+'|'+norm(team||'');if(mk in FM)return FM[mk];
  var r=null,ex=ix.exact[k];
@@ -1162,8 +1167,8 @@ var FEED_V=0;function applyFeeds(g,l,h,p){FEED_V++;
  if(l){LINES_FEED=l;LINES=l.lines||[];META.lines_at=l.observed_at?fmt(l.observed_at):(l.fetched_at?fmt(l.fetched_at):'')}
  if(h&&h.entries)HIST=h.entries;if(p&&p.entries)PREG=p.entries}
 function feeds(){return Promise.all([getJSON('games.json').catch(function(){return null}),getJSON('lines.json').catch(function(){return null}),getJSON('lines_history.json').catch(function(){return null}),HIST?Promise.resolve(null):getJSON('pregame.json').catch(function(){return null})])}
-function boot(){Promise.all([getJSON('players.json'),feeds(),getJSON('team_strength.json').catch(function(){return null}),getJSON('roles.json').catch(function(){return null})]).then(function(r){
- STRENGTH=r[2]||null;ROLES=(r[3]&&r[3].roles)||{};ROLES_N={};Object.keys(ROLES).forEach(function(k){ROLES_N[rkey(k)]=ROLES[k]});MCTX=null;r[0]=GPModel.decodePlayers(r[0])||{};DB=r[0].players||[];RANK=r[0].ranks||{};META.updated=r[0].updated||'';applyFeeds(r[1][0],r[1][1],r[1][2],r[1][3]);render();oppLinesLoad();if(HIST)getJSON('tune_report.json').then(function(t){TUNE=t;if(tab==='dash')render()}).catch(function(){});
+function boot(){Promise.all([getJSON('players.json'),feeds(),getJSON('team_strength.json').catch(function(){return null}),getJSON('roles.json').catch(function(){return null}),getJSON('players_cito.json').catch(function(){return null})]).then(function(r){
+ STRENGTH=r[2]||null;ROLES=(r[3]&&r[3].roles)||{};ROLES_N={};Object.keys(ROLES).forEach(function(k){ROLES_N[rkey(k)]=ROLES[k]});MCTX=null;r[0]=GPModel.decodePlayers(r[0])||{};DB=mergeCito(r[0].players||[],r[4]);RANK=r[0].ranks||{};META.updated=r[0].updated||'';applyFeeds(r[1][0],r[1][1],r[1][2],r[1][3]);render();oppLinesLoad();if(HIST)getJSON('tune_report.json').then(function(t){TUNE=t;if(tab==='dash')render()}).catch(function(){});
  }).catch(function(){$('main').innerHTML='<div class="card"><div class="warn">Could not load players.json. Open this from the hosted site.</div></div>';nav()})}
 setInterval(function(){if(document.hidden||!DB.length)return;var ae=document.activeElement;if(ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName))return;if(['games','lines','dash'].indexOf(tab)<0)return;
  feeds().then(function(r){applyFeeds(r[0],r[1],r[2],r[3]);if(!document.getElementById('imgov'))render();if(tab==='games')pollLive(true)})},60000);
