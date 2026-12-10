@@ -812,7 +812,7 @@ function potdData(l){var g=l.g,st=g.stat,side=g.pick,day=cday(l.start);
   date:new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',weekday:'short',month:'short',day:'numeric'}).format(new Date(l.start)).toUpperCase(),
   photo:photo,teamLogo:window.GPCards?GPCards.logoUrl(l.team||g.team):null,oppLogo:window.GPCards?GPCards.logoUrl(l.opp):null,
   bars:bars,avg10:bars.length?mean(bars.map(function(b){return b.v})):null,hits:hits,why:why,day:day}}
-function potdCaption(d){if(!d)return '';return '🎯 Pick of the Day ('+d.date+')\n\n'+d.player+' '+d.pick+' '+d.line+' '+d.statLabel+' · '+d.book+'\nGrade: '+d.grade+' · Projection '+(d.proj!=null?d.proj.toFixed(1):'–')+'\n'+(d.team&&d.opp?d.team+' vs '+d.opp+'\n':'')+'\nFull breakdown: glockypickz.com\n18+ · Not financial advice\n\n#CS2 #PrizePicks #Underdog'}
+function potdCaption(d){if(!d)return '';return '🎯 Pick of the Day ('+d.date+')\n\n'+d.player+' '+d.pick+' '+d.line+' '+d.statLabel+' · '+d.book+'\nGrade: '+d.grade+' · Projection '+(d.proj!=null?d.proj.toFixed(1):'–')+'\n'+(d.team&&d.opp?d.team+' vs '+d.opp+'\n':'')+'\nFull breakdown: glockypickz.com\nJoin the Discord: '+((window.GPVideo&&GPVideo.discord())||'link in bio')+'\n18+ · Not financial advice\n\n#CS2 #PrizePicks #Underdog'}
 function viewPotd(){var ds=potdDays(),day=sel.pday&&ds.indexOf(sel.pday)>-1?sel.pday:ds[0],cs=potdCands(day);POTD.cs=cs;POTD.day=day;var i=Math.min(sel.pidx||0,Math.max(cs.length-1,0));
  var h='<div class="card"><h2>Pick of the Day video</h2><div class="muted">Admin only. Picks the best graded prop that has not started yet (highest letter, then edge; no combos or flagged props) and makes a '+(window.GPVideo?GPVideo.DUR:21)+'-second vertical video (1080×1920) for X, TikTok, Reels and Shorts. It uses the grade already on the Lines board and changes nothing.</div>';
  h+='<div class="btns" style="margin-top:8px">'+ds.map(function(d){return '<button class="'+(d===day?'b':'g')+'" data-act="pday" data-d="'+d+'">'+esc(dayLabel(d))+'</button>'}).join('')+'</div></div>';
@@ -837,6 +837,14 @@ function potdMake(){var cv=$('potdcv');if(!cv||POTD.busy)return;if(!POTD.assets)
  POTD.cancel=GPVideo.record(cv,d,POTD.assets,function(p){var b=document.querySelector('#potdact .potd-bar i');if(b)b.style.width=Math.round(p*100)+'%'},function(err,blob,ext){POTD.busy=false;POTD.cancel=null;
   if(err)POTD.err=err;else{POTD.blob=blob;POTD.ext=ext;POTD.url=URL.createObjectURL(blob);POTD.name='glocky-potd-'+d.day+'-'+norm(d.player)+'.'+ext;toast('Video ready')}
   potdAct();var c2=$('potdcv');if(c2&&POTD.data===d&&POTD.assets)POTD.stop=GPVideo.preview(c2,d,POTD.assets)})}
+// Hook for the daily job (potd_auto.mjs): makes today's video with no clicks. Same admin gate as the tab.
+// cb({none}) when no prop reaches minGrade, cb({error}) on failure, else cb({name,ext,b64,caption,pick}).
+window.GPPotdAuto={ready:function(){return DB.length>0&&LINES.length>0&&shadowOK()},
+ make:function(o,cb){o=o||{};if(!shadowOK()){cb({error:'admin only'});return}var min=GRANK[o.minGrade||'B']||5,day=cday(),all=potdCands(day),cs=all.filter(function(l){return (GRANK[l.g.grade]||0)>=min});
+  if(!cs.length){cb({none:true,day:day,checked:all.length,best:all[0]?all[0].g.grade:''});return}
+  var d=potdData(cs[0]);GPVideo.load(d,function(A){var cv=document.createElement('canvas');cv.style.cssText='position:fixed;left:-9999px;top:0;width:10px;height:10px';document.body.appendChild(cv);
+   GPVideo.record(cv,d,A,function(){},function(err,blob,ext){cv.remove();if(err){cb({error:err});return}var r=new FileReader();
+    r.onload=function(){cb({ext:ext,name:'glocky-potd-'+d.day+'-'+norm(d.player)+'.'+ext,b64:String(r.result).split(',')[1],caption:potdCaption(d),pick:{player:d.player,team:d.team,opp:d.opp,stat:d.statLabel,line:d.line,pick:d.pick,grade:d.grade,book:d.book,when:d.when}})};r.readAsDataURL(blob)},{bps:o.bps})})}};
 function potdShare(){if(!POTD.blob)return;var f=new File([POTD.blob],POTD.name,{type:POTD.blob.type});if(!(navigator.canShare&&navigator.canShare({files:[f]}))){toast('Sharing files is not supported here. Use Download.');return}
  navigator.share({files:[f],text:potdCaption(POTD.data)}).then(function(){toast('Shared')}).catch(function(){})}
 // ---- images (grade + translucent logo only). Font: Russo One (bold, sporty), loaded from Google Fonts; falls back to Impact.

@@ -10,3 +10,5 @@ node_modules/
 *.json.tmp
 .dev.vars*
 .wrangler/
+# Pick of the Day video output (potd_auto.mjs)
+potd_out/

@@ -1,0 +1,45 @@
+name: Pick of the Day video
+# Every day: makes the Pick of the Day video from the newest data on main and posts it to Discord.
+# Needs one repository secret: DISCORD_POTD_WEBHOOK (Discord: channel settings → Integrations → Webhooks → New Webhook → Copy URL).
+# Run it any time from the Actions tab ("Run workflow"), with a different minimum grade if you like.
+on:
+  schedule:
+    - cron: "7 14 * * *" # 8:07 AM Central in winter (CST), 9:07 AM in summer (CDT). GitHub cron is UTC.
+  workflow_dispatch:
+    inputs:
+      min_grade:
+        description: "Lowest letter that may be posted (A+, A, B+, B, C+, C)"
+        default: "B"
+permissions:
+  contents: read
+concurrency:
+  group: potd
+  cancel-in-progress: false
+jobs:
+  potd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install headless browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+      - name: Make the video and post it
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_POTD_WEBHOOK }}
+          MIN_GRADE: ${{ inputs.min_grade || 'B' }}
+        run: node potd_auto.mjs
+      - name: Keep the video for 14 days
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pick-of-the-day
+          path: potd_out/
+          if-no-files-found: ignore
+          retention-days: 14

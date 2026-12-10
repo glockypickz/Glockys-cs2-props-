@@ -27,3 +27,5 @@ scout_params.json
 ask_ai.js
 ask_lookup.js
 wins_api.js
+potd_auto.mjs
+potd_out
