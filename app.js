@@ -194,7 +194,7 @@ function chips(){var c=[];c.push('<span class="chip g">'+DB.length+' players</sp
 // Shadow tab: admin only. The Worker hands out lines_history.json only to the admin (key header, or your logged-in admin account), so HIST loaded there means admin.
 // On the public github.io copy that file is open to anyone, so there the tab needs the admin key on the device.
 function shadowOK(){return !!HIST&&(!!adminKey()||!/github\.io$/i.test(location.hostname))}
-function tabs(){return TABS.concat(shadowOK()?[['shadow','◐','Shadow']]:[])}
+function tabs(){return TABS.concat(shadowOK()?[['shadow','◐','Shadow'],['potd','▶','POTD']]:[])}
 function nav(){var h=tabs().map(function(t){return '<button data-t="'+t[0]+'" class="'+(tab===t[0]?'on':'')+'"><i>'+t[1]+'</i>'+t[2]+'</button>'}).join('');$('navBot').innerHTML=h;$('navTop').innerHTML=tabs().map(function(t){return '<button data-t="'+t[0]+'" class="'+(tab===t[0]?'on':'')+'">'+t[2]+'</button>'}).join('')}
 function roster(team){return DB.filter(function(p){return teq(p.team,team)}).map(function(p){return p.name})}
 
@@ -788,8 +788,57 @@ function viewShadow(){var rows=[],up=[],skip=0,voids=0,wait=0;
  h+='<div class="card" style="margin-top:12px"><h2>Settled shadow picks · '+rows.length+'</h2>'+(rows.length?rows.slice(0,80).map(function(it){return card(it,true)}).join('')+(rows.length>80?'<div class="muted">Showing the latest 80.</div>':''):'<div class="muted">Nothing settled yet. Results fill in by themselves after the matches finish.</div>')+'</div>';
  return h}
 function viewWins(){return typeof GPWins!=='undefined'?GPWins.html():'<div class="card"><h2>Wins</h2><div class="warn">Wins is not loaded.</div></div>'}
-function render(){if(tab==='shadow'&&!shadowOK())tab='dash';document.body.setAttribute('data-tab',tab);nav();chips();var v={dash:viewDash,games:viewGames,lines:viewLines,grader:viewGrader,slip:viewSlip,wins:viewWins,players:viewPlayers,shadow:viewShadow}[tab]();$('main').innerHTML=v+(tab==='lines'?opts():'');if(tab==='wins'&&typeof GPWins!=='undefined'){if(!GPWins.state.loaded)GPWins.load(function(){if(tab!=='wins')return;var r=document.getElementById('wins-root');if(r){r.outerHTML=GPWins.html();GPWins.afterRender()}});else GPWins.afterRender()}}
+function render(){if((tab==='shadow'||tab==='potd')&&!shadowOK())tab='dash';if(tab!=='potd')potdStop();document.body.setAttribute('data-tab',tab);nav();chips();var v={dash:viewDash,games:viewGames,lines:viewLines,grader:viewGrader,slip:viewSlip,wins:viewWins,players:viewPlayers,shadow:viewShadow,potd:viewPotd}[tab]();$('main').innerHTML=v+(tab==='lines'?opts():'');if(tab==='potd')potdMount();if(tab==='wins'&&typeof GPWins!=='undefined'){if(!GPWins.state.loaded)GPWins.load(function(){if(tab!=='wins')return;var r=document.getElementById('wins-root');if(r){r.outerHTML=GPWins.html();GPWins.afterRender()}});else GPWins.afterRender()}}
 function go(t){gpClose();tab=t;render();window.scrollTo(0,0)}
+// ---- Pick of the Day video (admin only, same gate as Shadow). pick_video.js draws and records it in the browser.
+// Display only: it uses the grade already on the Lines board and never changes a grade, a lock or a line.
+var GRANK={'A+':8,'A':7,'B+':6,'B':5,'C+':4,'C':3,'D':2,'F':1};
+var POTD={cs:[],day:'',data:null,assets:null,stop:null,cancel:null,busy:false,url:'',blob:null,ext:'',name:'',err:'',key:''};
+function potdDays(){var t=cday();return [t,addDays(t,1)]}
+// Best first: highest letter, then edge. Only props that have not started, no combos, no flagged props; one row per player + stat.
+function potdCands(day){var now=NOW(),seen={};return allLines(true).filter(function(l){var t=new Date(l.start).getTime();return l.g&&!isCombo(l.player)&&!(l.g.reasons&&l.g.reasons.length)&&!isNaN(t)&&t>now&&cday(l.start)===day})
+ .sort(function(a,b){return (GRANK[b.g.grade]||0)-(GRANK[a.g.grade]||0)||b.g.edgePP-a.g.edgePP})
+ .filter(function(l){var k=norm(l.g.player)+'|'+l.stat+'|'+l.period;if(seen[k])return false;seen[k]=1;return true}).slice(0,8)}
+function potdSel(){var cs=POTD.cs||[];return cs[Math.min(sel.pidx||0,cs.length-1)]||null}
+function potdData(l){var g=l.g,st=g.stat,side=g.pick,day=cday(l.start);
+ var game=GAMES.filter(function(x){return cday(x.start)===day&&((teq(x.team1,l.team)&&teq(x.team2,l.opp))||(teq(x.team2,l.team)&&teq(x.team1,l.opp)))})[0]||null;
+ var bars=(g.cs||[]).filter(function(c){return c[st]!=null}).slice(0,10).reverse().map(function(c){return{v:c[st],d:String(c.date).slice(5).replace('-','/')}});
+ var hm=g.hits||{},hits=[['L5','l5'],['L10','l10'],['L20','l20'],['H2H','h2h'],['SZN','szn']].map(function(k){var v=hm[k[1]]||[0,0],x=v[0],n=v[1];return{k:k[0],x:side==='UNDER'?n-x:x,n:n}}).filter(function(h){return h.n});
+ var why={title:'',text:'',bullets:[]};
+ try{if(window.GPInsights){var o=insightOpts(g);o.start=l.start;var ins=GPInsights.build(g,o);if(ins){why.title=ins.headline.title||'';why.text=ins.headline.text||'';why.bullets=(ins.support||[]).filter(function(x){return x.used}).concat((ins.support||[]).filter(function(x){return !x.used})).map(function(x){return x.text}).slice(0,3)}}}catch(e){}
+ var photo=window.GPCards&&GPCards.photoSrc?(GPCards.photoSrc(g.player)||GPCards.photoSrc(l.player)):null;
+ return{player:g.player,team:l.team||g.team,opp:l.opp,statLabel:sname(st,g.period),statShort:st==='hs'?'HS':'Kills',line:l.line,pick:side,grade:g.grade,glabel:GLABEL[g.grade]||'',proj:g.proj,pPick:g.pPick,edgePP:g.edgePP,book:l.book,
+  when:dayLabel(day)+' · '+ftime(l.start)+' CT',event:game&&game.tournament||'',lan:game&&game.ev==='lan'?'LAN':game&&game.ev==='online'?'ONLINE':'',
+  date:new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',weekday:'short',month:'short',day:'numeric'}).format(new Date(l.start)).toUpperCase(),
+  photo:photo,teamLogo:window.GPCards?GPCards.logoUrl(l.team||g.team):null,oppLogo:window.GPCards?GPCards.logoUrl(l.opp):null,
+  bars:bars,avg10:bars.length?mean(bars.map(function(b){return b.v})):null,hits:hits,why:why,day:day}}
+function potdCaption(d){if(!d)return '';return '🎯 Pick of the Day ('+d.date+')\n\n'+d.player+' '+d.pick+' '+d.line+' '+d.statLabel+' · '+d.book+'\nGrade: '+d.grade+' · Projection '+(d.proj!=null?d.proj.toFixed(1):'–')+'\n'+(d.team&&d.opp?d.team+' vs '+d.opp+'\n':'')+'\nFull breakdown: glockypickz.com\n18+ · Not financial advice\n\n#CS2 #PrizePicks #Underdog'}
+function viewPotd(){var ds=potdDays(),day=sel.pday&&ds.indexOf(sel.pday)>-1?sel.pday:ds[0],cs=potdCands(day);POTD.cs=cs;POTD.day=day;var i=Math.min(sel.pidx||0,Math.max(cs.length-1,0));
+ var h='<div class="card"><h2>Pick of the Day video</h2><div class="muted">Admin only. Picks the best graded prop that has not started yet (highest letter, then edge; no combos or flagged props) and makes a '+(window.GPVideo?GPVideo.DUR:21)+'-second vertical video (1080×1920) for X, TikTok, Reels and Shorts. It uses the grade already on the Lines board and changes nothing.</div>';
+ h+='<div class="btns" style="margin-top:8px">'+ds.map(function(d){return '<button class="'+(d===day?'b':'g')+'" data-act="pday" data-d="'+d+'">'+esc(dayLabel(d))+'</button>'}).join('')+'</div></div>';
+ if(!window.GPVideo)return h+'<div class="card"><div class="warn">pick_video.js did not load. Reload the page.</div></div>';
+ if(!cs.length)return h+'<div class="card"><div class="empty-board">No graded props for '+esc(dayLabel(day))+' that have not started yet. Try the other day, or come back after the lines refresh.</div></div>';
+ var vid='<div class="card"><h2>Video</h2><canvas id="potdcv" class="potd-cv" width="1080" height="1920" aria-label="Pick of the Day video preview"></canvas><div id="potdact">'+potdActInner()+'</div></div>';
+ h+='<div class="grid c2">'+vid+'<div class="card potd-pick"><h2>Choose the pick</h2>'+cs.map(function(x,j){return '<div class="item'+(j===i?' on':'')+'"><div><b>'+esc(x.g.player)+'</b> <span class="muted">'+esc(x.team)+' vs '+esc(x.opp)+'</span><div class="muted">'+esc(x.book)+' · '+esc(sname(x.stat,x.period))+' · line '+x.line+' · proj '+x.g.proj+' · '+esc(ftime(x.start))+' CT</div></div><div class="item-side">'+gradePill(x.g)+pickChance(x.g)+'<button class="'+(j===i?'b':'g')+'" data-act="pidx" data-i="'+j+'" style="margin-top:6px">'+(j===i?'Selected':'Use this')+'</button></div></div>'}).join('')+'</div></div>';return h}
+function potdActInner(){var h='';if(!GPVideo.supported())h+='<div class="warn">This browser cannot record video. Use Chrome, Edge or Safari (computer or phone).</div>';
+ if(POTD.err)h+='<div class="warn">'+esc(POTD.err)+'</div>';
+ if(POTD.busy)return h+'<div class="muted">Recording… keep this tab open (about '+GPVideo.DUR+' seconds).</div><div class="pbar potd-bar"><i class="cash" style="width:0%"></i></div><div class="btns"><button class="g" data-act="potdcancel">Cancel</button></div>';
+ h+='<div class="btns"><button class="b" data-act="potdmake">'+(POTD.url?'Make again':'Make video')+'</button><button class="g" data-act="potdcap">Copy caption</button></div>';
+ if(POTD.url){h+='<div class="btns"><a class="potd-dl" href="'+POTD.url+'" download="'+esc(POTD.name)+'">⬇ Download .'+esc(POTD.ext)+'</a>'+(navigator.canShare?'<button class="g" data-act="potdshare">Share</button>':'')+'</div>';
+  if(POTD.ext==='webm')h+='<div class="muted" style="margin-top:6px">This browser saves WebM. X and TikTok accept it; for Instagram, make it in Safari or a recent Chrome to get MP4.</div>'}
+ return h}
+function potdAct(){var el=$('potdact');if(el)el.innerHTML=potdActInner()}
+function potdStop(){if(POTD.stop){POTD.stop();POTD.stop=null}if(POTD.busy&&POTD.cancel){POTD.cancel();POTD.busy=false;POTD.cancel=null}}
+function potdMount(){var cv=$('potdcv');if(!cv||!window.GPVideo)return;if(POTD.stop){POTD.stop();POTD.stop=null}var l=potdSel();if(!l)return;var d=potdData(l),key=d.day+'|'+d.player+'|'+d.statLabel+'|'+d.line+'|'+d.book;
+ if(key!==POTD.key){POTD.key=key;if(POTD.url)URL.revokeObjectURL(POTD.url);POTD.url='';POTD.err='';potdAct()}POTD.data=d;POTD.assets=null;
+ GPVideo.load(d,function(A){if(!cv.isConnected||POTD.data!==d)return;POTD.assets=A;if(!POTD.busy)POTD.stop=GPVideo.preview(cv,d,A)})}
+function potdMake(){var cv=$('potdcv');if(!cv||POTD.busy)return;if(!POTD.assets){toast('Still loading pictures…');return}if(POTD.stop){POTD.stop();POTD.stop=null}
+ if(POTD.url){URL.revokeObjectURL(POTD.url);POTD.url=''}POTD.err='';POTD.busy=true;potdAct();var d=POTD.data;
+ POTD.cancel=GPVideo.record(cv,d,POTD.assets,function(p){var b=document.querySelector('#potdact .potd-bar i');if(b)b.style.width=Math.round(p*100)+'%'},function(err,blob,ext){POTD.busy=false;POTD.cancel=null;
+  if(err)POTD.err=err;else{POTD.blob=blob;POTD.ext=ext;POTD.url=URL.createObjectURL(blob);POTD.name='glocky-potd-'+d.day+'-'+norm(d.player)+'.'+ext;toast('Video ready')}
+  potdAct();var c2=$('potdcv');if(c2&&POTD.data===d&&POTD.assets)POTD.stop=GPVideo.preview(c2,d,POTD.assets)})}
+function potdShare(){if(!POTD.blob)return;var f=new File([POTD.blob],POTD.name,{type:POTD.blob.type});if(!(navigator.canShare&&navigator.canShare({files:[f]}))){toast('Sharing files is not supported here. Use Download.');return}
+ navigator.share({files:[f],text:potdCaption(POTD.data)}).then(function(){toast('Shared')}).catch(function(){})}
 // ---- images (grade + translucent logo only). Font: Russo One (bold, sporty), loaded from Google Fonts; falls back to Impact.
 var IMGFONT='"Russo One",Impact,"Arial Black",sans-serif';
 (function(){try{var l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Russo+One&display=swap';document.head.appendChild(l)}catch(e){}})();
@@ -903,6 +952,12 @@ document.addEventListener('click',function(e){var b=e.target.closest('[data-act]
  else if(a==='slipgrade'){slipGradeNow()}
  else if(a==='slipclear'){slipReset();render();toast('Slip reader cleared')}
  else if(a==='slipadd'){var rr=slipUI.results&&slipUI.results.results&&slipUI.results.results[i];if(!rr){toast('Grade the slip first');return}var gp=slipClientGrade(rr.pick||{});if(!gp){toast('Can\'t add this pick');return}addSlip(gp)}
+ else if(a==='pday'){sel.pday=b.dataset.d;sel.pidx=0;render()}
+ else if(a==='pidx'){if(POTD.busy){toast('Wait for the video to finish');return}sel.pidx=i;render()}
+ else if(a==='potdmake')potdMake();
+ else if(a==='potdcancel'){if(POTD.cancel)POTD.cancel();POTD.busy=false;POTD.cancel=null;potdAct();potdMount()}
+ else if(a==='potdshare')potdShare();
+ else if(a==='potdcap'){(navigator.clipboard?navigator.clipboard.writeText(potdCaption(POTD.data)):Promise.reject()).then(function(){toast('Caption copied')}).catch(function(){toast('Copy not allowed here')})}
  else if(a==='slipto'){go('grader');var el=$('slipreader');if(el)setTimeout(function(){el.scrollIntoView({block:'start'})},50)}
 });
 document.addEventListener('input',function(e){if(e.target.id==='pq'){sel.q=e.target.value;var pos=e.target.selectionStart;render();var n=$('pq');n.focus();n.setSelectionRange(pos,pos)}});

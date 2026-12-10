@@ -159,5 +159,5 @@ function fontReady(cb){var d=false;function go(){if(!d){d=true;cb()}}setTimeout(
 function img(g,cb){fontReady(function(){whenLogos(function(){whenPhotos(function(){loadImg(logoUrl(g.team),true,function(logo){loadImg('assets/logo.png',false,function(mark){loadImg('assets/logo-tile.png',false,function(tile){loadImg(photoSrc(g.player),false,function(pic){
  var c=draw(g,logo,mark,tile,pic);if(logo||pic){try{c.getContext('2d').getImageData(0,0,1,1)}catch(e){c=draw(g,null,mark,tile,null)}}cb(c)})})})})})})})}
 loadLogos();loadPhotos();
-window.GPCards={html:html,img:img,logoUrl:logoUrl,hasPic:hasPic,dropPic:dropPic};
+window.GPCards={html:html,img:img,logoUrl:logoUrl,hasPic:hasPic,dropPic:dropPic,photoSrc:photoSrc};
 })();
