@@ -525,7 +525,7 @@ function slipReaderHtml(){
   h+='<div class="slip-results">'+slipUI.results.results.map(function(r,i){
    var p=r.pick||{},g=slipClientGrade(p);
    var head='<div class="slip-leg"><div class="muted">'+esc(p.player||'Unknown')+(p.side?' · '+esc(p.side):'')+' '+(p.line!=null?p.line:'')+' · '+esc(p.stat==='hs'?'Headshots':'Kills')+' · '+esc(p.period||'Maps 1-2')+'</div>'+slipVerdictHtml(r,g||r.grade);
-   if(g)return head+(window.GPCards?GPCards.html(g):'')+gradeCard(g)+'<div class="btns"><button type="button" class="b" data-act="slipadd" data-i="'+i+'">Add to slip</button></div></div>';
+   if(g)return head+gradeCard(g,{start:(p&&(p.start||p.starts_at))||''})+'<div class="btns"><button type="button" class="b" data-act="slipadd" data-i="'+i+'">Add to slip</button></div></div>';
    return head+'</div>';
   }).join('')+'</div>';
  }
@@ -637,7 +637,7 @@ function viewGrader(){var combo=isCombo(sel.player),p=combo?{name:sel.player}:fi
  else if(!p)h+='<div class="card"><div class="warn">No player named "'+esc(sel.player)+'" in the data.</div></div>';
  else if(!g&&miss)h+='<div class="card"><div class="warn">Cannot grade this combo: no usable '+unit+' stats for '+esc(miss)+'. Every player in a combo needs stats.</div></div>';
  else if(!g)h+='<div class="card"><div class="warn">Not enough '+unit+' data for '+esc(p.name)+' yet'+(per==='Map 1'?' (needs Map 1 logs)':' (needs matches where both Map 1 and Map 2 were played)')+' or the line is empty.</div></div>';
- else h+='<div>'+(window.GPCards?GPCards.html(g):'')+gradeCard(g)+scoutCard(g)+'</div>';return h+'</div>'+slipReaderHtml()+opts()}
+ else h+='<div>'+gradeCard(g,{start:sel.start})+scoutCard(g)+'</div>';return h+'</div>'+slipReaderHtml()+opts()}
 // ---- bar chart: real number on every bar, dashed line = the prop line, green over / red under
 function chart(cs,st,line,n){var rows=cs.slice(0,n||10).filter(function(c){return c[st]!=null}).reverse();if(!rows.length)return '<div class="muted">No '+(st==='hs'?'headshot':'kill')+' data for this selection.</div>';
  var hasL=line!=null&&!isNaN(line),mx=Math.max.apply(null,rows.map(function(c){return c[st]}).concat([hasL?line:0,1]))*1.25;
@@ -647,9 +647,59 @@ function chart(cs,st,line,n){var rows=cs.slice(0,n||10).filter(function(c){retur
 function evLogsFor(team){var out=[];if(!team)return out;DB.forEach(function(p){if(!teq(p.team,team))return;(p.logs||[]).forEach(function(l){if(l.ev==='lan'||l.ev==='online')out.push({date:l.date,ev:l.ev})})});return out}
 var TEAM_MAP_ROWS=null,TEAM_MAP_N=-1;function teamMapRows(){if(TEAM_MAP_ROWS&&TEAM_MAP_N===DB.length)return TEAM_MAP_ROWS;var rows=[];DB.forEach(function(p){(p.logs||[]).forEach(function(l){if(!l.date||!l.map||l.n==null)return;rows.push({team:p.team,date:l.date,map:l.map,n:l.n})})});TEAM_MAP_ROWS=rows;TEAM_MAP_N=DB.length;return rows}
 function insightOpts(g){var p=g&&!isCombo(g.player)?find(g.player,g.team):null,evLogs=[];if(g&&g.team)evLogs=evLogs.concat(evLogsFor(g.team));if(g&&g.opp)evLogs=evLogs.concat(evLogsFor(g.opp));return{logs:p&&p.logs||null,evLogs:evLogs,teamRows:teamMapRows(),strength:STRENGTH,ranks:RANK,games:GAMES,tn:tn,start:sel.start||'',today:cday(),before:'9999',esc:esc}}
-function gradeCard(g){var tab=sel.gtab||'insights';
- var head='<div class="muted">'+esc(g.player)+' · '+esc(g.team)+(g.opp?' vs '+esc(g.opp):'')+' · '+sname(g.stat,g.period)+' · line '+g.line+'</div><div class="grade'+gclass(g.grade)+'">'+g.grade+'</div>'+baitBadge(g)+blowBadge(g)+warnIcon(g)+'<div><span class="pill '+(g.pick==='UNDER'?'u':'')+'">'+esc(g.label)+'</span>'+(g.lan?' <span class="pill lan" title="LAN match: the grade uses this player\'s LAN games only (blended with overall when thin)">LAN data</span>':'')+'</div>'+blowPropLine(g);
- var tabs='<div class="gtabs" role="tablist"><button type="button" class="g'+(tab==='insights'?' on':'')+'" role="tab" aria-selected="'+(tab==='insights'?'true':'false')+'" data-act="gtab" data-tab="insights">Insights</button><button type="button" class="g'+(tab==='grade'?' on':'')+'" role="tab" aria-selected="'+(tab==='grade'?'true':'false')+'" data-act="gtab" data-tab="grade">Grade</button></div>';
+// ---- grade result dashboard: the top of every grade result (Grader tab and slip results). Display only: never changes a grade.
+function pdSide(g){return g.pick==='UNDER'?'under':'over'}
+function pdHit(v,g){return g.pick==='UNDER'?v<g.line:v>g.line}
+function pdSeason(g){var cs=(g.cs||[]).filter(function(c){return c[g.stat]!=null});var yr=cs.length?String(cs[0].date).slice(0,4):'';return cs.filter(function(c){return String(c.date).slice(0,4)===yr})}
+// Usual line: median first line of this player's last 10 earlier props (same stat, period and book) from the saved history.
+function pdUsual(g){var src=HIST||PREG||[];if(!src.length||isCombo(g.player))return null;var k=norm(g.player),bk=norm(g.book),per=g.period||'Maps 1-2',today=cday(),xs=[];
+ src.forEach(function(e){if(norm(e.player)!==k||normStat(e.stat)!==g.stat||(e.period||'Maps 1-2')!==per)return;if(bk&&norm(e.book)!==bk)return;if(!e.start||cday(e.start)>=today)return;var L=e.first_line!=null?+e.first_line:+e.line;if(!isNaN(L))xs.push([e.start,L])});
+ if(xs.length<3)return null;xs.sort(function(a,b){return a[0]<b[0]?1:-1});var v=xs.slice(0,10).map(function(x){return x[1]}).sort(function(a,b){return a-b});return{v:v[Math.floor(v.length/2)],n:v.length}}
+// Map results per series from the player's own logs (rw = rounds his team won on the map, rd = rounds played)
+function pdResults(p){var R={};(p&&p.logs||[]).forEach(function(l){if(l.mid==null||l.rw==null||l.rd==null||!(l.n===1||l.n===2))return;(R[l.mid]=R[l.mid]||{})[l.n]=l.rw*2>l.rd});return R}
+function pdSplits(g,p){if(!p)return null;var R=pdResults(p),m1=g.period==='Map 1',B={};var defs=m1?[['w','Won map 1'],['l','Lost map 1']]:[['ww','Won both maps'],['s','Split the maps'],['ll','Lost both maps']];
+ defs.forEach(function(d){B[d[0]]={k:d[1],v:[]}});
+ pdSeason(g).forEach(function(c){var r=R[c.mid];if(!r)return;var key;if(m1){if(r[1]==null)return;key=r[1]?'w':'l'}else{if(r[1]==null||r[2]==null)return;key=r[1]&&r[2]?'ww':!r[1]&&!r[2]?'ll':'s'}B[key].v.push(c[g.stat])});
+ return defs.map(function(d){var v=B[d[0]].v;return{key:d[0],k:d[1],n:v.length,hit:v.filter(function(x){return pdHit(x,g)}).length,avg:v.length?mean(v):null}})}
+function pdForm(p,g){if(!p)return null;var mids={},ord=[];(g.cs||[]).slice(0,10).forEach(function(c){mids[c.mid]=1});var r=[],fk=[];(p.logs||[]).forEach(function(l){if(!mids[l.mid]||!l.x)return;if(l.x.player_rating!=null)r.push(+l.x.player_rating);if(l.x.first_kills!=null)fk.push(+l.x.first_kills)});
+ return{rating:r.length>=3?mean(r):null,fk:fk.length>=3?mean(fk):null,maps:Math.max(r.length,fk.length)}}
+function pdTile(k,v,sub,cls){return '<div class="pd-tile"><div class="pd-k">'+k+'</div><div class="pd-v'+(cls?' '+cls:'')+'">'+v+(sub?'<small>'+sub+'</small>':'')+'</div></div>'}
+function pdChart(g){var rows=(g.cs||[]).filter(function(c){return c[g.stat]!=null}).slice(0,10).reverse();if(!rows.length)return '';
+ var vals=rows.map(function(c){return c[g.stat]}),mx=Math.max.apply(null,vals.concat([g.line,g.proj||0]))*1.18,avg=mean(vals),us=pdUsual(g);
+ var bars=rows.map(function(c){var v=c[g.stat],cl=v>g.line?'o':v<g.line?'u':'p';return '<div class="pd-bc" title="'+esc(c.date)+' vs '+esc(c.opp||'')+'"><b class="'+cl+'">'+v+'</b><i class="'+cl+'" style="height:'+(v/mx*100).toFixed(1)+'%"></i></div>'}).join('');
+ var note='Last '+rows.length+' avg <b>'+avg.toFixed(1)+'</b>'+(us?' · line '+(g.line<us.v?'down':g.line>us.v?'up':'same as')+' '+(g.line===us.v?'usual ':'from usual ')+us.v:'');
+ var d0=rows[0].date,d1=rows[rows.length-1].date,fmtd=function(s){var d=new Date(String(s).slice(0,10)+'T12:00:00Z');return isNaN(d)?'':new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'}).format(d)};
+ return '<div class="pd-box pd-chart"><div class="pd-ch"><span class="pd-k">Last '+rows.length+' series</span><span class="pd-leg"><i class="dash"></i>Line '+g.line+'</span><span class="pd-leg"><i class="proj"></i>Proj '+g.proj+'</span><span class="pd-note">'+note+'</span></div>'+
+  '<div class="pd-plot"><div class="pd-ln" style="bottom:'+(g.line/mx*100).toFixed(1)+'%"></div>'+(g.proj!=null?'<div class="pd-pj" style="bottom:'+(g.proj/mx*100).toFixed(1)+'%"></div>':'')+bars+'</div>'+
+  '<div class="pd-cf"><span>← older</span><span>'+esc(fmtd(d0))+' – '+esc(fmtd(d1))+'</span><span>latest →</span></div></div>'}
+function pdDash(g,o){o=o||{};var combo=isCombo(g.player),p=combo?null:find(g.player,g.team),side=pdSide(g),up=g.pick!=='UNDER',start=o.start||'';
+ var gc=gclass(g.grade),gcol=gc===''?'g':gc===' mid'?'a':'r',season=pdSeason(g),h=g.hits||{},h2=h.h2h||[0,0],h2x=up?h2[0]:h2[1]-h2[0];
+ var winp=g.opp?eloWinp(g.team,g.opp,start):null,sp=combo?null:pdSplits(g,p),fm=combo?null:pdForm(p,g),us=pdUsual(g);
+ var photo=!combo&&window.GPCards&&GPCards.photoSrc?GPCards.photoSrc(g.player):null,logo=window.GPCards?GPCards.logoUrl(g.team):null,when=start?dayLabel(cday(start))+' '+ftime(start)+' CT':'';
+ var top='<div class="pd-top"><div class="pd-who"><div class="pd-name">'+esc(g.player)+'</div><div class="pd-sub">'+esc(g.team)+(g.opp?' <span>vs</span> '+esc(g.opp):'')+(when?' · '+esc(when):'')+'</div>'+
+  '<div class="pd-pick '+(up?'o':'u')+'">'+(up?'▲ OVER':'▼ UNDER')+'</div><div class="pd-flags">'+baitBadge(g)+blowBadge(g,{start:start})+warnIcon(g,{start:start})+(g.lan?' <span class="pill lan">LAN data</span>':'')+'</div></div>'+
+  '<div class="pd-lineb"><div class="pd-line">'+g.line+'</div><div class="pd-stat">'+esc(sname(g.stat,g.period)).replace(' ',' · ').toUpperCase()+'</div></div></div>';
+ var board='<div class="pd-mid"><div class="pd-bk"><div class="pd-bkc">'+(photo?'<img src="'+esc(photo)+'" alt="">':logo?'<img class="lg" src="'+esc(logo)+'" alt="" crossorigin="anonymous" onerror="this.remove()">':'<div class="pd-ini">'+esc(String(g.player).slice(0,2).toUpperCase())+'</div>')+
+  '<div class="pd-bkt">'+esc(g.team)+'</div><b>'+esc(g.player)+'</b><div class="pd-bkt">'+(g.opp?'vs '+esc(g.opp)+' · ':'')+esc(g.period||'Maps 1-2')+(when?' · '+esc(when):'')+'</div><div class="pd-bkl">'+g.line+' <span>'+esc(sname(g.stat,g.period))+'</span></div>'+
+  '<div class="pd-ml"><span'+(up?'':' class="on u"')+'>↓ Less</span><span'+(up?' class="on"':'')+'>↑ More</span></div></div><div class="pd-bkn">On the board<br><b>'+esc(g.book||'PrizePicks')+'</b></div></div>'+
+  '<div class="pd-gr '+gcol+'"><div class="pd-letter">'+esc(g.grade)+'</div><div class="pd-gl">'+esc(GLABEL[g.grade]||'')+'</div><div class="pd-gp">'+esc(g.pick)+' '+pc1(g.pPick)+'</div></div></div>';
+ var likely=sp&&winp!=null?sp.filter(function(r){return r.key===(winp>=0.5?(g.period==='Map 1'?'w':'ww'):(g.period==='Map 1'?'l':'ll'))})[0]:null;
+ var tiles='<div class="pd-tiles">'+pdTile('Glocky projection',g.proj,(g.edge>=0?'+':'')+g.edge+' vs line','c')+pdTile('Season',season.length?season.filter(function(c){return pdHit(c[g.stat],g)}).length+'/'+season.length:'–',season.length?side:'',season.length?(season.filter(function(c){return pdHit(c[g.stat],g)}).length/season.length>0.5?'g':'r'):'')+
+  (function(){var hs=g.opp?season.filter(function(c){return teq(c.opp,g.opp)}):[],x=hs.filter(function(c){return pdHit(c[g.stat],g)}).length,n=hs.length;return pdTile('H2H',n?x+'/'+n:'–',n?side:g.opp?'no games':'no opponent',n?(x/n>0.5?'g':x/n<0.5?'r':''):'')})()+
+  pdTile(esc(g.team||'Team')+' win',winp!=null?Math.round(winp*100)+'%':'–',winp!=null?'':!g.team?'no team':'no opponent',winp!=null?(winp>=0.5?'g':'r'):'')+
+  (likely?pdTile(esc(likely.k),likely.n?likely.hit+'/'+likely.n:'–',likely.n?side:'',likely.n?(likely.hit/likely.n>0.5?'g':'r'):''):pdTile('Last 10',(function(){var l=season.slice(0,10);return l.length?l.filter(function(c){return pdHit(c[g.stat],g)}).length+'/'+l.length:'–'})(),side,''))+
+  pdTile(esc(g.book||'PrizePicks')+' break-even',pc1(g.be),'','')+'</div>';
+ var sAvg=season.length?mean(season.map(function(c){return c[g.stat]})):null,hh=g.opp?season.filter(function(c){return teq(c.opp,g.opp)}):[],hAvg=hh.length?mean(hh.map(function(c){return c[g.stat]})):null,diff=g.proj-g.line;
+ var row=function(k,v,s,cl){return '<tr><td>'+k+'</td><td class="'+(cl||'')+'">'+v+'</td><td>'+s+'</td></tr>'};
+ var t1='<div class="pd-box"><div class="pd-k">The line</div><table class="pd-t">'+row(esc(g.book||'PrizePicks'),g.line,us?'usual '+us.v:'')+row('Glocky projection',g.proj,Math.abs(diff).toFixed(1)+' '+(diff>=0?'over':'under'),diff>=0?'g':'r')+
+  (g.opp?row('H2H vs '+esc(g.opp),hAvg!=null?hAvg.toFixed(1):'–',hh.length?'avg · '+hh.filter(function(c){return pdHit(c[g.stat],g)}).length+'/'+hh.length+' '+side:'no games',hAvg==null?'':pdHit(hAvg,g)?'g':'r'):'')+
+  row('Season',sAvg!=null?sAvg.toFixed(1):'–',season.length?'avg · '+season.filter(function(c){return pdHit(c[g.stat],g)}).length+'/'+season.length+' '+side:'',sAvg==null?'':pdHit(sAvg,g)?'g':'r')+'</table></div>';
+ var t2='';if(sp){t2='<div class="pd-box"><div class="pd-k">By match result'+(winp!=null?' · '+esc(g.team)+' '+Math.round(winp*100)+'% to win':'')+'</div><table class="pd-t">'+sp.map(function(r){return row(esc(r.k),r.n?r.hit+' of '+r.n+' '+side:'–',r.avg!=null?'avg '+r.avg.toFixed(1):'',r.n?(r.hit/r.n>0.5?'g':'r'):'')}).join('')+
+  (fm&&fm.rating!=null?row('Rating (0–10), last 10',fm.rating.toFixed(2),fm.maps+' maps',''):'')+(fm&&fm.fk!=null?row('Opening kills / map',fm.fk.toFixed(1),'last 10',''):'')+'</table></div>'}
+ return '<div class="pd">'+top+board+tiles+pdChart(g)+'<div class="pd-two">'+t1+t2+'</div>'+(g.reasons&&g.reasons.length?'<div class="warn">⚑ '+esc(g.reasons.join('; '))+'</div>':'')+blowPropLine(g,{start:start})+'</div>'}
+function gradeCard(g,o){o=o||{};var tab=sel.gtab||'insights';
+ var head=pdDash(g,o);
+ var tabs='<div class="gtabs" role="tablist">'+[['insights','Insights'],['grade','Breakdown'],['card','Card']].map(function(t){return '<button type="button" class="g'+(tab===t[0]?' on':'')+'" role="tab" aria-selected="'+(tab===t[0]?'true':'false')+'" data-act="gtab" data-tab="'+t[0]+'">'+t[1]+'</button>'}).join('')+'</div>';
  var ins=window.GPInsights?GPInsights.html(g,insightOpts(g)):'';
  var gradeView='<div class="stats"><div class="st"><b>'+g.over+'/'+g.of+'</b><span>Over, this season</span></div></div>'+
  (g.hits?'<h2 style="margin-top:12px">Hit rate vs '+g.line+'</h2>'+hitBoxes(g.hits)+'<div class="muted">Series ('+(g.period==='Map 1'?'Map 1':'Maps 1-2')+') that went over this exact line: the last 5 / 10 / 15 / 20, vs '+esc(g.opp||'this opponent')+' this season, and the full season. Display only: the letter comes from the edge versus the book\'s break-even, not from these hit rates. '+(GPModel.PARAMS.w_hr>0?'Blended into the chance at weight '+GPModel.PARAMS.w_hr+'.':'Shown for reference only: the backtest found it does not improve the grade, so it is not used in it.')+'</div>':'')+
@@ -658,7 +708,8 @@ function gradeCard(g){var tab=sel.gtab||'insights';
  '<div class="muted" style="margin-top:6px">'+esc(g.adj)+'. '+GRADE_LEGEND+' Role and map veto are not in the data.</div>'+
  '<h2 style="margin-top:12px">Last 10 ('+(g.period==='Map 1'?'Map 1':'Maps 1-2')+')</h2><div class="scroll"><table><tr><th>Date</th><th>Opp</th><th>Maps</th><th>'+(g.stat==='hs'?'HS':'Kills')+'</th></tr>'+g.cs.slice(0,10).map(function(c){return '<tr><td>'+esc(c.date)+'</td><td>'+esc(c.opp)+'</td><td>'+esc(c.maps)+'</td><td>'+(c[g.stat]==null?'':c[g.stat])+'</td></tr>'}).join('')+'</table></div>';
  var btns='<div class="btns"><button class="b" data-act="gadd">Add to slip</button><button class="g" data-act="gimg">Download image</button><button class="g" data-act="gshare">Share</button></div>';
- return '<div class="card gresult">'+head+tabs+'<div class="gview'+(tab==='insights'?'':' hide')+'" data-gview="insights" role="tabpanel">'+(ins||'<div class="muted">No insights for this grade.</div>')+'</div><div class="gview'+(tab==='grade'?'':' hide')+'" data-gview="grade" role="tabpanel">'+gradeView+'</div>'+btns+'</div>'}
+ var card='<div class="gview'+(tab==='card'?'':' hide')+'" data-gview="card" role="tabpanel">'+(window.GPCards?GPCards.html(g):'')+'<div class="muted" style="text-align:center">This card is what Download image and Share send.</div></div>';
+ return '<div class="card gresult">'+head+btns+tabs+'<div class="gview'+(tab==='insights'?'':' hide')+'" data-gview="insights" role="tabpanel">'+(ins||'<div class="muted">No insights for this grade.</div>')+'</div><div class="gview'+(tab==='grade'?'':' hide')+'" data-gview="grade" role="tabpanel">'+gradeView+'</div>'+card+'</div>'}
 // ---- auto slips: strong overs and strong unders, mixed
 var svar='var',excl={};
 function shuf(arr){if(svar!=='var')return arr;var t=arr.slice(0,10),r=arr.slice(10);for(var i=t.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),x=t[i];t[i]=t[j];t[j]=x}return t.concat(r)}
