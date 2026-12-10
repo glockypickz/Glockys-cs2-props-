@@ -60,7 +60,7 @@ async function live(url, ctx) {
 // Live scores from Cito (/cs2/live costs 0 credits): one call per CITO_LIVE_TTL seconds at most, shared by every viewer through
 // the edge cache. The key (CITO_API_KEY, a Worker secret) never reaches the browser. Only the fields the Games tab uses are passed on.
 const CITO = "https://api.citoapi.com/api/v1";
-const CITO_LIVE_TTL = 15;
+const CITO_LIVE_TTL = 10;
 const CITO_KEEP = ["id", "matchId", "status", "bestOf", "eventName", "team1Id", "team2Id", "team1Name", "team2Name", "team1Score", "team2Score",
   "score", "currentMapScore", "currentMap", "currentRound", "roundTimeSeconds", "roundTimeLeft", "currentScoreCt", "currentScoreT",
   "ctTeam", "tTeam", "latestSnapshotAt", "liveDataAvailable", "liveSource", "availableSubresources", "teams", "maps"];
@@ -98,16 +98,19 @@ async function citoLive(env, ctx) {
   return out;
 }
 
-// Live player stats from Cito: /cito-stats/<cito match id> -> Maps 1-2 with status, score and each player's kills / headshots,
-// including the map being played (Cito source "live"). 1 Cito credit per call, edge-cached CITO_STATS_TTL seconds so every
-// viewer shares one call per match. Only asked for while someone has a live match open with props on it.
-const CITO_STATS_TTL = 30;
+// Live player stats from Cito: /cito-stats/<cito match id>?v=<round|score> -> Maps 1-2 with status, score and each player's
+// kills / headshots for the map being played (Cito source "live"). 1 Cito credit per call. The page asks only when the free live
+// feed shows a new round on map 1 or 2, so a call is spent per round, not per poll; every viewer shares it (cached per round),
+// and one match is read at most once per CITO_STATS_MIN seconds whatever is asked.
+const CITO_STATS_TTL = 600, CITO_STATS_MIN = 8;
 
 async function citoStats(url, env, ctx) {
   const id = (url.pathname.match(/^\/cito-stats\/(cs2-match-\d{1,12})$/) || [])[1];
   if (!id) return citoJson({ ok: false, error: "bad match id", maps: [] }, 400);
-  const cache = caches.default, key = new Request("https://cito-stats-cache.internal/" + id);
-  const hit = await cache.match(key);
+  const v = String(url.searchParams.get("v") || "").replace(/[^0-9a-z|_-]/gi, "").slice(0, 40);
+  const cache = caches.default, key = new Request("https://cito-stats-cache.internal/" + id + "/" + v),
+    recent = new Request("https://cito-stats-cache.internal/" + id + "/recent");
+  const hit = (await cache.match(key)) || (await cache.match(recent));
   if (hit) return hit;
   if (!env.CITO_API_KEY) return citoJson({ ok: false, error: "no key", maps: [] });
   let out;
@@ -129,7 +132,9 @@ async function citoStats(url, env, ctx) {
     out = citoJson({ ok: false, error: "cito unreachable", maps: [] });
   }
   out.headers.set("Cache-Control", "public, max-age=" + CITO_STATS_TTL);
-  ctx.waitUntil(cache.put(key, out.clone()));
+  const rec = new Response(out.clone().body, out);
+  rec.headers.set("Cache-Control", "public, max-age=" + CITO_STATS_MIN);
+  ctx.waitUntil(Promise.all([cache.put(key, out.clone()), cache.put(recent, rec)]));
   return out;
 }
 
