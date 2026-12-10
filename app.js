@@ -115,6 +115,10 @@ function find(name,team){
  if(!r&&team){ // same team only: one name contained in the other (tags like "EP.-4Z"), real history required
   var c=canon(name),cand=DB.filter(function(p){if(!teq(p.team,team)||nlogs(p)<6)return false;var d=canon(p.name),sh=d.length<c.length?d:c,lo=d.length<c.length?c:d;return sh.length>=4&&lo.indexOf(sh)>-1});
   if(cand.length===1)r=cand[0]}
+ if(!r&&team){ // bo3.gg tags around the nickname ("GL `iM-", "SG-fame-", "LODIS|Qlocuu"): one tag-free part equals the name. Same as grader.py find.
+  var c2=canon(name),cand2=DB.filter(function(p){return teq(p.team,team)&&nlogs(p)>=6&&String(p.name).split(/[^0-9A-Za-z]+/).filter(Boolean).map(canon).indexOf(c2)>-1});
+  if(cand2.length===1)r=cand2[0]}
+ if(!r&&team&&ex&&ex.length===1&&k.length>=4&&nlogs(ex[0])>=20)r=ex[0]; // moved team: the only player with exactly this name, with real history
  FM[mk]=r||undefined;return FM[mk]}
 // ---- grader v2 (model.js): decayed per-round rate shrunk to the team, Elo strength + expected rounds, negative binomial P(over)
 // o = {team, book, odds, before}; before = 'YYYY-MM-DD' grades with data from before that day only (track record)

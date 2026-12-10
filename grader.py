@@ -202,7 +202,7 @@ H2H_EXTRA_LIVE = True   # live v1 blend also sees the older meetings in h2h.json
 
 ALIASES = {"4Z": "EP.-4Z", "Ag1l": "agl", "koala": "koaLx", "EmiliaQAQ": "Emilia-3-"}
 # Book / bo3.gg team-name variants (keys and values are tn() keys). Same table in model.js.
-TEAM_ALIASES = {"betm33": "33", "wraithpcific": "pcific", "lowcortisolbr": "lowcortisol", "lifesagame": "lag", "dendelecs": "dendele", "honved": "honvd"}
+TEAM_ALIASES = {"betm33": "33", "wraithpcific": "pcific", "lowcortisolbr": "lowcortisol", "lifesagame": "lag", "dendelecs": "dendele", "honved": "honvd", "1win": "1w", "betclicapogee": "betclic"}
 
 PERIOD_12 = "Maps 1-2"
 PERIOD_MAP1 = "Map 1"
@@ -778,6 +778,14 @@ class Grader:
                     cand.append(p)
             if len(cand) == 1:
                 r = cand[0]
+        if not r and team:   # bo3.gg tags around the nickname ("GL `iM-", "SG-fame-", "LODIS|Qlocuu"): one tag-free part equals the name
+            c = canon(name)
+            cand = [p for p in self.players if teq(p.get("team"), team) and nl(p) >= 6
+                    and c in [canon(t) for t in re.split(r"[^0-9A-Za-z]+", str(p["name"])) if t]]
+            if len(cand) == 1:
+                r = cand[0]
+        if not r and team and ex and len(ex) == 1 and len(k) >= 4 and nl(ex[0]) >= 20:
+            r = ex[0]   # moved team: the only player anywhere with exactly this name, with real history
         self._memo[mk] = r
         return r
 

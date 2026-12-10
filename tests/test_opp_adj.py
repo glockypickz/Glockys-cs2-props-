@@ -69,7 +69,7 @@ const M=require(process.argv[1]+'/model.js');const fs=require('fs');
 const d=M.decodePlayers(JSON.parse(fs.readFileSync(process.argv[1]+'/players.json','utf8')));const q=JSON.parse(fs.readFileSync(0,'utf8'));
 const ctx=M.build(d.players,null,null,d.ranks||{});
 const adj=q.adj.map(c=>M.oppAdjust(ctx,c.name,c.team,c.opp,c.st,c.start,c.period,c.tier));
-const gr=q.grade.map(c=>{const p=d.players[c.i];const g=M.grade(ctx,p,c.st,c.line,c.opp,{team:c.team,before:c.before,period:c.period,start:c.start,name:c.name,tier:c.tier,ev:null,maps:[]});
+const gr=q.grade.map(c=>{const p=d.players[c.i];const g=M.grade(ctx,p,c.st,c.line,c.opp,{team:c.team,before:c.before,period:c.period,start:c.start,name:c.name,tier:c.tier,ev:null,maps:[],teamStr:0});
  return g?{proj:g.proj,projRaw:g.projRaw,grade:g.grade,pick:g.pick,mult:g.oppAdj?g.oppAdj.mult:null,unadj:g.v1.projUnadj==null?g.v1.proj:g.v1.projUnadj,raw:g.v1.proj}:null});
 const tiers=q.tiers.map(c=>M.matchTier(c.team,c.opp,c.start,c.games));
 process.stdout.write(JSON.stringify({K:{tag:M.OPP_ADJ_TAG,w:M.OPP_ADJ_W,wu:M.OPP_ADJ_W_UNKNOWN,prior:M.OPP_ADJ_PRIOR,min:M.OPP_ADJ_MIN_MAPS,version:M.VERSION,shrink:M.PROJ_SHRINK},
@@ -119,8 +119,9 @@ class Constants(unittest.TestCase):
                  ("MOUZ", "NAVI", "2026-12-06T17:00:00Z", "T2"), ("NAVI", "MOUZ", "2026-12-09T12:00:00Z", "T3"),
                  ("Vitality", "G2", "2026-12-06T18:00:00Z", None),     # no tier in games.json
                  ("Spirit", "MOUZ", "2026-12-06T18:00:00Z", None),       # other pairs, one team each: not the same match
-                 ("1win", "Team Vitality", "2026-12-11T09:00:00Z", "T1"),  # one side renamed: one team + start within 3 h
-                 ("Team Vitality", "1win", "2026-12-11T13:00:00Z", None)]  # one team only and 4 h away: unknown
+                 ("1winners", "Team Vitality", "2026-12-11T09:00:00Z", "T1"),  # one side renamed: one team + start within 3 h
+                 ("Team Vitality", "1winners", "2026-12-11T13:00:00Z", None),  # one team only and 4 h away: unknown
+                 ("Team Vitality", "1win", "2026-12-11T13:00:00Z", "T1")]  # book "1win" = bo3.gg "1w Team" (TEAM_ALIASES): same pair
         for team, opp, start, want in cases:
             self.assertEqual(G.match_tier(team, opp, start, games=GAMES), want, (team, opp, start))
         j = js({"adj": [], "grade": [], "days": [], "tiers": [{"team": a, "opp": b, "start": s, "games": GAMES} for a, b, s, _ in cases]})
@@ -190,16 +191,16 @@ class GradePath(unittest.TestCase):
                                   "period": period, "tier": tier})
                     py_adj.append(oa)
             before = e["start"][:10]
-            base = G.grade(p, st, float(e["line"]), e["opponent"], e.get("team"), before=before, ev=None, maps=[])
+            base = G.grade(p, st, float(e["line"]), e["opponent"], e.get("team"), before=before, ev=None, maps=[], team_str=0.0)
             if not base:
                 continue
-            g = G.grade(p, st, float(e["line"]), e["opponent"], e.get("team"), before=before, ev=None, maps=[],
+            g = G.grade(p, st, float(e["line"]), e["opponent"], e.get("team"), before=before, ev=None, maps=[], team_str=0.0,
                         start=e["start"], name=e["player"], tier="T2")
             mult = g["opp_adj"]["mult"]
             used += mult != 1.0
             self.assertEqual(g["proj_raw"], round1(base["v1"]["proj"] * mult))
             self.assertEqual(g["proj"], round1(base["v1"]["proj"] * mult * PROJ_SHRINK))
-            no = G.grade(p, st, float(e["line"]), e["opponent"], e.get("team"), before=before, ev=None, maps=[],
+            no = G.grade(p, st, float(e["line"]), e["opponent"], e.get("team"), before=before, ev=None, maps=[], team_str=0.0,
                          start=e["start"], name=e["player"], tier="T2", opp_adj=False)
             self.assertEqual((no["proj"], no["grade"], no["pick"]), (base["proj"], base["grade"], base["pick"]))
             gr_q.append({"i": idx[id(p)], "st": st, "line": float(e["line"]), "opp": e["opponent"], "team": e.get("team"),
@@ -231,9 +232,9 @@ class GradePath(unittest.TestCase):
                 continue
             st = "hs" if "head" in e["stat"].lower() else "kills"
             before = e["start"][:10]
-            base = G.grade(p, st, float(e["line"]), e["opponent"], e.get("team"), before=before, ev=None, maps=[])
+            base = G.grade(p, st, float(e["line"]), e["opponent"], e.get("team"), before=before, ev=None, maps=[], team_str=0.0)
             for kw in ({}, {"start": e["start"], "tier": None}, {"start": e["start"], "tier": "T9"}):
-                g = G.grade(p, st, float(e["line"]), e["opponent"], e.get("team"), before=before, ev=None, maps=[], **kw)
+                g = G.grade(p, st, float(e["line"]), e["opponent"], e.get("team"), before=before, ev=None, maps=[], team_str=0.0, **kw)
                 if base:
                     self.assertEqual((g["proj"], g["grade"], g["pick"]), (base["proj"], base["grade"], base["pick"]))
 
