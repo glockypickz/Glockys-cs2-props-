@@ -1,13 +1,13 @@
-"""Daily grader check + auto-tune (runs once a day after the overnight results are settled; .github/workflows/tune.yml).
+"""Grader check + auto-tune, every 12 hours (.github/workflows/tune.yml: about 4:47 AM and 4:47 PM Central).
 
-1. Report: why yesterday's picks won or lost (Over/Under, stat, LAN/online, long or overtime matches, blowouts,
+1. Report: why the picks settled since the last check won or lost (Over/Under, stat, LAN/online, long or overtime matches, blowouts,
    worst teams and matches, biggest misses). Saved to tune_report.json (admin only: the Worker hides it from customers).
 2. Tune: picks the live projection cut (grader.PROJ_SHRINK = model.js PROJ_SHRINK) that would have hit most often
    over the last WINDOW days of settled live picks, newer days counting more (half-life HALF_LIFE days), scores
    smoothed over neighbouring values so one lucky value cannot win. Safety limits:
      - needs MIN_PICKS settled picks in the window, else no change
      - changes only when the best value beats the current one by MARGIN (hit rate)
-     - moves at most STEP per day, and stays between LO and HI
+     - moves at most STEP per check (two checks a day), and stays between LO and HI
    When it changes, grader.py and model.js get the new value (they must match) and fetch_lines.REGRADE_TAG becomes
    "tune-<value>", so every prop that has not started is regraded once at the next hourly lines run. Started and
    settled picks are never touched. Replay Nov 28 - Dec 10 2026 (4,814 settled picks): 51.3% vs 49.6% live.
@@ -16,7 +16,7 @@ Run with --dry-run to print the report and decision without writing anything.
 import datetime, json, re, sys
 from collections import defaultdict
 
-WINDOW, HALF_LIFE, MIN_PICKS, MARGIN, STEP, LO, HI = 21, 7.0, 600, 0.005, 0.03, 0.90, 1.00   # range: grader tests pass across it
+WINDOW, HALF_LIFE, MIN_PICKS, MARGIN, STEP, LO, HI = 21, 7.0, 600, 0.005, 0.02, 0.90, 1.00   # range: grader tests pass across it
 KS = [round(LO + 0.01 * i, 2) for i in range(int(round((HI - LO) / 0.01)) + 1)]
 CT = datetime.timezone(datetime.timedelta(hours=-6))   # Central, fixed UTC-6 (same as the site's Track Record)
 SRC = {"grader.py": r"^(PROJ_SHRINK = )([0-9.]+)", "model.js": r"^(var PROJ_SHRINK=)([0-9.]+)(;)"}
@@ -68,7 +68,7 @@ def scores(rows, today):
 
 
 def decide(rows, today, cur):
-    win = [x for x in rows if today - datetime.timedelta(days=WINDOW) <= x["day"] < today]
+    win = [x for x in rows if today - datetime.timedelta(days=WINDOW) <= x["day"] <= today]   # settled picks only, today's included
     d = {"window_days": WINDOW, "picks": len(win), "from": cur, "to": cur, "best": None, "changed": False}
     if len(win) < MIN_PICKS:
         d["why"] = "only %d settled picks in the last %d days (need %d): no change" % (len(win), WINDOW, MIN_PICKS)
@@ -109,10 +109,22 @@ def wl(rs):
     return {"w": w, "l": len(rs) - w, "pct": round(100 * w / len(rs), 1) if rs else None}
 
 
-def report(rows, day, players):
+def report(rows, since, now, players):
+    """Picks settled after `since` (the last check), else matches that started in the last 24 hours."""
     from grader import tn
-    rs = [x for x in rows if x["day"] == day]
-    rep = {"day": day.isoformat(), "record": wl(rs)}
+    def settled_at(x):
+        try:
+            return datetime.datetime.fromisoformat(str(x["e"]["result"].get("settled_at")).replace("Z", "+00:00"))
+        except Exception:
+            return None
+    if since is not None:
+        rs = [x for x in rows if settled_at(x) and settled_at(x) > since]
+    else:
+        lo = now - datetime.timedelta(hours=24)
+        rs = [x for x in rows if lo <= datetime.datetime.fromisoformat(x["e"]["start"].replace("Z", "+00:00")) <= now]
+    days = sorted({x["day"] for x in rs})
+    rep = {"since": since.isoformat(timespec="minutes") if since else None, "day": days[-1].isoformat() if days else None,
+           "days": [d.isoformat() for d in days], "record": wl(rs)}
     if not rs:
         return rep
     sr = series_rounds(players) if players else {}
@@ -211,17 +223,21 @@ def main(argv):
         dec.update(to=v, changed=v != cur, why="Set by hand to %d%% after reviewing the last day's losses. The daily rule alone would have moved to %d%% today (it moves at most %d points a day); the best cut over the last %d days is %s." % (
             round(100 * (1 - v)), round(100 * (1 - rule_to)), round(100 * STEP), WINDOW,
             "%d%% (%.1f%% vs %.1f%% at the old cut)" % (round(100 * (1 - dec["best"])), dec["best_hit"], dec["cur_hit"]) if dec.get("best") is not None else "not known yet"))
-    rep = report(rows, today - datetime.timedelta(days=1), players)
     try:
         old = json.load(open("tune_report.json", encoding="utf-8"))
     except Exception:
         old = {}
-    histlog = [h for h in old.get("history", []) if h.get("date") != today.isoformat() or h.get("manual")]   # a hand-set entry is kept
-    entry = {"date": today.isoformat(), "from": dec["from"], "to": dec["to"], "changed": dec["changed"], "picks": dec["picks"],
+    try:
+        since = datetime.datetime.fromisoformat(old["updated"]) if old.get("updated") else None
+    except Exception:
+        since = None
+    rep = report(rows, since, now, players)
+    histlog = old.get("history", [])   # one entry per check (two a day)
+    entry = {"date": today.isoformat(), "at": now.isoformat(timespec="minutes"), "from": dec["from"], "to": dec["to"], "changed": dec["changed"], "picks": dec["picks"],
              "why": dec["why"], "yesterday": rep.get("record"), "manual": "--set" in argv}
     out = {"updated": now.isoformat(timespec="seconds"), "model": grader.MODEL_VERSION, "rule": {
         "window_days": WINDOW, "half_life_days": HALF_LIFE, "min_picks": MIN_PICKS, "margin_pts": 100 * MARGIN,
-        "max_step": STEP, "range": [LO, HI]}, "decision": dec, "yesterday": rep, "history": ([entry] + histlog)[:60]}
+        "max_step": STEP, "range": [LO, HI]}, "decision": dec, "yesterday": rep, "history": ([entry] + histlog)[:120]}
     print(json.dumps({"decision": {k: v for k, v in dec.items() if k != "table"}, "notes": rep.get("notes"), "record": rep.get("record")}, indent=1))
     if dry:
         return

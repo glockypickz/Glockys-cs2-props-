@@ -1,11 +1,11 @@
-name: Daily grader check and tune
-# Once a day after the overnight results settle (results run at :23 every 5 h, so 10:23 UTC is in): report why yesterday's
-# picks won or lost and retune the live projection cut (tune_daily.py, with its safety limits). Tests must pass before
+name: Grader check and tune (every 12 hours)
+# Every 12 hours, 4:47 AM and 4:47 PM Central (results run at :23 every 5 h, so 10:23 and 20:23 UTC are in): report why the picks
+# settled since the last check won or lost and retune the live projection cut (tune_daily.py, with its safety limits). Tests must pass before
 # anything is committed. A change is committed to main, which redeploys the site; unstarted props are regraded once at the
 # next hourly lines run.
 on:
   schedule:
-    - cron: "47 10 * * *"
+    - cron: "47 10,22 * * *"
   workflow_dispatch:
 permissions:
   contents: write
@@ -36,6 +36,6 @@ jobs:
           git config user.email "actions@github.com"
           git add tune_report.json grader.py model.js fetch_lines.py
           git diff --staged --quiet && exit 0
-          git commit -m "Daily grader check and tune"
+          git commit -m "Grader check and tune"
           for i in 1 2 3 4; do git pull --rebase && git push && exit 0; sleep $((i*15)); done
           exit 1
