@@ -49,7 +49,7 @@ test('works with no history', () => {
 test('the helper is wired into the Shadow tab', () => {
   const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8');
   assert.match(app, /GPModel\.shadowDaily\(HIST,'shadow_s',cday,NOW\(\),\{maps12Only:true\}\)/);
-  assert.match(app, /Shadow S \(Scout\) · hit rate by day/);
+  assert.match(app, /Scout · hit rate by day/);
 });
 
 // Map 1 props can be left out of the Scout record (admin Shadow tab asks for this).
@@ -73,5 +73,5 @@ test('without the option nothing changes (other callers keep Map 1)', () => {
 });
 test('the Scout record block in the Shadow tab skips Map 1 props', () => {
   const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8');
-  assert.match(app, /var sAll=\[\],sUp=0;[^\n]*if\(x\.skipped\)|var x=e\.shadow_s;if\(!x\|\|x\.skipped\)return;if\(GPModel\.isMap1Period\(e\.period\)\)return;/);
+  assert.match(app, /var s=e\.shadow_s;if\(!s\)return;if\(s\.skipped\)\{skip\+\+;return\}if\(GPModel\.isMap1Period\(e\.period\)\)return;/);
 });
