@@ -1,0 +1,16 @@
+name: Cito match centre check (one-off, read-only)
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run /cito-centre against real Cito
+        env:
+          CITO_API_KEY: ${{ secrets.CITO_API_KEY }}
+        run: node cito_centre_check.mjs
