@@ -1,0 +1,16 @@
+name: Cito veto / events probe (one-off, read-only)
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Ask Cito about vetoes, events and halves
+        env:
+          CITO_API_KEY: ${{ secrets.CITO_API_KEY }}
+        run: python cito_event_probe.py
