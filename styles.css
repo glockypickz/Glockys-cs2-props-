@@ -537,3 +537,7 @@ table.tight button{margin:0;padding:5px 10px}
 .plt-t{display:block;font-size:12px;color:#8a948d}
 .stats:has(> .st:nth-child(4):last-child){grid-template-columns:repeat(2,1fr)}
 @media(min-width:700px){.stats:has(> .st:nth-child(4):last-child){grid-template-columns:repeat(4,1fr)}}
+.bk{display:inline-block;font:700 10px system-ui;letter-spacing:.04em;padding:2px 7px;border-radius:99px;border:1px solid var(--line);color:#c9d1cb;vertical-align:middle}
+.bk-pp{border-color:#7b3fe4;color:#b896ff}
+.bk-ud{border-color:#f5c518;color:#f5d34f}
+.fchips{padding-right:10px}
