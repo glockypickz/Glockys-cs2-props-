@@ -24,12 +24,12 @@ def js(cases):
 
 class ShrinkConstant(unittest.TestCase):
     def test_value_and_parity(self):
-        self.assertEqual(PROJ_SHRINK, 0.90)
+        self.assertTrue(0.90 <= PROJ_SHRINK <= 1.00)   # set by tune_daily.py within its range
         j = js([])
         self.assertEqual(j["K"], PROJ_SHRINK)          # model.js and grader.py agree
         self.assertEqual(j["version"], MODEL_VERSION)
         self.assertEqual(MODEL_VERSION, "v1f")          # the shrink is not a model bump
-        self.assertEqual(fl.REGRADE_TAG, "shrink-1")    # bumped once so unstarted locks are regraded with the shrink
+        self.assertTrue(str(fl.REGRADE_TAG).startswith(("shrink-", "tune-")))    # bumped once so unstarted locks are regraded with the shrink
 
     def test_in_range(self):
         self.assertTrue(0.5 < PROJ_SHRINK <= 1.0)
@@ -149,7 +149,7 @@ class LockPath(unittest.TestCase):
         self.assertEqual(e["lock"]["shrink"], PROJ_SHRINK)
         self.assertEqual(e["lock"]["proj_raw"], 30.0)
         self.assertEqual(e["lock"]["proj"], round1(30.0 * PROJ_SHRINK))
-        self.assertEqual(e["lock"]["pick"], "UNDER")     # 27.0 vs 28.5: the shrunk projection decides the pick
+        self.assertEqual(e["lock"]["pick"], "OVER" if round1(30.0 * PROJ_SHRINK) > 28.5 else "UNDER")   # the shrunk projection decides the pick
         self.assertEqual(e["lock"]["model"], "v1f")
 
     def test_unstarted_h2h2_lock_regraded_once_with_shrink(self):
@@ -159,7 +159,8 @@ class LockPath(unittest.TestCase):
         self.assertEqual(g.calls, [PROJ_SHRINK])
         lk = e["lock"]
         self.assertEqual((lk["proj"], lk["proj_raw"], lk["pick"], lk["shrink"], lk["rg"], lk["model"]),
-                         (27.0, 30.0, "UNDER", PROJ_SHRINK, "shrink-1", "v1f"))
+                         (round1(30.0 * PROJ_SHRINK), 30.0, "OVER" if round1(30.0 * PROJ_SHRINK) > 28.5 else "UNDER", PROJ_SHRINK,
+                          __import__("fetch_lines").REGRADE_TAG, "v1f"))
         self.assertEqual(lk["mo"], OLD["mo"])            # match odds carried over
         fl.try_lock(g, e, NOW, T0)                       # once only
         self.assertEqual(g.calls, [PROJ_SHRINK])
@@ -168,7 +169,7 @@ class LockPath(unittest.TestCase):
         lk = dict(OLD); lk.pop("rg")
         g, e = _FakeGrader(), entry(lock=lk)
         fl.try_lock(g, e, NOW, T0)
-        self.assertEqual((g.calls, e["lock"]["rg"], e["lock"]["shrink"]), ([PROJ_SHRINK], "shrink-1", PROJ_SHRINK))
+        self.assertEqual((g.calls, e["lock"]["rg"], e["lock"]["shrink"]), ([PROJ_SHRINK], __import__("fetch_lines").REGRADE_TAG, PROJ_SHRINK))
 
     def test_started_lock_never_touched(self):
         for now in (T0, T0 + datetime.timedelta(minutes=5), T0 + datetime.timedelta(days=2)):
@@ -218,7 +219,7 @@ class LockPath(unittest.TestCase):
         out = {e["player"]: e for e in json.load(open(path))["entries"]}
         self.assertEqual(out["donk"]["lock"], before[0]["lock"])
         self.assertEqual((out["m0NESY"]["lock"], out["m0NESY"]["result"]), (before[1]["lock"], before[1]["result"]))
-        self.assertEqual((out["ZywOo"]["lock"]["rg"], out["ZywOo"]["lock"]["shrink"]), ("shrink-1", PROJ_SHRINK))
+        self.assertEqual((out["ZywOo"]["lock"]["rg"], out["ZywOo"]["lock"]["shrink"]), (__import__("fetch_lines").REGRADE_TAG, PROJ_SHRINK))
 
 
 if __name__ == "__main__":

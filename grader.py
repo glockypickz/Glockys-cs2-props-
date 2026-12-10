@@ -114,7 +114,9 @@ MODEL_VERSION = "v1f"
 # walk-forward rule picks with all data through Dec 4. Locks record it as "shrink" (and the unshrunk number as "proj_raw").
 # fetch_lines.REGRADE_TAG went h2h-2 -> shrink-1 with this, so saved locks whose match has not started are regraded once.
 # Not applied to Scout / shadow graders or backtest scripts that call _v1_result directly. Not a MODEL_VERSION bump.
-PROJ_SHRINK = 0.90
+# Since 2026-12-10 the value is retuned every morning by tune_daily.py (.github/workflows/tune.yml), which rewrites this
+# line and model.js together; history and reasons are in tune_report.json. 0.90 -> 0.97 on Dec 10 after the Dec 9 review.
+PROJ_SHRINK = 0.97
 
 # Opponent adjustment (kills/HS conceded) by event tier, LIVE grade of single Maps 1-2 props only (not combos, not Map 1).
 # For each team, the kills (and HS) its opponents scored against it vs what those players usually score (their own kills

@@ -1,0 +1,505 @@
+{
+ "updated": "2026-12-10T08:53:43-06:00",
+ "model": "v1f",
+ "rule": {
+  "window_days": 21,
+  "half_life_days": 7.0,
+  "min_picks": 600,
+  "margin_pts": 0.5,
+  "max_step": 0.03,
+  "range": [
+   0.9,
+   1.0
+  ]
+ },
+ "decision": {
+  "window_days": 21,
+  "picks": 5677,
+  "from": 0.9,
+  "to": 0.97,
+  "best": 0.97,
+  "changed": true,
+  "best_hit": 53.0,
+  "cur_hit": 51.9,
+  "table": [
+   [
+    0.9,
+    51.9
+   ],
+   [
+    0.91,
+    52.0
+   ],
+   [
+    0.92,
+    52.1
+   ],
+   [
+    0.93,
+    52.3
+   ],
+   [
+    0.94,
+    52.4
+   ],
+   [
+    0.95,
+    52.7
+   ],
+   [
+    0.96,
+    52.9
+   ],
+   [
+    0.97,
+    53.0
+   ],
+   [
+    0.98,
+    52.9
+   ],
+   [
+    0.99,
+    52.9
+   ],
+   [
+    1.0,
+    52.9
+   ]
+  ],
+  "why": "Set by hand to 3% after reviewing the last day's losses. The daily rule alone would have moved to 7% today (it moves at most 3 points a day); the best cut over the last 21 days is 3% (53.0% vs 51.9% at the old cut).",
+  "regrade_tag": "tune-0.97"
+ },
+ "yesterday": {
+  "day": "2026-12-09",
+  "record": {
+   "w": 83,
+   "l": 98,
+   "pct": 45.9
+  },
+  "side": [
+   {
+    "w": 73,
+    "l": 90,
+    "pct": 44.8,
+    "k": "UNDER",
+    "n": 163,
+    "vs_proj": 3.6
+   },
+   {
+    "w": 10,
+    "l": 8,
+    "pct": 55.6,
+    "k": "OVER",
+    "n": 18,
+    "vs_proj": 0.7
+   }
+  ],
+  "stat": [
+   {
+    "w": 37,
+    "l": 54,
+    "pct": 40.7,
+    "k": "Kills \u00b7 Maps 1-2",
+    "n": 91,
+    "vs_proj": 5.2
+   },
+   {
+    "w": 39,
+    "l": 41,
+    "pct": 48.8,
+    "k": "Headshots \u00b7 Maps 1-2",
+    "n": 80,
+    "vs_proj": 1.6
+   },
+   {
+    "w": 4,
+    "l": 3,
+    "pct": 57.1,
+    "k": "Kills \u00b7 Map 1",
+    "n": 7,
+    "vs_proj": -0.4
+   },
+   {
+    "w": 3,
+    "l": 0,
+    "pct": 100.0,
+    "k": "Headshots \u00b7 Map 1",
+    "n": 3,
+    "vs_proj": -2.8
+   }
+  ],
+  "grade": [
+   {
+    "w": 22,
+    "l": 19,
+    "pct": 53.7,
+    "k": "B",
+    "n": 41,
+    "vs_proj": 2.8
+   },
+   {
+    "w": 14,
+    "l": 26,
+    "pct": 35.0,
+    "k": "F",
+    "n": 40,
+    "vs_proj": 1.8
+   },
+   {
+    "w": 5,
+    "l": 17,
+    "pct": 22.7,
+    "k": "C+",
+    "n": 22,
+    "vs_proj": 5.7
+   },
+   {
+    "w": 8,
+    "l": 10,
+    "pct": 44.4,
+    "k": "B+",
+    "n": 18,
+    "vs_proj": 5.2
+   },
+   {
+    "w": 10,
+    "l": 8,
+    "pct": 55.6,
+    "k": "A+",
+    "n": 18,
+    "vs_proj": 3.8
+   },
+   {
+    "w": 8,
+    "l": 9,
+    "pct": 47.1,
+    "k": "C",
+    "n": 17,
+    "vs_proj": 4.4
+   },
+   {
+    "w": 9,
+    "l": 5,
+    "pct": 64.3,
+    "k": "D",
+    "n": 14,
+    "vs_proj": 0.8
+   },
+   {
+    "w": 7,
+    "l": 4,
+    "pct": 63.6,
+    "k": "A",
+    "n": 11,
+    "vs_proj": 3.0
+   }
+  ],
+  "ev": [
+   {
+    "w": 83,
+    "l": 98,
+    "pct": 45.9,
+    "k": "Online",
+    "n": 181,
+    "vs_proj": 3.3
+   }
+  ],
+  "length": [
+   {
+    "w": 60,
+    "l": 61,
+    "pct": 49.6,
+    "k": "Normal (40-49 rounds)",
+    "n": 121,
+    "vs_proj": 2.6
+   },
+   {
+    "w": 10,
+    "l": 35,
+    "pct": 22.2,
+    "k": "Long (50+ rounds, overtime likely)",
+    "n": 45,
+    "vs_proj": 7.2
+   },
+   {
+    "w": 13,
+    "l": 2,
+    "pct": 86.7,
+    "k": "Short (under 40 rounds)",
+    "n": 15,
+    "vs_proj": -3.4
+   }
+  ],
+  "blowout": [
+   {
+    "w": 60,
+    "l": 68,
+    "pct": 46.9,
+    "k": "Had a blowout map (13-5 or wider)",
+    "n": 128,
+    "vs_proj": 3.5
+   },
+   {
+    "w": 23,
+    "l": 30,
+    "pct": 43.4,
+    "k": "No blowout map",
+    "n": 53,
+    "vs_proj": 2.7
+   }
+  ],
+  "match": [
+   {
+    "w": 27,
+    "l": 18,
+    "pct": 60.0,
+    "k": "Marsborne vs Voca",
+    "n": 45,
+    "vs_proj": 2.5
+   },
+   {
+    "w": 17,
+    "l": 20,
+    "pct": 45.9,
+    "k": "BET-M 33 vs magic",
+    "n": 37,
+    "vs_proj": 4.2
+   },
+   {
+    "w": 3,
+    "l": 28,
+    "pct": 9.7,
+    "k": "DENDELE CS vs paiN Gaming",
+    "n": 31,
+    "vs_proj": 7.6
+   },
+   {
+    "w": 12,
+    "l": 17,
+    "pct": 41.4,
+    "k": "Nemesis vs WBT Academy",
+    "n": 29,
+    "vs_proj": 1.8
+   },
+   {
+    "w": 13,
+    "l": 2,
+    "pct": 86.7,
+    "k": "Abyssal vs Rooster",
+    "n": 15,
+    "vs_proj": -3.4
+   },
+   {
+    "w": 7,
+    "l": 7,
+    "pct": 50.0,
+    "k": "Butterfly vs LEO",
+    "n": 14,
+    "vs_proj": 6.3
+   },
+   {
+    "w": 4,
+    "l": 6,
+    "pct": 40.0,
+    "k": "Spectre vs TulpaR",
+    "n": 10,
+    "vs_proj": -0.0
+   }
+  ],
+  "team": [
+   {
+    "w": 0,
+    "l": 14,
+    "pct": 0.0,
+    "k": "paiN Gaming",
+    "n": 14,
+    "vs_proj": 10.1
+   },
+   {
+    "w": 0,
+    "l": 6,
+    "pct": 0.0,
+    "k": "Butterfly",
+    "n": 6,
+    "vs_proj": 11.5
+   },
+   {
+    "w": 3,
+    "l": 14,
+    "pct": 17.6,
+    "k": "DENDELE CS",
+    "n": 17,
+    "vs_proj": 5.6
+   },
+   {
+    "w": 7,
+    "l": 16,
+    "pct": 30.4,
+    "k": "Voca",
+    "n": 23,
+    "vs_proj": 4.9
+   },
+   {
+    "w": 6,
+    "l": 11,
+    "pct": 35.3,
+    "k": "WBT Academy",
+    "n": 17,
+    "vs_proj": 1.3
+   },
+   {
+    "w": 7,
+    "l": 12,
+    "pct": 36.8,
+    "k": "BET-M 33",
+    "n": 19,
+    "vs_proj": 3.4
+   }
+  ],
+  "misses": [
+   {
+    "player": "Forester",
+    "team": "Butterfly",
+    "opp": "LEO",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "B+",
+    "line": 29.5,
+    "proj": 26.1,
+    "act": 51.0,
+    "rounds": 60
+   },
+   {
+    "player": "ogwizard",
+    "team": "Marsborne",
+    "opp": "Voca",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "B",
+    "line": 26.5,
+    "proj": 24.2,
+    "act": 44.0,
+    "rounds": 47
+   },
+   {
+    "player": "ogwizard",
+    "team": "Marsborne",
+    "opp": "Voca",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "C",
+    "line": 26.5,
+    "proj": 24.2,
+    "act": 44.0,
+    "rounds": 47
+   },
+   {
+    "player": "Rkzinho",
+    "team": "paiN Gaming",
+    "opp": "DENDELE CS",
+    "stat": "Headshots",
+    "pick": "UNDER",
+    "grade": "D",
+    "line": 15.5,
+    "proj": 15.0,
+    "act": 32.0,
+    "rounds": 50
+   },
+   {
+    "player": "Rkzinho",
+    "team": "paiN Gaming",
+    "opp": "DENDELE CS",
+    "stat": "Headshots",
+    "pick": "UNDER",
+    "grade": "C",
+    "line": 16.5,
+    "proj": 15.0,
+    "act": 32.0,
+    "rounds": 50
+   },
+   {
+    "player": "bluewh1te",
+    "team": "BET-M 33",
+    "opp": "magic",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "D",
+    "line": 25.5,
+    "proj": 24.6,
+    "act": 39.0,
+    "rounds": 46
+   },
+   {
+    "player": "ayano",
+    "team": "Butterfly",
+    "opp": "LEO",
+    "stat": "Headshots",
+    "pick": "UNDER",
+    "grade": "F",
+    "line": 16.5,
+    "proj": 16.1,
+    "act": 30.0,
+    "rounds": 60
+   },
+   {
+    "player": "Rkzinho",
+    "team": "paiN Gaming",
+    "opp": "DENDELE CS",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "B+",
+    "line": 26.5,
+    "proj": 23.1,
+    "act": 40.0,
+    "rounds": 50
+   },
+   {
+    "player": "Rkzinho",
+    "team": "paiN Gaming",
+    "opp": "DENDELE CS",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "B",
+    "line": 26.5,
+    "proj": 23.1,
+    "act": 40.0,
+    "rounds": 50
+   },
+   {
+    "player": "junior",
+    "team": "Voca",
+    "opp": "Marsborne",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "B",
+    "line": 30.5,
+    "proj": 27.7,
+    "act": 44.0,
+    "rounds": 47
+   }
+  ],
+  "notes": [
+   "90% of picks were Unders and they went 73-90.",
+   "Long/overtime series: 45 picks went 10-35, results +7.2 vs projection.",
+   "Series with a blowout map: 128 picks went 60-68.",
+   "DENDELE CS vs paiN Gaming sank 28 picks (3-28).",
+   "Results came in +3.3 vs the grader's projection on average."
+  ]
+ },
+ "history": [
+  {
+   "date": "2026-12-10",
+   "from": 0.9,
+   "to": 0.97,
+   "changed": true,
+   "picks": 5677,
+   "why": "Set by hand to 3% after reviewing the last day's losses. The daily rule alone would have moved to 7% today (it moves at most 3 points a day); the best cut over the last 21 days is 3% (53.0% vs 51.9% at the old cut).",
+   "yesterday": {
+    "w": 83,
+    "l": 98,
+    "pct": 45.9
+   }
+  }
+ ]
+}

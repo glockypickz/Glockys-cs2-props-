@@ -1,0 +1,234 @@
+"""Daily grader check + auto-tune (runs once a day after the overnight results are settled; .github/workflows/tune.yml).
+
+1. Report: why yesterday's picks won or lost (Over/Under, stat, LAN/online, long or overtime matches, blowouts,
+   worst teams and matches, biggest misses). Saved to tune_report.json (admin only: the Worker hides it from customers).
+2. Tune: picks the live projection cut (grader.PROJ_SHRINK = model.js PROJ_SHRINK) that would have hit most often
+   over the last WINDOW days of settled live picks, newer days counting more (half-life HALF_LIFE days), scores
+   smoothed over neighbouring values so one lucky value cannot win. Safety limits:
+     - needs MIN_PICKS settled picks in the window, else no change
+     - changes only when the best value beats the current one by MARGIN (hit rate)
+     - moves at most STEP per day, and stays between LO and HI
+   When it changes, grader.py and model.js get the new value (they must match) and fetch_lines.REGRADE_TAG becomes
+   "tune-<value>", so every prop that has not started is regraded once at the next hourly lines run. Started and
+   settled picks are never touched. Replay Nov 28 - Dec 10 2026 (4,814 settled picks): 51.3% vs 49.6% live.
+Run with --dry-run to print the report and decision without writing anything.
+"""
+import datetime, json, re, sys
+from collections import defaultdict
+
+WINDOW, HALF_LIFE, MIN_PICKS, MARGIN, STEP, LO, HI = 21, 7.0, 600, 0.005, 0.03, 0.90, 1.00   # range: grader tests pass across it
+KS = [round(LO + 0.01 * i, 2) for i in range(int(round((HI - LO) / 0.01)) + 1)]
+CT = datetime.timezone(datetime.timedelta(hours=-6))   # Central, fixed UTC-6 (same as the site's Track Record)
+SRC = {"grader.py": r"^(PROJ_SHRINK = )([0-9.]+)", "model.js": r"^(var PROJ_SHRINK=)([0-9.]+)(;)"}
+
+
+def cday(s):
+    return datetime.datetime.fromisoformat(str(s).replace("Z", "+00:00")).astimezone(CT).date()
+
+
+def current_shrink():
+    m = re.search(SRC["grader.py"], open("grader.py", encoding="utf-8").read(), re.M)
+    return float(m.group(2))
+
+
+def settled(hist, model):
+    out = []
+    for e in hist:
+        lk, r = e.get("lock"), e.get("result")
+        if not lk or lk.get("model") != model or not isinstance(r, dict) or r.get("act") is None or r.get("outcome") == "void":
+            continue
+        try:
+            act, line = float(r["act"]), float(lk["line"])
+        except (TypeError, ValueError, KeyError):
+            continue
+        if act == line:
+            continue
+        raw = lk.get("proj_raw", lk.get("proj"))
+        if raw is None:
+            continue
+        out.append({"e": e, "lk": lk, "day": cday(e["start"]), "raw": float(raw), "line": line, "act": act,
+                    "hit": (act > line) == (lk.get("pick") == "OVER")})
+    return out
+
+
+def scores(rows, today):
+    raw = {}
+    for k in KS:
+        w = h = 0.0
+        for x in rows:
+            wt = 0.5 ** ((today - x["day"]).days / HALF_LIFE)
+            w += wt
+            h += wt * ((x["act"] > x["line"]) == (x["raw"] * k > x["line"]))
+        raw[k] = h / w if w else 0.0
+    sm = {}
+    for k in KS:
+        near = [raw[j] for j in KS if abs(j - k) <= 0.0201]
+        sm[k] = sum(near) / len(near)
+    return raw, sm
+
+
+def decide(rows, today, cur):
+    win = [x for x in rows if today - datetime.timedelta(days=WINDOW) <= x["day"] < today]
+    d = {"window_days": WINDOW, "picks": len(win), "from": cur, "to": cur, "best": None, "changed": False}
+    if len(win) < MIN_PICKS:
+        d["why"] = "only %d settled picks in the last %d days (need %d): no change" % (len(win), WINDOW, MIN_PICKS)
+        return d
+    raw, sm = scores(win, today)
+    best = max(KS, key=lambda k: (sm[k], -abs(k - cur)))
+    curk = min(KS, key=lambda k: abs(k - cur))
+    d.update(best=best, best_hit=round(100 * sm[best], 1), cur_hit=round(100 * sm[curk], 1),
+             table=[[k, round(100 * sm[k], 1)] for k in KS])
+    if sm[best] - sm[curk] < MARGIN:
+        d["why"] = "best cut %d%% would hit %.1f%% vs %.1f%% now: less than %.1f points better, no change" % (
+            round(100 * (1 - best)), 100 * sm[best], 100 * sm[curk], 100 * MARGIN)
+        return d
+    new = round(min(HI, max(LO, cur + max(-STEP, min(STEP, best - cur)))), 2)
+    d.update(to=new, changed=new != cur)
+    d["why"] = "best cut %d%% would hit %.1f%% vs %.1f%% now (last %d days, %d picks): moving %d%% -> %d%%" % (
+        round(100 * (1 - best)), 100 * sm[best], 100 * sm[curk], WINDOW, len(win), round(100 * (1 - cur)), round(100 * (1 - new)))
+    return d
+
+
+def series_rounds(players):
+    """(team, opponent, date) -> total rounds over Maps 1+2, from the per-map logs."""
+    from grader import tn
+    by = defaultdict(dict)
+    for p in players:
+        for l in p.get("logs", []):
+            if l.get("n") in (1, 2) and l.get("rd"):
+                by[(tn(p.get("team")), tn(l.get("opp")), str(l.get("date", ""))[:10])][l["n"]] = (l["rd"], l.get("rw"))
+    out = {}
+    for k, m in by.items():
+        if 1 in m and 2 in m:
+            out[k] = {"rounds": m[1][0] + m[2][0], "maps": [m[1], m[2]]}
+    return out
+
+
+def wl(rs):
+    w = sum(1 for x in rs if x["hit"])
+    return {"w": w, "l": len(rs) - w, "pct": round(100 * w / len(rs), 1) if rs else None}
+
+
+def report(rows, day, players):
+    from grader import tn
+    rs = [x for x in rows if x["day"] == day]
+    rep = {"day": day.isoformat(), "record": wl(rs)}
+    if not rs:
+        return rep
+    sr = series_rounds(players) if players else {}
+
+    def grp(key, minn=1):
+        g = defaultdict(list)
+        for x in rs:
+            k = key(x)
+            if k is not None:
+                g[k].append(x)
+        out = []
+        for k, v in g.items():
+            if len(v) >= minn:
+                r = wl(v)
+                r.update(k=k, n=len(v), vs_proj=round(sum(x["act"] - float(x["lk"]["proj"]) for x in v) / len(v), 1))
+                out.append(r)
+        return sorted(out, key=lambda r: -r["n"])
+
+    for x in rs:
+        e = x["e"]
+        info = sr.get((tn(e.get("team", "").split(" + ")[0]), tn(e.get("opponent")), str(cday(e["start"]))))
+        if not info:   # the stats day can be the UTC date
+            info = sr.get((tn(e.get("team", "").split(" + ")[0]), tn(e.get("opponent")), str(e["start"])[:10]))
+        x["rounds"] = info["rounds"] if info else None
+        x["blow"] = None
+        if info:
+            diffs = [abs(rw - (rd - rw)) for rd, rw in info["maps"] if rw is not None]
+            x["blow"] = bool(diffs) and max(diffs) >= 8
+    rep["side"] = grp(lambda x: x["lk"].get("pick"))
+    rep["stat"] = grp(lambda x: str(x["e"].get("stat")) + " · " + str(x["e"].get("period") or "Maps 1-2"))
+    rep["grade"] = grp(lambda x: x["lk"].get("grade"))
+    rep["ev"] = grp(lambda x: {"lan": "LAN", "online": "Online"}.get(x["lk"].get("ev"), "Unknown"))
+    rep["length"] = grp(lambda x: None if x["rounds"] is None else
+                        ("Long (50+ rounds, overtime likely)" if x["rounds"] >= 50 else "Normal (40-49 rounds)" if x["rounds"] >= 40 else "Short (under 40 rounds)"))
+    rep["blowout"] = grp(lambda x: None if x["blow"] is None else ("Had a blowout map (13-5 or wider)" if x["blow"] else "No blowout map"))
+    rep["match"] = grp(lambda x: " vs ".join(sorted([x["e"]["team"].split(" + ")[0], x["e"]["opponent"]])), 3)
+    rep["team"] = sorted(grp(lambda x: x["e"]["team"], 3), key=lambda r: r["pct"])[:6]
+    rep["misses"] = [{"player": x["e"]["player"], "team": x["e"]["team"], "opp": x["e"]["opponent"], "stat": x["e"]["stat"],
+                      "pick": x["lk"].get("pick"), "grade": x["lk"].get("grade"), "line": x["line"], "proj": x["lk"].get("proj"),
+                      "act": x["act"], "rounds": x["rounds"]}
+                     for x in sorted([x for x in rs if not x["hit"]], key=lambda x: -abs(x["act"] - x["line"]))[:10]]
+    notes = []
+    sides = {r["k"]: r for r in rep["side"]}
+    if sides.get("UNDER") and sides["UNDER"]["n"] >= 0.75 * len(rs):
+        notes.append("%d%% of picks were Unders and they went %d-%d." % (round(100 * sides["UNDER"]["n"] / len(rs)), sides["UNDER"]["w"], sides["UNDER"]["l"]))
+    if sides.get("OVER") and sides["OVER"]["n"] >= 0.75 * len(rs):
+        notes.append("%d%% of picks were Overs and they went %d-%d." % (round(100 * sides["OVER"]["n"] / len(rs)), sides["OVER"]["w"], sides["OVER"]["l"]))
+    for r in rep["length"]:
+        if r["k"].startswith("Long") and r["n"] >= 5:
+            notes.append("Long/overtime series: %d picks went %d-%d, results %+.1f vs projection." % (r["n"], r["w"], r["l"], r["vs_proj"]))
+    for r in rep["blowout"]:
+        if r["k"].startswith("Had") and r["n"] >= 5:
+            notes.append("Series with a blowout map: %d picks went %d-%d." % (r["n"], r["w"], r["l"]))
+    for r in rep["match"]:
+        if r["n"] >= 8 and r["pct"] is not None and r["pct"] <= 30:
+            notes.append("%s sank %d picks (%d-%d)." % (r["k"], r["l"], r["w"], r["l"]))
+    allb = sum(x["act"] - float(x["lk"]["proj"]) for x in rs) / len(rs)
+    notes.append("Results came in %+.1f vs the grader's projection on average." % allb)
+    rep["notes"] = notes
+    return rep
+
+
+def write_value(new):
+    tag = "tune-%.2f" % new
+    for f, pat in SRC.items():
+        s = open(f, encoding="utf-8").read()
+        s2, n = re.subn(pat, lambda m: m.group(1) + ("%.2f" % new) + (m.group(3) if m.lastindex >= 3 else ""), s, count=1, flags=re.M)
+        assert n == 1, f
+        open(f, "w", encoding="utf-8").write(s2)
+    s = open("fetch_lines.py", encoding="utf-8").read()
+    s2, n = re.subn(r'^REGRADE_TAG = "[^"]*"', 'REGRADE_TAG = "%s"' % tag, s, count=1, flags=re.M)
+    assert n == 1
+    open("fetch_lines.py", "w", encoding="utf-8").write(s2)
+    return tag
+
+
+def main(argv):
+    dry = "--dry-run" in argv
+    import grader
+    hist = json.load(open("lines_history.json", encoding="utf-8"))
+    hist = hist["entries"] if isinstance(hist, dict) else hist
+    try:
+        players = grader.decode_players(json.load(open("players.json", encoding="utf-8"))).get("players", [])
+    except Exception as ex:
+        print("players.json not read:", ex)
+        players = []
+    now = datetime.datetime.now(CT)
+    today = now.date()
+    rows = settled(hist, grader.MODEL_VERSION)
+    cur = current_shrink()
+    dec = decide(rows, today, cur)
+    if "--set" in argv:   # owner-approved value: skip the step limit once (the rule still reports what it would do)
+        v = round(float(argv[argv.index("--set") + 1]), 2)
+        assert LO <= v <= HI, v
+        rule_to = dec["to"]
+        dec.update(to=v, changed=v != cur, why="Set by hand to %d%% after reviewing the last day's losses. The daily rule alone would have moved to %d%% today (it moves at most %d points a day); the best cut over the last %d days is %s." % (
+            round(100 * (1 - v)), round(100 * (1 - rule_to)), round(100 * STEP), WINDOW,
+            "%d%% (%.1f%% vs %.1f%% at the old cut)" % (round(100 * (1 - dec["best"])), dec["best_hit"], dec["cur_hit"]) if dec.get("best") is not None else "not known yet"))
+    rep = report(rows, today - datetime.timedelta(days=1), players)
+    try:
+        old = json.load(open("tune_report.json", encoding="utf-8"))
+    except Exception:
+        old = {}
+    histlog = [h for h in old.get("history", []) if h.get("date") != today.isoformat()]
+    entry = {"date": today.isoformat(), "from": dec["from"], "to": dec["to"], "changed": dec["changed"], "picks": dec["picks"],
+             "why": dec["why"], "yesterday": rep.get("record")}
+    out = {"updated": now.isoformat(timespec="seconds"), "model": grader.MODEL_VERSION, "rule": {
+        "window_days": WINDOW, "half_life_days": HALF_LIFE, "min_picks": MIN_PICKS, "margin_pts": 100 * MARGIN,
+        "max_step": STEP, "range": [LO, HI]}, "decision": dec, "yesterday": rep, "history": ([entry] + histlog)[:60]}
+    print(json.dumps({"decision": {k: v for k, v in dec.items() if k != "table"}, "notes": rep.get("notes"), "record": rep.get("record")}, indent=1))
+    if dry:
+        return
+    if dec["changed"]:
+        out["decision"]["regrade_tag"] = write_value(dec["to"])
+    json.dump(out, open("tune_report.json", "w", encoding="utf-8"), indent=1)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

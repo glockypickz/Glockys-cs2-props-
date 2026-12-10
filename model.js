@@ -22,7 +22,7 @@ var KHS_WIN=["5","10","15","szn"];  // kills-projection HS% factor windows (no L
 var BOOK_BE={"prizepicks":0.577,"underdog":0.53},DEFAULT_BE=0.577,VERSION='v1f';
 // Uniform projection shrink for the live grade (grade / gradeCombo). Same value and rule as PROJ_SHRINK in grader.py
 // (see the comment there; tests/test_proj_shrink.py checks parity). 1.0 = off. Not a VERSION bump.
-var PROJ_SHRINK=0.90;
+var PROJ_SHRINK=0.97;
 var FIT_CUTOFF='2026-10-20';
 var CALIB={kills:{"Maps 1-2":{dist:'norm',bias:0.003,scale:8.248},"Map 1":{dist:'norm',bias:0.032,scale:5.694}},
  hs:{"Maps 1-2":{dist:'norm',bias:0.056,scale:5.158},"Map 1":{dist:'norm',bias:0.041,scale:3.56}}};

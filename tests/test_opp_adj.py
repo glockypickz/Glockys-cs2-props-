@@ -95,8 +95,8 @@ class Constants(unittest.TestCase):
         self.assertEqual(OPP_ADJ_W_UNKNOWN, 0.0)
         self.assertEqual(OPP_ADJ_MIN_MAPS, 10)
         self.assertEqual(MODEL_VERSION, "v1f")            # not a model version bump
-        self.assertEqual(fl.REGRADE_TAG, "shrink-1")      # not a regrade-tag bump
-        self.assertEqual(PROJ_SHRINK, 0.90)
+        self.assertTrue(str(fl.REGRADE_TAG).startswith(("shrink-", "tune-")))      # not a regrade-tag bump
+        self.assertTrue(0.90 <= PROJ_SHRINK <= 1.00)   # set by tune_daily.py within its range
         j = js({"adj": [], "grade": [], "tiers": [], "days": []})
         self.assertEqual(j["K"], {"tag": OPP_ADJ_TAG, "w": OPP_ADJ_W, "wu": OPP_ADJ_W_UNKNOWN, "prior": grader.OPP_ADJ_PRIOR,
                                   "min": OPP_ADJ_MIN_MAPS, "version": MODEL_VERSION, "shrink": PROJ_SHRINK})
@@ -278,7 +278,7 @@ class _FakeGrader:
 
 T0 = datetime.datetime(2026, 12, 9, 18, 0, tzinfo=datetime.timezone.utc)
 NOW = datetime.datetime(2026, 12, 8, 20, 0, tzinfo=datetime.timezone.utc)
-OLD = {"grade": "B", "pick": "UNDER", "line": 28.5, "proj": 27.0, "proj_raw": 30.0, "shrink": 0.9, "model": "v1f", "rg": "shrink-1",
+OLD = {"grade": "B", "pick": "UNDER", "line": 28.5, "proj": 27.0, "proj_raw": 30.0, "shrink": 0.9, "model": "v1f", "rg": __import__("fetch_lines").REGRADE_TAG,
        "at": "2026-12-08T10:00:00+00:00", "mo": {"p": 0.6}}
 
 
@@ -299,7 +299,7 @@ class Regrade(unittest.TestCase):
         fl.try_lock(g, e, NOW, T0)
         lk = e["lock"]
         self.assertEqual(g.calls, [("donk", "2026-12-09T18:00:00Z")])
-        self.assertEqual((lk["oa"], lk["oa_t"], lk["oa_w"], lk["rg"], lk["model"]), (OPP_ADJ_TAG, "T2", 1.5, "shrink-1", "v1f"))
+        self.assertEqual((lk["oa"], lk["oa_t"], lk["oa_w"], lk["rg"], lk["model"]), (OPP_ADJ_TAG, "T2", 1.5, __import__("fetch_lines").REGRADE_TAG, "v1f"))
         self.assertEqual((lk["proj_raw"], lk["proj"], lk["proj_unadj"]), (33.0, round1(33.0 * PROJ_SHRINK), 30.0))
         self.assertEqual(lk["mo"], OLD["mo"])
         fl.try_lock(g, e, NOW, T0)          # once only
@@ -335,7 +335,7 @@ class Regrade(unittest.TestCase):
         g.tier = "T2"                                    # games.json now has the tier
         self.assertTrue(fl.oa_tier_appeared(g, e))
         fl.try_lock(g, e, NOW, T0)
-        self.assertEqual((len(g.calls), e["lock"]["oa_t"], e["lock"]["proj_raw"], e["lock"]["rg"]), (2, "T2", 33.0, "shrink-1"))
+        self.assertEqual((len(g.calls), e["lock"]["oa_t"], e["lock"]["proj_raw"], e["lock"]["rg"]), (2, "T2", 33.0, __import__("fetch_lines").REGRADE_TAG))
         fl.try_lock(g, e, NOW, T0)                       # once only
         self.assertEqual(len(g.calls), 2)
         started = entry(lock=dict(e["lock"]))

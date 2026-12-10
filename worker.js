@@ -1,4 +1,4 @@
-// Glockys Prop Grader: serves the site files, but only hands out lines_history.json (locked picks and results) to the admin.
+// Glockys Prop Grader: serves the site files, but only hands out lines_history.json (locked picks and results) and tune_report.json (daily grader check) to the admin.
 // The file stores only a fingerprint (SHA-256 hash) of the admin key, so the key itself is never in the public repo.
 import { gate, handleAuth, isAdmin } from "./beta_auth.js";
 import { handlePush, handlePushAdmin, isPushAdminPath } from "./push.js";
@@ -75,12 +75,12 @@ export default {
     if (isWinsPath(url.pathname)) return handleWins(request, env, url, KEY_HASH);
     if (isSlipPath(url.pathname)) return handleSlip(request, env, url, KEY_HASH);
     if (url.pathname.startsWith("/live/")) return live(url, ctx);
-    if (url.pathname === "/lines_history.json") {
+    if (url.pathname === "/lines_history.json" || url.pathname === "/tune_report.json") {
       // Admin only: the admin key header (as before) or a logged-in admin account / admin session cookie.
       const sent = String(request.headers.get("X-Admin-Key") || "").trim();
       const ok = (sent.length > 0 && (await sha256(sent)) === KEY_HASH) || !!(await isAdmin(request, env, KEY_HASH));
       if (!ok) return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
-      const res = await env.ASSETS.fetch(new Request(url.origin + "/lines_history.json"));
+      const res = await env.ASSETS.fetch(new Request(url.origin + url.pathname));
       const out = new Response(res.body, res);
       out.headers.set("Cache-Control", "no-store");
       return out;

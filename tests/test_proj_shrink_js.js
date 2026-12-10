@@ -1,7 +1,7 @@
 // model.js PROJ_SHRINK on grade(): shrunk projection drives pick/letter; o.shrink overrides (1 = off). Hermetic, local files.
 const assert=require('assert'),fs=require('fs'),path=require('path');
 const M=require(path.join(__dirname,'..','model.js'));
-assert.strictEqual(M.PROJ_SHRINK,0.90);assert.strictEqual(M.VERSION,'v1f');
+assert.ok(M.PROJ_SHRINK>=0.90&&M.PROJ_SHRINK<=1.00);assert.strictEqual(M.VERSION,'v1f');
 const d=M.decodePlayers(JSON.parse(fs.readFileSync(path.join(__dirname,'..','players.json'),'utf8')));
 const ctx=M.build(d.players,null,null,d.ranks||{});
 let n=0;

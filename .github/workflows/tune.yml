@@ -1,0 +1,41 @@
+name: Daily grader check and tune
+# Once a day after the overnight results settle (results run at :23 every 5 h, so 10:23 UTC is in): report why yesterday's
+# picks won or lost and retune the live projection cut (tune_daily.py, with its safety limits). Tests must pass before
+# anything is committed. A change is committed to main, which redeploys the site; unstarted props are regraded once at the
+# next hourly lines run.
+on:
+  schedule:
+    - cron: "47 10 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: data-commit
+  cancel-in-progress: false
+jobs:
+  tune:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install aiohttp pytest
+      - run: python tune_daily.py
+      - name: Tests (grader parity and shrink)
+        run: |
+          python -m pytest -q tests/test_proj_shrink.py tests/test_calib.py tests/test_map_blend.py tests/test_settle_bo1.py
+          node tests/test_proj_shrink_js.js
+      - name: Commit
+        run: |
+          git config user.name "actions-user"
+          git config user.email "actions@github.com"
+          git add tune_report.json grader.py model.js fetch_lines.py
+          git diff --staged --quiet && exit 0
+          git commit -m "Daily grader check and tune"
+          for i in 1 2 3 4; do git pull --rebase && git push && exit 0; sleep $((i*15)); done
+          exit 1
