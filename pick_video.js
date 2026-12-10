@@ -5,14 +5,13 @@
            photo, teamLogo, oppLogo, bars:[{v,d}], hits:[{k,x,n}], why:{title,text,bullets:[]}, date} */
 (function(root){
 'use strict';
-// Your Discord invite, shown on the last screen, e.g. 'discord.gg/abc123'. Empty = the video says "link in bio".
-var DISCORD_INVITE='';
 var W=1080,H=1920,FPS=30,DUR=22;
 var GREEN='#00FF66',RED='#ff4d6d',AMBER='#ffc53d',SILVER='#c8cdd2',MUTED='#8b9297',BG='#030705';
 var HEAD='"Russo One",Impact,"Arial Black",sans-serif',MONO='ui-monospace,"SF Mono",Menlo,Consolas,monospace',SANS='system-ui,-apple-system,"Segoe UI",sans-serif';
 // scene windows in seconds
 var S={intro:[0,3],player:[3,6.5],pick:[6.5,10.5],stats:[10.5,15],why:[15,18.5],outro:[18.5,DUR]};
-var BLURPLE='#5865F2';
+// Last screen call to action
+var CTA='JOIN VIP',CTA_SUB='for access to the beta';
 var FADE=0.35;
 
 function clamp(x,a,b){return x<a?a:x>b?b:x}
@@ -125,21 +124,19 @@ function why(c,d,A,t){var a=S.why[0],w=d.why||{};
   c.save();c.globalAlpha*=p;c.translate((1-p)*60,0);c.beginPath();c.arc(120,y-12,14,0,Math.PI*2);c.fillStyle=GREEN;c.shadowColor=GREEN;c.shadowBlur=16;c.fill();c.shadowBlur=0;
   ls.forEach(function(s,j){text(c,s,160,y+j*50,{size:38,color:'#e6fff0',align:'left'})});c.restore();y+=ls.length*50+50})}
 
-function outro(c,d,A,t){var a=S.outro[0],p=easeBack(prog(t,a,a+0.8)),inv=DISCORD_INVITE||(root.GP_DISCORD||'');
+function outro(c,d,A,t){var a=S.outro[0],p=easeBack(prog(t,a,a+0.8));
  // the logo, big
- c.save();c.translate(W/2,520);c.scale(0.78*p,0.78*p);c.shadowColor=GREEN;c.shadowBlur=60+20*Math.sin(t*4);if(A.logo)drawImgFit(c,A.logo,-380,-420,760,840);else text(c,'GP',0,0,{size:300,font:HEAD,color:GREEN});c.restore();
+ c.save();c.translate(W/2,540);c.scale(0.8*p,0.8*p);c.shadowColor=GREEN;c.shadowBlur=60+20*Math.sin(t*4);if(A.logo)drawImgFit(c,A.logo,-380,-420,760,840);else text(c,'GP',0,0,{size:300,font:HEAD,color:GREEN});c.restore();
  c.save();c.globalAlpha*=prog(t,a+0.4,a+0.9);
- text(c,d.player+' '+d.pick+' '+d.line+' '+d.statShort,W/2,1000,{size:58,font:HEAD,color:sideColor(d.pick),glow:sideColor(d.pick),blur:24,max:980});c.restore();
- // join the Discord
- var dp=easeBack(prog(t,a+0.8,a+1.4));c.save();c.translate(W/2,1150);c.scale(dp,dp);c.font='800 54px '+HEAD;var bw=Math.max(c.measureText('JOIN THE DISCORD').width+120,640);
- rr(c,-bw/2,-62,bw,124,62);c.fillStyle=BLURPLE;c.shadowColor=BLURPLE;c.shadowBlur=50+20*Math.sin(t*5);c.fill();c.shadowBlur=0;
- c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.fillText('JOIN THE DISCORD',0,4);c.restore();
+ text(c,d.player+' '+d.pick+' '+d.line+' '+d.statShort,W/2,1030,{size:58,font:HEAD,color:sideColor(d.pick),glow:sideColor(d.pick),blur:24,max:980});c.restore();
+ // JOIN VIP button
+ var dp=easeBack(prog(t,a+0.8,a+1.4));c.save();c.translate(W/2,1200);c.scale(dp,dp);c.font='400 76px '+HEAD;var bw=Math.max(c.measureText(CTA).width+160,560);
+ rr(c,-bw/2,-75,bw,150,75);c.fillStyle=GREEN;c.shadowColor=GREEN;c.shadowBlur=60+25*Math.sin(t*5);c.fill();c.shadowBlur=0;
+ c.fillStyle='#000';c.textAlign='center';c.textBaseline='middle';c.fillText(CTA,0,6);c.restore();
  c.save();c.globalAlpha*=prog(t,a+1.2,a+1.6);
- text(c,inv?inv:'Link in bio',W/2,1280,{size:48,font:MONO,weight:800,color:'#fff',glow:BLURPLE,blur:18,max:960});
- text(c,'Free picks, full breakdowns & live tracking',W/2,1345,{size:36,color:SILVER,max:960});c.restore();
+ text(c,CTA_SUB.toUpperCase(),W/2,1350,{size:50,font:MONO,weight:800,color:'#fff',glow:GREEN,blur:18,ls:4,max:980});c.restore();
  c.save();c.globalAlpha*=prog(t,a+1.5,a+1.9);
- pill(c,'𝕏 @GlockyPickz',W/2,1470,GREEN,true);
- text(c,'glockypickz.com',W/2,1585,{size:42,font:MONO,weight:700,color:'#fff'});c.restore();
+ pill(c,'𝕏 @GlockyPickz',W/2,1490,GREEN,false);c.restore();
  c.save();c.globalAlpha*=prog(t,a+1.8,a+2.2);
  text(c,'18+ · For entertainment only. Not financial advice.',W/2,1730,{size:32,color:MUTED});
  text(c,'Gambling problem? Call 1-800-GAMBLER.',W/2,1780,{size:32,color:MUTED});c.restore()}
@@ -176,5 +173,5 @@ function record(cv,d,A,onProgress,onDone,opts){opts=opts||{};var mt=mimeType();i
  id=requestAnimationFrame(loop);
  return function(){if(dead)return;dead=true;cancelAnimationFrame(id);document.removeEventListener('visibilitychange',vis);try{rec.stop()}catch(e){}}}
 
-root.GPVideo={discord:function(){return DISCORD_INVITE||(root.GP_DISCORD||'')},W:W,H:H,DUR:DUR,load:load,preview:preview,record:record,supported:supported,frame:frame,Rain:Rain};
+root.GPVideo={cta:CTA+' '+CTA_SUB,W:W,H:H,DUR:DUR,load:load,preview:preview,record:record,supported:supported,frame:frame,Rain:Rain};
 })(window);

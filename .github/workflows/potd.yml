@@ -1,6 +1,7 @@
 name: Pick of the Day video
 # Every day: makes the Pick of the Day video from the newest data on main and posts it to Discord.
-# Needs one repository secret: DISCORD_POTD_WEBHOOK (Discord: channel settings → Integrations → Webhooks → New Webhook → Copy URL).
+# The video is saved on each run (Actions tab → the run → "pick-of-the-day" download), kept 14 days.
+# Optional: a DISCORD_POTD_WEBHOOK repository secret also posts it to a Discord channel. Without it nothing is posted.
 # Run it any time from the Actions tab ("Run workflow"), with a different minimum grade if you like.
 on:
   schedule:
