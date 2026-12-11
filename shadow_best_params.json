@@ -1,0 +1,51 @@
+{
+  "model": "shadow-best-v1",
+  "base": "scout",
+  "feats": [
+    "oppadj",
+    "oppgive",
+    "rating",
+    "kast",
+    "mkt"
+  ],
+  "ridge_lambda": 50.0,
+  "min_rows_per_stat": 200,
+  "target_clip": [
+    -0.8,
+    2.0
+  ],
+  "bias_days": 5,
+  "bias_min_rows": 30,
+  "soft_opp_x_min": 0.0162,
+  "edge_p_min": 0.53,
+  "train_since": "2026-11-24",
+  "note": "Chosen walk-forward on Nov 24-30 (CT), held out Dec 1-3. Weights are refit from settled history before every lock (earlier CT days only); nothing here is a fitted weight. Soft-opponent flips are singles, online only, at the same x_opp cut (0.0162). A raw Over is kept only when P(over) >= 0.53 and a market win chance was priced before the start. Letters are side-based: Overs are A (P(over) >= 0.56), B (P(over) >= 0.53), or C (other Overs, including soft-flips). Unders are F (P(under) >= 0.62) or D (other Unders). The EDGE / NO EDGE tier is unchanged: EDGE when P(pick) >= 0.53.",
+  "soft_opp_letter": "C",
+  "grade_scale_over": [
+    [
+      0.56,
+      "A"
+    ],
+    [
+      0.53,
+      "B"
+    ],
+    [
+      0.0,
+      "C"
+    ]
+  ],
+  "grade_scale_under": [
+    [
+      0.62,
+      "F"
+    ],
+    [
+      0.0,
+      "D"
+    ]
+  ],
+  "soft_opp_ev": "online",
+  "over_p_min": 0.53,
+  "over_require_mkt": true
+}
