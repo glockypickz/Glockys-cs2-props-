@@ -13,13 +13,4 @@ jobs:
       - name: Run /cito-centre against real Cito
         env:
           CITO_API_KEY: ${{ secrets.CITO_API_KEY }}
-        run: echo skip
-      - name: Check what the live site serves
-        run: |
-          set +e
-          curl -s https://glockys-cs2-props.dpe364.workers.dev/app.js | grep -c "function centreExtras" || true
-          curl -s -o /dev/null -w "app.js %{http_code} cache:%{header_json}\n" https://glockys-cs2-props.dpe364.workers.dev/app.js | cut -c1-600
-          curl -s "https://glockys-cs2-props.dpe364.workers.dev/cito-centre?a=ShindeN&b=DENDELE&s=2026-12-10T22:00:00.000%2B00:00" | cut -c1-400; echo
-          curl -s -o /dev/null -w "cito-live %{http_code}\n" https://glockys-cs2-props.dpe364.workers.dev/cito-live
-          echo "pages:"; curl -s https://glockypickz.github.io/Glockys-cs2-props-/app.js | grep -c "function centreExtras"
-          curl -s -o /dev/null -w "pages root %{http_code} %{url_effective}\n" -L https://glockypickz.github.io/
+        run: node cito_centre_check.mjs

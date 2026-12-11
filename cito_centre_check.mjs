@@ -1,4 +1,4 @@
-// One-off, read-only: run the Worker's /cito-centre route against real Cito for a few of today's matches and print what it returns.
+// One-off, read-only: run the Worker's live routes against real Cito / bo3.gg and print what the site would get.
 import fs from "node:fs";
 const store = new Map();
 globalThis.caches = { default: { match: async (k) => { const v = store.get(k.url); return v ? new Response(v.body, { headers: v.headers }) : undefined; },
@@ -6,22 +6,11 @@ globalThis.caches = { default: { match: async (k) => { const v = store.get(k.url
 const W = (await import("./worker.js")).default;
 const env = { CITO_API_KEY: process.env.CITO_API_KEY };
 const ctx = { waitUntil: (p) => p };
-let calls = 0; const of = globalThis.fetch;
-globalThis.fetch = (u, o) => { if (String(u).includes("citoapi")) { calls++; console.log("  cito GET", String(u).replace(/^.*\/api\/v1/, "")); } return of(u, o); };
-const G = JSON.parse(fs.readFileSync("games.json", "utf8")).games;
-const now = Date.now();
-const pick = G.filter((g) => Math.abs(Date.parse(g.start) - now) < 30 * 3600e3).sort((x, y) => Math.abs(Date.parse(x.start) - now) - Math.abs(Date.parse(y.start) - now)).slice(0, 6);
-for (const g of pick) {
-  const u = "https://x/cito-centre?a=" + encodeURIComponent(g.team1) + "&b=" + encodeURIComponent(g.team2) + "&s=" + encodeURIComponent(g.start);
-  console.log("\n==", g.team1, "vs", g.team2, g.start, g.status);
-  const r = await W.fetch(new Request(u), env, ctx);
-  console.log(r.status, (await r.text()).slice(0, 1500));
-}
-// Show what Cito's lists look like, to check team-name matching.
-for (const k of Object.keys(Object.fromEntries(store))) {}
-for (const [k, v] of store) if (/live|upcoming|recent/.test(k)) {
-  const b = JSON.parse(v.body); const rows = Array.isArray(b) ? b : Array.isArray(b.data) ? b.data : (b.data && b.data.matches) || [];
-  console.log("\n--", decodeURIComponent(k), "rows", rows.length, "keys", rows[0] ? Object.keys(rows[0]).join(",") : JSON.stringify(b).slice(0, 300));
-  for (const x of rows.slice(0, 8)) console.log("   ", x.team1Name, "|", x.team2Name, "|", x.startsAt, "|", x.status);
-}
-console.log("\ncito calls", calls);
+const go = async (p) => { const r = await W.fetch(new Request("https://x" + p), env, ctx); const t = await r.text(); console.log("\n##", p, r.status); return t; };
+const A = process.env.TEAM_A || "LAG", B = process.env.TEAM_B || "Voca", BID = process.env.BO3_ID || "135478";
+const live = JSON.parse(await go("/cito-live"));
+console.log(JSON.stringify(live).slice(0, 2500));
+const m = (live.matches || []).find((x) => JSON.stringify(x).includes(A) && JSON.stringify(x).includes(B));
+if (m) { const t = await go("/cito-stats/" + encodeURIComponent(m.id) + "?v=check1"); console.log(t.slice(0, 3000)); }
+const t2 = await go("/live/" + BID); console.log(t2.slice(0, 3000));
+const t3 = await go("/cito-centre?a=" + A + "&b=" + B + "&s=2026-12-11T02:00:00.000%2B00:00"); console.log(t3.slice(0, 1500));
