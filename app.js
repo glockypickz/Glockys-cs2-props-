@@ -319,7 +319,8 @@ function matchFor(g){return startedMatches().filter(function(m){return m.game===
 function oneLive(m,name,team,opp,st,period){var L=m.game&&LIVE[m.game.id],got={},nm=norm(name),cn=canon(name),need=period==='Map 1'?[1]:[1,2];
  if(L&&L.players)L.players.forEach(function(p){if(need.indexOf(p.n)>-1&&(norm(p.name)===nm||canon(p.name)===cn)&&(!team||sameTeam(p.team,team)||!L.players.some(function(q){return q!==p&&q.n===p.n&&norm(q.name)===nm})))got[p.n]=st==='hs'?p.hs:p.kills});
  var p=find(name,team),day=cday(m.start);
- if(p)(p.logs||[]).forEach(function(l){if(need.indexOf(l.n)>-1&&got[l.n]==null&&sameTeam(l.opp,opp)&&Math.abs((new Date(l.date)-new Date(day))/864e5)<=1){var x=st==='hs'?l.hs:l.kills;if(x!=null)got[l.n]=x}});
+ var t0=Date.parse(m.start),lo=isNaN(t0)?'':new Date(t0-12*3600e3).toISOString().slice(0,10),hi=isNaN(t0)?'':new Date(t0+24*3600e3).toISOString().slice(0,10); // only this series: a rematch a day or two earlier (same two teams) must not count
+ if(p)(p.logs||[]).forEach(function(l){if(need.indexOf(l.n)>-1&&got[l.n]==null&&sameTeam(l.opp,opp)&&(lo?String(l.date)>=lo&&String(l.date)<=hi:Math.abs((new Date(l.date)-new Date(day))/864e5)<=1)){var x=st==='hs'?l.hs:l.kills;if(x!=null)got[l.n]=x}});
  var C=m.game&&CSTATS[m.game.id],cur=null;if(C&&C.maps)C.maps.forEach(function(x){if(need.indexOf(x.n)<0||got[x.n]!=null)return;var fin=citoDone(x.status),lv=/live|progress|running|current/i.test(String(x.status||''));if(!fin&&!lv)return;if(fin)fin=false; // finished but bo3.gg not posted yet: keep the last live numbers, still shown as live until bo3.gg has the map
   var ps=(x.players||[]).filter(function(q){return (norm(q.name)===nm||canon(q.name)===cn)&&(!team||sameTeam(q.team,team)||(x.players||[]).filter(function(z){return norm(z.name)===nm}).length===1)});
   if(ps.length===1){var val=st==='hs'?ps[0].hs:ps[0].kills;if(val!=null){got[x.n]=val;if(!fin)cur=x.n}}});

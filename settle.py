@@ -170,13 +170,13 @@ def cito_result(e):
     if not st or not e.get("team") or not e.get("opponent"):
         return None
     need = (1,) if is_map1(e) else (1, 2)
-    day = datetime.date.fromisoformat(e["start"][:10])
+    lo, hi = _win(e)
     for m in _cito_matches():
         try:
-            dd = abs((datetime.date.fromisoformat(m["date"]) - day).days)
+            md = datetime.date.fromisoformat(m["date"])
         except Exception:
             continue
-        if dd > 1 or not ((teq(m.get("t1"), e["team"]) and teq(m.get("t2"), e["opponent"])) or
+        if not (lo <= md <= hi) or not ((teq(m.get("t1"), e["team"]) and teq(m.get("t2"), e["opponent"])) or
                           (teq(m.get("t2"), e["team"]) and teq(m.get("t1"), e["opponent"]))):
             continue
         maps = {g.get("n"): g for g in m.get("maps") or []}
@@ -204,12 +204,22 @@ def _pt(t):
         return None
 
 
+def _win(e):
+    """(earliest, latest) stats date for this series: a rematch of the same two teams a day or two earlier must not settle it."""
+    t0 = _pt(e.get("start"))
+    if t0 is None:
+        d = datetime.date.fromisoformat(e["start"][:10])
+        return d - datetime.timedelta(days=1), d + datetime.timedelta(days=1)
+    return (t0 - datetime.timedelta(hours=12)).date(), (t0 + datetime.timedelta(hours=24)).date()
+
+
 def find_result(gr, e):
     """(stat, actual, mid, date) or (None, reason) if not found."""
     st = "hs" if "head" in e["stat"].lower() else "kills" if "kill" in e["stat"].lower() else None
     if not st:
         return None, "unknown stat"
     day = datetime.date.fromisoformat(e["start"][:10])
+    lo, hi = _win(e)
     tot, mid, date = 0.0, None, None
     for n in [x.strip() for x in str(e["player"]).split("+") if x.strip()]:
         p = gr.find(n, e.get("team"))
@@ -220,12 +230,13 @@ def find_result(gr, e):
         for c in gr.series(p, per):
             if not c["date"] or not teq(c["opp"], e.get("opponent")):
                 continue
-            dd = abs((datetime.date.fromisoformat(c["date"]) - day).days)
-            if dd <= 1 and (best is None or dd < best[1]):
+            cd = datetime.date.fromisoformat(c["date"])
+            dd = abs((cd - day).days)
+            if lo <= cd <= hi and (best is None or dd < best[1]):
                 best = (c, dd)
         if not best or best[0][st] is None:
             one_map = any(teq(l.get("opp"), e.get("opponent")) and l.get("n") == 1 and l.get("date") and
-                          abs((datetime.date.fromisoformat(l["date"]) - day).days) <= 1 for l in p.get("logs") or [])
+                          lo <= datetime.date.fromisoformat(l["date"]) <= hi for l in p.get("logs") or [])
             if is_map1(e):
                 return None, "no Map 1 stats for this match"
             return None, (VOID_ONE_MAP if one_map else "no stats for this match")
