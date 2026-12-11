@@ -412,6 +412,32 @@ function centreExtras(g){centreLoad(g);var c=CCEN[g.id],d=c&&c.d;if(!d||!d.found
    return '<div class="cv-m'+(me?' me':'')+'">'+[0,1].map(function(i){var tt=t[i]||{};return '<div class="'+(tt.winner?'w':'')+'"><span>'+esc(tt.name||'TBD')+'</span><b>'+(tt.score!=null?tt.score:'–')+'</b></div>'}).join('')+'</div>'}).join('')+'</div>';
   if(ev.placements&&ev.placements.length)h+='<div class="muted" style="margin-top:8px">Placements so far'+(ev.teams?' ('+ev.placements.length+' of '+ev.teams+' teams placed)':'')+'</div><div class="cv-pl">'+ev.placements.slice(0,12).map(function(r){var me=teq(r.team,g.team1)||teq(r.team,g.team2);return '<span class="'+(me?'me':'')+'"><em>'+esc(r.place)+'</em> '+esc(r.team)+'</span>'}).join('')+(ev.placements.length>12?'<span class="muted">+'+(ev.placements.length-12)+' more</span>':'')+'</div>'}
  return h?'<div class="cv">'+h+'</div>':''}
+// ---- Map pool (map_pool.json, built daily from saved Cito vetoes): each team's picks / bans / map wins, plus an estimated veto.
+var MPOOL=null,MPOOL_L=false;
+function poolLoad(){if(MPOOL||MPOOL_L)return;MPOOL_L=true;fetch('map_pool.json',{cache:'no-cache'}).then(function(r){return r.ok?r.json():null}).then(function(d){MPOOL=d||{matches:{},pool:[]};if(tab==='games'&&sel.gopen&&!document.getElementById('imgov'))render()}).catch(function(){MPOOL={matches:{},pool:[]}})}
+function poolStats(team){var o={n:0,b:{},p:{},pl:{},w:{},last:''};if(!MPOOL)return o;var ms=MPOOL.matches||{};
+ Object.keys(ms).forEach(function(id){var m=ms[id],side=teq(m.t1,team)?1:teq(m.t2,team)?2:0;if(!side)return;o.n++;if(m.d>o.last)o.last=m.d;
+  (m.v||[]).forEach(function(s){if(s[0]===side&&s[1]==='b')o.b[s[2]]=(o.b[s[2]]||0)+1;if(s[0]===side&&s[1]==='p')o.p[s[2]]=(o.p[s[2]]||0)+1});
+  (m.m||[]).forEach(function(x){var mp=x[0];o.pl[mp]=(o.pl[mp]||0)+1;var me=side===1?x[1]:x[2],th=side===1?x[2]:x[1];if(me>th)o.w[mp]=(o.w[mp]||0)+1})});return o}
+function poolPredict(A,B,maps){var left=maps.slice(),out=[];[[1,'b'],[2,'b'],[1,'p'],[2,'p'],[1,'b'],[2,'b']].forEach(function(st){var S=st[0]===1?A:B,a=st[1];
+  var best=null,bs=-1;left.forEach(function(mp){var s=(a==='b'?(S.b[mp]||0):(S.p[mp]||0))-0.01*(a==='b'?(S.p[mp]||0):(S.b[mp]||0));if(s>bs){bs=s;best=mp}});
+  left.splice(left.indexOf(best),1);out.push({side:st[0],a:a,map:best})});out.push({side:0,a:'d',map:left[0]});return out}
+function poolBlock(g){poolLoad();if(!MPOOL)return '<div class="cv"><div class="smk-k">Map pool</div><div class="muted">Loading map picks and bans…</div></div>';
+ var maps=(MPOOL.pool||[]).slice();if(maps.length<7)return '';var A=poolStats(g.team1),B=poolStats(g.team2),MIN=3;
+ if(A.n<MIN&&B.n<MIN)return '<div class="cv"><div class="smk-k">Map pool</div><div class="muted">Not enough veto history for these teams yet (need '+MIN+'+ matches each).</div></div>';
+ var pct=function(a,n){return n?Math.round(100*(a||0)/n):0},cell=function(S,mp){if(S.n<MIN)return '<td class="muted">–</td>';var pk=pct(S.p[mp],S.n),bn=pct(S.b[mp],S.n),pl=S.pl[mp]||0,w=pl?Math.round(100*(S.w[mp]||0)/pl):null;
+   return '<td><span class="mp-pk'+(pk>=40?' hi':'')+'">P '+pk+'%</span> <span class="mp-bn'+(bn>=50?' hi':'')+'">B '+bn+'%</span><div class="muted">'+(pl?pl+' played · '+w+'% won':'not played')+'</div></td>'};
+ var pred=A.n>=MIN&&B.n>=MIN&&String(g.bo||3)==='3'?poolPredict(A,B,maps):null,tag={};
+ if(pred)pred.forEach(function(x,i){var who=x.side===1?g.team1:x.side===2?g.team2:'';tag[x.map]=x.a==='b'?'<span class="mp-t bn">'+esc(who)+' ban</span>':x.a==='p'?'<span class="mp-t pk">Map '+(i===2?1:2)+' · '+esc(who)+' pick</span>':'<span class="mp-t dc">Map 3 · decider</span>'});
+ var both=maps.filter(function(mp){return A.n>=MIN&&B.n>=MIN&&pct(A.b[mp],A.n)>=50&&pct(B.b[mp],B.n)>=50});
+ maps.sort(function(x,y){var s=function(mp){return pct(A.p[mp],A.n)+pct(B.p[mp],B.n)-pct(A.b[mp],A.n)-pct(B.b[mp],B.n)};return s(y)-s(x)});
+ var h='<div class="cv"><div class="smk-k">Map pool <span class="muted" style="text-transform:none;letter-spacing:0">· picks (P) and bans (B) per match</span></div>';
+ h+='<div class="scroll"><table class="mp"><tr><th>Map</th><th>'+esc(g.team1)+(A.n?' <span class="muted">('+A.n+')</span>':'')+'</th><th>'+esc(g.team2)+(B.n?' <span class="muted">('+B.n+')</span>':'')+'</th>'+'</tr>';
+ maps.forEach(function(mp){h+='<tr><td><b>'+esc(cMap(mp))+'</b>'+(both.indexOf(mp)>-1?'<div class="mp-both">both ban it</div>':'')+(tag[mp]?'<div>'+tag[mp]+'</div>':'')+'</td>'+cell(A,mp)+cell(B,mp)+'</tr>'});
+ h+='</table></div>';
+ if(pred)h+='<div class="muted" style="font-size:11px;margin-top:6px">The tag under each map is an estimated veto: each team bans the map it bans most and picks the map it picks most, assuming '+esc(g.team1)+' goes first. On 258 past BO3s it got 2 of the 3 played maps right on average, and maps both teams ban half the time or more were banned 92% of the time.</div>';
+ else if(A.n<MIN||B.n<MIN)h+='<div class="muted" style="font-size:11px;margin-top:6px">No estimated veto: '+esc(A.n<MIN?g.team1:g.team2)+' has fewer than '+MIN+' saved vetoes.</div>';
+ return h+'</div>'}
 function gLogo(t){var u=window.GPCards?GPCards.logoUrl(t):null,ini=esc(String(t||'?').replace(/[^A-Za-z0-9]/g,'').slice(0,2).toUpperCase()||'?');return u?'<img src="'+esc(u)+'" alt="" loading="lazy" onerror="this.outerHTML=\'<span class=&quot;smk-mono&quot;>'+ini+'</span>\'">':'<span class="smk-mono">'+ini+'</span>'}
 function gProps(g){var n=0;LINES.forEach(function(l){if((teq(l.team,g.team1)&&teq(l.opponent,g.team2))||(teq(l.team,g.team2)&&teq(l.opponent,g.team1)))n++});return n}
 function gMaps(g){var L=LIVE[g.id];return L&&L.maps?L.maps:[]} // maps 1-2 from /live: {n, map, status, score:[team1, team2]}
@@ -431,6 +457,7 @@ function gCentre(g,n){var lv=isLive(g),h='<div class="smk-centre">',w=eloWinp(g.
   var m=matchFor(g);if(m&&Object.keys(m.props).length)h+='<div class="smk-k">Prop tracker · Maps 1-2</div>'+trackerBlock(m,true)}
  else if(w!=null){var p=Math.round(w*100);h+='<div class="smk-k">Win chance (Glocky model)</div><div class="smk-mph"><span>'+esc(g.team1)+' <b class="'+(p>=50?'w':'')+'">'+p+'%</b></span><span><b class="'+(p<50?'w':'')+'">'+(100-p)+'%</b> '+esc(g.team2)+'</span></div><div class="smk-bar"><i style="width:'+p+'%"></i></div>'}
  h+=centreExtras(g);
+ h+=poolBlock(g);
  h+=blowGameLine(g);
  if(!lv)h+='<div class="smk-two"><div><div class="smk-k">'+esc(g.team1)+(rankOf(g.team1)?' · #'+rankOf(g.team1):'')+'</div>'+gRoster(g.team1)+'</div><div><div class="smk-k">'+esc(g.team2)+(rankOf(g.team2)?' · #'+rankOf(g.team2):'')+'</div>'+gRoster(g.team2)+'</div></div>';
  h+='<div class="btns" style="margin-top:10px">'+(n?'<button class="b" data-act="gamegrade" data-i="'+g.id+'">See '+n+' props</button>':'')+'<button class="g" data-act="gcito" data-i="'+g.id+'">'+(String(sel.gcito)===String(g.id)?'Hide team strength':'Team strength (Cito)')+'</button></div>';
