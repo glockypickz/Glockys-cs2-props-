@@ -16,7 +16,9 @@ Pipeline (one prop = one player, one stat, one scope: "Maps 1-2" = 2 maps, "Map 
 Only data dated strictly before the match day is used.
 """
 import bisect, math
-from grader import tn, teq, winp, is_map1
+from grader import tn, teq, winp, is_map1, letter_from_edge, break_even, apply_grade_cap
+from scout_sweep import SweepPredictor, sweep_cfg, is_sweep_skip
+from scout_close import ClosePredictor
 
 LEAGUE_KPR = 0.68
 DEF = {"lan_data": 1, "lan_k_rd": 150.0, "hl": 30.0, "m": 80.0, "w_szn": 0.2, "m_h2h": 60.0, "w_h2h": 0.15,
@@ -363,7 +365,7 @@ def features(S, p, team, opp, D, period=None, ev=None, P=None, bo=3):
 
 
 FACTORS = ("lan", "opp", "maps", "mapr", "elo", "maps_pool", "mapr_pool", "blow", "blowp")
-MODEL = "shadow-scout-v1"
+MODEL = "shadow-scout-v3-close"
 PARAMS_FILE = "scout_params.json"
 
 
@@ -409,12 +411,144 @@ def likely_maps(f):
     return [[m, round(100 * w)] for m, w in rows]
 
 
+
+
+# Default Scout letter calibration (overridden by scout_params.json letter_calib).
+# P(over) = sigmoid(a + b * (mu-line)/sd). Fit: reconstructed Shadow S on settled
+# singles 2026-11-13 ≤ start < 2026-11-24. Map 1 sd from pre-test first-map residuals.
+LETTER_CALIB_DEF = {
+    "method": "logistic_z",
+    "sd": {"kills|Maps 1-2": 8.1338, "kills|Map 1": 5.4810,
+           "hs|Maps 1-2": 5.1062, "hs|Map 1": 3.4573},
+    "logistic": {"a": 0.04026, "b": 0.186556},
+}
+
+
+def letter_calib(cfg=None):
+    """Scout letter calibration from scout_params.json, else LETTER_CALIB_DEF."""
+    if cfg is None:
+        cfg = load_params() or {}
+    out = dict(LETTER_CALIB_DEF)
+    saved = (cfg or {}).get("letter_calib") or {}
+    if saved:
+        out = dict(out)
+        out.update(saved)
+        if saved.get("sd"):
+            out["sd"] = dict(LETTER_CALIB_DEF["sd"], **saved["sd"])
+        if saved.get("logistic"):
+            out["logistic"] = dict(LETTER_CALIB_DEF["logistic"], **saved["logistic"])
+    return out
+
+
+def _scout_sd(st, period, calib=None):
+    calib = calib or LETTER_CALIB_DEF
+    per = "Map 1" if is_map1(period) else "Maps 1-2"
+    sdmap = calib.get("sd") or {}
+    v = sdmap.get("%s|%s" % (st, per)) or sdmap.get("%s|Maps 1-2" % st)
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        v = 8.1338 if st == "kills" else 5.1062
+    return v if v > 1e-6 else 1.0
+
+
+def scout_p_over(mu, line, st="kills", period=None, calib=None):
+    """Calibrated P(actual > line) for Shadow S: sigmoid(a + b * (mu-line)/sd)."""
+    calib = calib or LETTER_CALIB_DEF
+    lg = calib.get("logistic") or LETTER_CALIB_DEF["logistic"]
+    a, b = float(lg.get("a") or 0.0), float(lg.get("b") or 0.0)
+    z = (float(mu) - float(line)) / _scout_sd(st, period, calib)
+    x = a + b * z
+    x = 30.0 if x > 30 else -30.0 if x < -30 else x
+    return 1.0 / (1.0 + math.exp(-x))
+
+
+# Soft-opponent rule (owner, Dec 1): when the opponent gives up a lot of kills the Scout never picks Under, it picks Over.
+# "Gives up a lot" = x_opp = log(opponent's deaths per player-round / the average of the teams he faced) at or above
+# SOFT_OPP_DEF["x_opp_min"], the 80th percentile of x_opp over settled singles before 2026-11-24 (scout_params.json soft_opp).
+SOFT_OPP_DEF = {"x_opp_min": 0.0162, "rule": "over"}
+
+
+def soft_opp(cfg=None):
+    """Soft-opponent settings from scout_params.json, else SOFT_OPP_DEF."""
+    if cfg is None:
+        cfg = load_params() or {}
+    return dict(SOFT_OPP_DEF, **((cfg or {}).get("soft_opp") or {}))
+
+
+def is_soft_opp(x_opp, soft=None):
+    soft = soft or SOFT_OPP_DEF
+    try:
+        return x_opp is not None and float(x_opp) >= float(soft.get("x_opp_min", SOFT_OPP_DEF["x_opp_min"]))
+    except (TypeError, ValueError):
+        return False
+
+
+def pick_from_proj(mu, line, x_opp=None, soft=None, p_swept=None, sweep=None, keep_over=False):
+    """Simple Shadow S pick: Over when the unrounded projection is at or above the line, Under when it is below.
+    A tie is Over. Against a soft opponent (is_soft_opp) it is Over. If that pick is Over and the player's team
+    is likely to be swept (is_sweep_skip), flip to Under, unless keep_over (the map-and-sweep exception).
+    The Under flip wins over the soft-opponent rule; the exception keeps the Over."""
+    if x_opp is not None and is_soft_opp(x_opp, soft):
+        pick = "OVER"
+    else:
+        pick = "OVER" if float(mu) >= float(line) else "UNDER"
+    if pick == "OVER" and is_sweep_skip(p_swept, sweep):
+        return "OVER" if keep_over else "UNDER"
+    return pick
+
+
+def scout_result(mu, line, st, book, odds, period=None, n_players=1, ev=None, bait=False, calib=None, x_opp=None, soft=None, p_swept=None, sweep=None, keep_over=False):
+    """Shadow S letter and pick. Used only by ScoutGrader.grade_entry.
+
+    Pick is pick_from_proj (simple mu-vs-line rule, plus soft-opponent Over and
+    the likely-swept Under, with the map-and-sweep exception). P(side) is the
+    Scout logistic z-score calibration (not live residual_probs). Letter and
+    stake come from P(chosen side) vs the book break-even, then the existing C+
+    caps (bait / LAN kills). Does not call or change Grader._v1_result.
+    """
+    if line is None or (isinstance(line, float) and (line != line)) or float(line) == 0:
+        return None
+    pick = pick_from_proj(mu, line, x_opp, soft, p_swept, sweep, keep_over)
+    po = scout_p_over(mu, line, st, period, calib)
+    be = break_even(book, odds)
+    soft_flip = (x_opp is not None and is_soft_opp(x_opp, soft) and float(mu) < float(line))
+    likely = is_sweep_skip(p_swept, sweep)
+    would_over = (x_opp is not None and is_soft_opp(x_opp, soft)) or (float(mu) >= float(line))
+    p_pick = po if pick == "OVER" else (1.0 - po)
+    epp = (p_pick - be) * 100
+    g, stake = letter_from_edge(epp)
+    r = {"grade": g, "pick": pick, "stake": stake,
+         "p_over": round(po, 4), "p_push": 0.0, "p_pick": round(p_pick, 4),
+         "be": round(be, 4), "edge_pp": round(epp, 2)}
+    if soft_flip:
+        r["soft_opp"] = True   # soft-opponent would have made this Over
+    if p_swept is not None:
+        r["p_swept"] = round(float(p_swept), 4)
+    if likely and would_over:
+        r["raw_pick"] = "OVER"
+        if keep_over and pick == "OVER":
+            r["sweep_ex"] = True
+        elif pick == "UNDER":
+            r["sweep_under"] = True
+    apply_grade_cap(r, st, ev=ev, bait=bool(bait), det=None)
+    return r
+
+
+
 class ScoutGrader:
     """Shadow S: the Scout-style factor projection with the coefficients saved in scout_params.json."""
     def __init__(self, gr, players=None, params=None):
         self.gr = gr
         self.cfg = params if params is not None else load_params()
         self.S = ScoutData(players if players is not None else gr.players, gr) if self.cfg else None
+        self.sweep = None
+        if self.S is not None:
+            P = dict(DEF, **((self.cfg or {}).get("hyper") or {}))
+            self.sweep = SweepPredictor(self.S, gr, self.cfg, veto_top=veto_top, hyper=P)
+        self.close = None
+        if self.S is not None and self.sweep is not None and (self.cfg or {}).get("close", {}).get("on"):
+            self.close = ClosePredictor(self.S, gr, None, self.sweep)
 
     def P(self, per, st):
         c = self.cfg or {}
@@ -446,7 +580,9 @@ class ScoutGrader:
         return mu, f, steps
 
     def grade_entry(self, e, day=None):
-        """Shadow grade for one lines_history entry (single player or combo). Returns a dict, or {"skipped": reason}."""
+        """Shadow grade for one lines_history entry (single player or combo). Returns a dict, or {"skipped": reason}.
+        Pick uses pick_from_proj (Over when unrounded mu >= line, soft-opponent Over, likely-swept Under with a map-and-sweep exception);
+        letters use scout_result, not _v1_result. {"skipped": ...} is only for ungradeable props."""
         if not self.cfg or self.S is None:
             return {"skipped": "scout_params.json missing"}
         stl = str(e.get("stat", "")).lower()
@@ -473,10 +609,62 @@ class ScoutGrader:
             mu += m
             if f0 is None:
                 f0, steps0 = f, steps
-        r = self.gr._v1_result(mu, line, st, e.get("book"), e.get("odds"))
+        bait = False
+        if len(names) == 1 and f0 is not None:
+            p0 = self.gr.find(names[0], team)
+            if p0:
+                bait = self.gr.bait(p0, st, line, day, period=e.get("period"))
+        xo = f0.get("x_opp") if (len(names) == 1 and f0 is not None) else None
+        swp, p_swept = sweep_cfg(self.cfg), None
+        pred, ex, keep_over = None, None, False
+        if self.sweep is not None and bo == 3 and team and opp:
+            pred = self.sweep.predict(team, opp, day, ev, bo)
+            if pred:
+                p_swept = pred["p_swept"]
+            # Exception is singles only: the line is one player's stat vs past series/maps.
+            if pred and is_sweep_skip(p_swept, swp) and len(names) == 1 and f0 is not None:
+                p0 = self.gr.find(names[0], team)
+                nmaps = 1 if is_map1(e) else 2
+                ex = self.sweep.exception(p0, team, day, f0.get("veto_top") or {}, st, nmaps, line, swp)
+                keep_over = bool(ex and ex.get("keep"))
+        # Close-fight rounds bump (singles, Maps 1-2, Bo3, would-be Under, team not likely swept): see scout_params.json "close".
+        # The sweep rule owns likely-swept sides, so this never fires there. Soft-opponent Overs need no bump.
+        ccfg = (self.cfg or {}).get("close") or {}
+        pc, close_bump, mu_raw = None, False, mu
+        if (self.close is not None and ccfg.get("on") and bo == 3 and team and opp and len(names) == 1 and not is_map1(e)):
+            pc = self.close.predict(team, opp, day, ev, bo)
+            if (pc and p_swept is not None and not is_sweep_skip(p_swept, swp) and mu < line
+                    and not (xo is not None and is_soft_opp(xo, soft_opp(self.cfg)))):
+                xb = float(ccfg.get("g", 1.0)) * (pc["p_close12"] - float(ccfg.get("c0", 0.56)))
+                if xb > 0 and mu * (1.0 + xb) >= line:
+                    mu, close_bump = mu * (1.0 + xb), True
+        r = scout_result(mu, line, st, e.get("book"), e.get("odds"),
+                         period=e.get("period"), n_players=len(names), ev=ev, bait=bait,
+                         calib=letter_calib(self.cfg), x_opp=xo, soft=soft_opp(self.cfg),
+                         p_swept=p_swept, sweep=swp, keep_over=keep_over)
+        if not r:
+            return {"skipped": "no grade for line"}
         out = {"model": MODEL, "line": line, "proj": round(mu, 1), "edge": round(mu - line, 1),
                "edge_pct": round((mu - line) / line, 4) if line else None, "grade": r["grade"], "pick": r["pick"],
+               "p_pick": r.get("p_pick"), "edge_pp": r.get("edge_pp"), "soft_opp": bool(r.get("soft_opp")),
+               "sweep_under": bool(r.get("sweep_under")), "sweep_ex": bool(r.get("sweep_ex")),
+               "close_bump": close_bump,
                "period": "Map 1" if is_map1(e) else "Maps 1-2", "ev": ev}
+        if pred:
+            out["p_swept"] = round(pred["p_swept"], 4)
+            out["p_sweep"] = round(pred["p_sweep"], 4)
+            out["p_20"] = round(pred["p_20"], 4)
+        if pc:
+            out["p_close"] = round(pc["p_close12"], 4)
+            out["p_close1"] = round(pc["p_close1"], 4)
+            out["p_21"] = round(pc["p_21"], 4)
+        if close_bump:
+            out["proj_raw"] = round(mu_raw, 1)
+        if r.get("raw_pick"):
+            out["raw_pick"] = r["raw_pick"]
+        if ex:
+            out["sweep_ex_inputs"] = {k: (round(ex[k], 3) if isinstance(ex[k], float) else ex[k])
+                                      for k in ("keep", "map_rel", "map_n", "map_ok", "sweep_hit", "sweep_n", "sweep_mean")}
         if len(names) == 1:
             f = f0
             out["steps"] = [[lbl, round(v, 2)] for lbl, v in steps0]
@@ -489,7 +677,7 @@ class ScoutGrader:
                              "maps_in_sample": f["n_maps_sample"], "team_win_elo": round(f["pw"], 3),
                              "lan_data": f["lan_data"], "lan_maps": f["n_lan_maps"]}
             out["likely_maps"] = likely_maps(f)
-            out["blowout"] = f["blow"]   # context only (did not pass the holdout test; not in the projection)
+            out["blowout"] = f["blow"]   # p_win / p_loss context; b_blowp (player-specific) is in the projection, b_blow / b_elo stay off
             out["bo"] = bo
         else:
             out["combo"] = True
