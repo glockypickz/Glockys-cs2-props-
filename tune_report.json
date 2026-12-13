@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-12T05:50:47-06:00",
+ "updated": "2026-12-13T03:48:52-06:00",
  "model": "v1f",
  "rule": {
   "window_days": 21,
@@ -14,60 +14,61 @@
  },
  "decision": {
   "window_days": 21,
-  "picks": 6219,
+  "picks": 6290,
   "from": 0.97,
   "to": 0.97,
-  "best": 1.0,
+  "best": 0.99,
   "changed": false,
-  "best_hit": 52.5,
-  "cur_hit": 52.4,
+  "best_hit": 52.6,
+  "cur_hit": 52.6,
   "table": [
    [
     0.9,
-    51.2
+    51.4
    ],
    [
     0.91,
-    51.3
-   ],
-   [
-    0.92,
-    51.3
-   ],
-   [
-    0.93,
     51.5
    ],
    [
-    0.94,
-    51.7
+    0.92,
+    51.6
    ],
    [
-    0.95,
+    0.93,
+    51.8
+   ],
+   [
+    0.94,
     52.0
    ],
    [
+    0.95,
+    52.2
+   ],
+   [
     0.96,
-    52.3
+    52.5
    ],
    [
     0.97,
-    52.4
+    52.6
    ],
    [
     0.98,
-    52.4
+    52.6
    ],
    [
     0.99,
-    52.5
+    52.6
    ],
    [
     1.0,
-    52.5
+    52.6
    ]
   ],
-  "why": "best cut 0% would hit 52.5% vs 52.4% now: less than 0.5 points better, no change"
+  "why": "best cut 1% would hit 52.6% vs 52.6% now: less than 0.5 points better, no change",
+  "regrade_tag": "tune-0.97-t0.00-0.00"
  },
  "team_strength": {
   "hold_days": 4,
@@ -77,358 +78,442 @@
   },
   "to": {
    "kills": 0.0,
-   "hs": 0.03
+   "hs": 0.0
   },
-  "changed": false,
+  "changed": true,
   "stats": {
    "kills": {
-    "train": 2841,
-    "held_out": 377,
+    "train": 2940,
+    "held_out": 313,
     "from": 0.0,
     "to": 0.0,
     "best": 0.06,
-    "held_hit_best": 46.2,
-    "held_hit_now": 46.4,
-    "held_hit_off": 46.4,
-    "why": "no clear gain on the last 4 days (fitted 0.06: 46.2%, now 0.00: 46.4%, 377 picks): no change"
+    "held_hit_best": 47.3,
+    "held_hit_now": 48.6,
+    "held_hit_off": 48.6,
+    "why": "no clear gain on the last 4 days (fitted 0.06: 47.3%, now 0.00: 48.6%, 313 picks): no change"
    },
    "hs": {
-    "train": 2519,
-    "held_out": 338,
+    "train": 2603,
+    "held_out": 288,
     "from": 0.03,
-    "to": 0.03,
+    "to": 0.0,
     "best": 0.03,
-    "held_hit_best": 53.8,
-    "held_hit_now": 53.8,
-    "held_hit_off": 54.1,
-    "why": "no clear gain on the last 4 days (fitted 0.03: 53.8%, now 0.03: 53.8%, 338 picks): no change"
+    "held_hit_best": 52.4,
+    "held_hit_now": 52.4,
+    "held_hit_off": 53.1,
+    "why": "off did better than 0.03 on the last 4 days (53.1% vs 52.4%): stepping down"
    }
   },
-  "why": "Kills: no clear gain on the last 4 days (fitted 0.06: 46.2%, now 0.00: 46.4%, 377 picks): no change; Headshots: no clear gain on the last 4 days (fitted 0.03: 53.8%, now 0.03: 53.8%, 338 picks): no change"
+  "why": "Kills: no clear gain on the last 4 days (fitted 0.06: 47.3%, now 0.00: 48.6%, 313 picks): no change; Headshots: off did better than 0.03 on the last 4 days (53.1% vs 52.4%): stepping down"
  },
  "yesterday": {
-  "since": "2026-12-11T17:48-06:00",
-  "day": "2026-12-11",
+  "since": "2026-12-12T05:50-06:00",
+  "day": "2026-12-12",
   "days": [
-   "2026-12-11"
+   "2026-12-10",
+   "2026-12-11",
+   "2026-12-12"
   ],
   "record": {
-   "w": 32,
-   "l": 19,
-   "pct": 62.7
+   "w": 41,
+   "l": 30,
+   "pct": 57.7
   },
   "side": [
    {
-    "w": 19,
-    "l": 11,
-    "pct": 63.3,
+    "w": 33,
+    "l": 21,
+    "pct": 61.1,
     "k": "UNDER",
-    "n": 30,
-    "vs_proj": 0.3
+    "n": 54,
+    "vs_proj": -0.2
    },
    {
-    "w": 13,
-    "l": 8,
-    "pct": 61.9,
+    "w": 8,
+    "l": 9,
+    "pct": 47.1,
     "k": "OVER",
-    "n": 21,
-    "vs_proj": -0.3
+    "n": 17,
+    "vs_proj": -1.2
    }
   ],
   "stat": [
    {
-    "w": 15,
-    "l": 11,
-    "pct": 57.7,
+    "w": 28,
+    "l": 9,
+    "pct": 75.7,
     "k": "Kills \u00b7 Maps 1-2",
-    "n": 26,
-    "vs_proj": 0.3
+    "n": 37,
+    "vs_proj": -0.2
    },
    {
-    "w": 17,
-    "l": 8,
-    "pct": 68.0,
+    "w": 13,
+    "l": 21,
+    "pct": 38.2,
     "k": "Headshots \u00b7 Maps 1-2",
-    "n": 25,
-    "vs_proj": -0.2
+    "n": 34,
+    "vs_proj": -0.7
    }
   ],
   "grade": [
    {
-    "w": 14,
-    "l": 6,
-    "pct": 70.0,
+    "w": 18,
+    "l": 14,
+    "pct": 56.2,
     "k": "F",
-    "n": 20,
-    "vs_proj": 0.5
+    "n": 32,
+    "vs_proj": -1.4
+   },
+   {
+    "w": 4,
+    "l": 7,
+    "pct": 36.4,
+    "k": "C+",
+    "n": 11,
+    "vs_proj": 2.8
+   },
+   {
+    "w": 7,
+    "l": 4,
+    "pct": 63.6,
+    "k": "D",
+    "n": 11,
+    "vs_proj": -1.0
+   },
+   {
+    "w": 5,
+    "l": 2,
+    "pct": 71.4,
+    "k": "C",
+    "n": 7,
+    "vs_proj": -0.0
+   },
+   {
+    "w": 4,
+    "l": 1,
+    "pct": 80.0,
+    "k": "B",
+    "n": 5,
+    "vs_proj": -1.9
+   },
+   {
+    "w": 1,
+    "l": 2,
+    "pct": 33.3,
+    "k": "B+",
+    "n": 3,
+    "vs_proj": 1.4
+   },
+   {
+    "w": 2,
+    "l": 0,
+    "pct": 100.0,
+    "k": "A+",
+    "n": 2,
+    "vs_proj": -1.5
+   }
+  ],
+  "ev": [
+   {
+    "w": 25,
+    "l": 21,
+    "pct": 54.3,
+    "k": "LAN",
+    "n": 46,
+    "vs_proj": -1.3
+   },
+   {
+    "w": 16,
+    "l": 9,
+    "pct": 64.0,
+    "k": "Online",
+    "n": 25,
+    "vs_proj": 1.1
+   }
+  ],
+  "length": [
+   {
+    "w": 25,
+    "l": 15,
+    "pct": 62.5,
+    "k": "Short (under 40 rounds)",
+    "n": 40,
+    "vs_proj": -2.6
+   },
+   {
+    "w": 13,
+    "l": 14,
+    "pct": 48.1,
+    "k": "Normal (40-49 rounds)",
+    "n": 27,
+    "vs_proj": 1.7
+   },
+   {
+    "w": 2,
+    "l": 0,
+    "pct": 100.0,
+    "k": "Long (50+ rounds, overtime likely)",
+    "n": 2,
+    "vs_proj": -0.9
+   }
+  ],
+  "blowout": [
+   {
+    "w": 28,
+    "l": 18,
+    "pct": 60.9,
+    "k": "Had a blowout map (13-5 or wider)",
+    "n": 46,
+    "vs_proj": -2.5
+   },
+   {
+    "w": 12,
+    "l": 11,
+    "pct": 52.2,
+    "k": "No blowout map",
+    "n": 23,
+    "vs_proj": 2.4
+   }
+  ],
+  "match": [
+   {
+    "w": 23,
+    "l": 15,
+    "pct": 60.5,
+    "k": "G2 Esports vs Natus Vincere",
+    "n": 38,
+    "vs_proj": -2.7
+   },
+   {
+    "w": 8,
+    "l": 5,
+    "pct": 61.5,
+    "k": "NAVI Junior vs Spirit Academy Green",
+    "n": 13,
+    "vs_proj": 1.2
    },
    {
     "w": 2,
     "l": 6,
     "pct": 25.0,
-    "k": "D",
+    "k": "FUT Esports vs Natus Vincere",
     "n": 8,
-    "vs_proj": 0.3
+    "vs_proj": 5.2
    },
    {
     "w": 3,
-    "l": 5,
-    "pct": 37.5,
-    "k": "C",
-    "n": 8,
-    "vs_proj": -1.1
-   },
-   {
-    "w": 6,
-    "l": 1,
-    "pct": 85.7,
-    "k": "C+",
-    "n": 7,
-    "vs_proj": 1.0
-   },
-   {
-    "w": 5,
-    "l": 0,
-    "pct": 100.0,
-    "k": "B",
-    "n": 5,
-    "vs_proj": 0.5
-   },
-   {
-    "w": 1,
-    "l": 1,
+    "l": 3,
     "pct": 50.0,
-    "k": "A+",
-    "n": 2,
-    "vs_proj": -4.8
-   },
-   {
-    "w": 1,
-    "l": 0,
-    "pct": 100.0,
-    "k": "B+",
-    "n": 1,
-    "vs_proj": -1.9
-   }
-  ],
-  "ev": [
-   {
-    "w": 32,
-    "l": 19,
-    "pct": 62.7,
-    "k": "Online",
-    "n": 51,
-    "vs_proj": 0.0
-   }
-  ],
-  "length": [
-   {
-    "w": 32,
-    "l": 19,
-    "pct": 62.7,
-    "k": "Normal (40-49 rounds)",
-    "n": 51,
-    "vs_proj": 0.0
-   }
-  ],
-  "blowout": [
-   {
-    "w": 17,
-    "l": 12,
-    "pct": 58.6,
-    "k": "No blowout map",
-    "n": 29,
-    "vs_proj": 0.1
-   },
-   {
-    "w": 15,
-    "l": 7,
-    "pct": 68.2,
-    "k": "Had a blowout map (13-5 or wider)",
-    "n": 22,
-    "vs_proj": -0.1
-   }
-  ],
-  "match": [
-   {
-    "w": 17,
-    "l": 12,
-    "pct": 58.6,
-    "k": "LAG vs Villainous",
-    "n": 29,
-    "vs_proj": 0.1
-   },
-   {
-    "w": 15,
-    "l": 7,
-    "pct": 68.2,
-    "k": "NuTorious vs Overtake Sector",
-    "n": 22,
-    "vs_proj": -0.1
+    "k": "Betclic Apogee Esports vs ex-RUSTEC",
+    "n": 6,
+    "vs_proj": -2.1
    }
   ],
   "team": [
    {
-    "w": 5,
-    "l": 5,
-    "pct": 50.0,
-    "k": "Villainous",
-    "n": 10,
-    "vs_proj": -1.5
-   },
-   {
-    "w": 12,
-    "l": 7,
-    "pct": 63.2,
-    "k": "LAG",
-    "n": 19,
-    "vs_proj": 1.0
-   },
-   {
-    "w": 8,
-    "l": 4,
-    "pct": 66.7,
-    "k": "Overtake Sector",
-    "n": 12,
-    "vs_proj": -0.8
-   },
-   {
-    "w": 7,
+    "w": 2,
     "l": 3,
-    "pct": 70.0,
-    "k": "NuTorious",
-    "n": 10,
-    "vs_proj": 0.8
+    "pct": 40.0,
+    "k": "NAVI Junior",
+    "n": 5,
+    "vs_proj": 2.9
+   },
+   {
+    "w": 10,
+    "l": 11,
+    "pct": 47.6,
+    "k": "Natus Vincere",
+    "n": 21,
+    "vs_proj": 2.2
+   },
+   {
+    "w": 2,
+    "l": 2,
+    "pct": 50.0,
+    "k": "FUT Esports",
+    "n": 4,
+    "vs_proj": 2.0
+   },
+   {
+    "w": 2,
+    "l": 2,
+    "pct": 50.0,
+    "k": "ex-RUSTEC",
+    "n": 4,
+    "vs_proj": -1.9
+   },
+   {
+    "w": 13,
+    "l": 8,
+    "pct": 61.9,
+    "k": "G2 Esports",
+    "n": 21,
+    "vs_proj": -5.5
+   },
+   {
+    "w": 6,
+    "l": 2,
+    "pct": 75.0,
+    "k": "Spirit Academy Green",
+    "n": 8,
+    "vs_proj": 0.1
    }
   ],
   "misses": [
    {
-    "player": "Kermi",
-    "team": "NuTorious",
-    "opp": "Overtake Sector",
+    "player": "huNter-",
+    "team": "G2 Esports",
+    "opp": "Natus Vincere",
+    "stat": "Kills",
+    "pick": "OVER",
+    "grade": "D",
+    "line": 24.5,
+    "proj": 25.1,
+    "act": 12.0,
+    "rounds": 39
+   },
+   {
+    "player": "Nertz",
+    "team": "G2 Esports",
+    "opp": "Natus Vincere",
+    "stat": "Headshots",
+    "pick": "OVER",
+    "grade": "F",
+    "line": 15.5,
+    "proj": 15.8,
+    "act": 4.0,
+    "rounds": 39
+   },
+   {
+    "player": "w0nderful",
+    "team": "Natus Vincere",
+    "opp": "G2 Esports",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "F",
+    "line": 32.5,
+    "proj": 30.9,
+    "act": 44.0,
+    "rounds": 39
+   },
+   {
+    "player": "Roninbaby",
+    "team": "Avengers",
+    "opp": "TyLoo",
+    "stat": "Headshots",
+    "pick": "UNDER",
+    "grade": "C+",
+    "line": 13.5,
+    "proj": 12.1,
+    "act": 24.0,
+    "rounds": null
+   },
+   {
+    "player": "w0nderful",
+    "team": "Natus Vincere",
+    "opp": "G2 Esports",
     "stat": "Kills",
     "pick": "UNDER",
     "grade": "C+",
-    "line": 24.5,
-    "proj": 22.8,
-    "act": 31.0,
-    "rounds": 42
+    "line": 33.5,
+    "proj": 30.9,
+    "act": 44.0,
+    "rounds": 39
    },
    {
-    "player": "djay",
-    "team": "LAG",
-    "opp": "Villainous",
-    "stat": "Headshots",
-    "pick": "UNDER",
-    "grade": "F",
-    "line": 14.5,
-    "proj": 13.6,
-    "act": 21.0,
-    "rounds": 40
-   },
-   {
-    "player": "Cryptic",
-    "team": "LAG",
-    "opp": "Villainous",
-    "stat": "Headshots",
-    "pick": "OVER",
-    "grade": "F",
-    "line": 16.5,
-    "proj": 16.8,
-    "act": 11.0,
-    "rounds": 40
-   },
-   {
-    "player": "bright",
-    "team": "Villainous",
-    "opp": "LAG",
-    "stat": "Kills",
-    "pick": "OVER",
-    "grade": "C",
-    "line": 23.5,
-    "proj": 24.5,
-    "act": 19.0,
-    "rounds": 40
-   },
-   {
-    "player": "cmrn",
-    "team": "NuTorious",
-    "opp": "Overtake Sector",
-    "stat": "Kills",
-    "pick": "OVER",
-    "grade": "D",
-    "line": 31.5,
-    "proj": 32.4,
-    "act": 27.0,
-    "rounds": 42
-   },
-   {
-    "player": "djay",
-    "team": "LAG",
-    "opp": "Villainous",
-    "stat": "Kills",
-    "pick": "UNDER",
-    "grade": "D",
-    "line": 27.5,
-    "proj": 26.8,
-    "act": 32.0,
-    "rounds": 40
-   },
-   {
-    "player": "Cryptic",
-    "team": "LAG",
-    "opp": "Villainous",
-    "stat": "Headshots",
-    "pick": "OVER",
-    "grade": "D",
-    "line": 15.5,
-    "proj": 16.6,
-    "act": 11.0,
-    "rounds": 40
-   },
-   {
-    "player": "Kermi",
-    "team": "NuTorious",
-    "opp": "Overtake Sector",
-    "stat": "Headshots",
-    "pick": "UNDER",
-    "grade": "C",
-    "line": 13.5,
-    "proj": 12.7,
-    "act": 17.0,
-    "rounds": 42
-   },
-   {
-    "player": "Umar",
-    "team": "Overtake Sector",
-    "opp": "NuTorious",
-    "stat": "Headshots",
-    "pick": "OVER",
-    "grade": "C",
-    "line": 11.5,
-    "proj": 12.1,
-    "act": 8.0,
-    "rounds": 42
-   },
-   {
-    "player": "djay",
-    "team": "LAG",
-    "opp": "Villainous",
+    "player": "skizzyee",
+    "team": "NAVI Junior",
+    "opp": "Spirit Academy Green",
     "stat": "Kills",
     "pick": "UNDER",
     "grade": "D",
     "line": 28.5,
-    "proj": 26.8,
-    "act": 32.0,
-    "rounds": 40
+    "proj": 27.6,
+    "act": 39.0,
+    "rounds": 45
+   },
+   {
+    "player": "MahaR",
+    "team": "NAVI Junior",
+    "opp": "Spirit Academy Green",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "D",
+    "line": 30.5,
+    "proj": 29.7,
+    "act": 40.0,
+    "rounds": 45
+   },
+   {
+    "player": "b1t + w0nderful",
+    "team": "Natus Vincere",
+    "opp": "G2 Esports",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "F",
+    "line": 64.5,
+    "proj": 62.7,
+    "act": 74.0,
+    "rounds": 39
+   },
+   {
+    "player": "hyp3else",
+    "team": "Spirit Academy Green",
+    "opp": "NAVI Junior",
+    "stat": "Headshots",
+    "pick": "UNDER",
+    "grade": "F",
+    "line": 11.5,
+    "proj": 11.4,
+    "act": 20.0,
+    "rounds": 45
+   },
+   {
+    "player": "iM",
+    "team": "Natus Vincere",
+    "opp": "FUT Esports",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "C+",
+    "line": 28.5,
+    "proj": 25.8,
+    "act": 35.0,
+    "rounds": 47
    }
   ],
   "notes": [
-   "Series with a blowout map: 22 picks went 15-7.",
-   "Results came in +0.0 vs the grader's projection on average."
+   "76% of picks were Unders and they went 33-21.",
+   "Series with a blowout map: 46 picks went 28-18.",
+   "FUT Esports vs Natus Vincere sank 6 picks (2-6).",
+   "Results came in -0.5 vs the grader's projection on average."
   ]
  },
  "history": [
+  {
+   "date": "2026-12-13",
+   "at": "2026-12-13T03:48-06:00",
+   "from": 0.97,
+   "to": 0.97,
+   "changed": false,
+   "picks": 6290,
+   "why": "best cut 1% would hit 52.6% vs 52.6% now: less than 0.5 points better, no change",
+   "yesterday": {
+    "w": 41,
+    "l": 30,
+    "pct": 57.7
+   },
+   "manual": false,
+   "ts_from": {
+    "kills": 0.0,
+    "hs": 0.03
+   },
+   "ts_to": {
+    "kills": 0.0,
+    "hs": 0.0
+   },
+   "ts_why": "Kills: no clear gain on the last 4 days (fitted 0.06: 47.3%, now 0.00: 48.6%, 313 picks): no change; Headshots: off did better than 0.03 on the last 4 days (53.1% vs 52.4%): stepping down"
+  },
   {
    "date": "2026-12-12",
    "at": "2026-12-12T05:50-06:00",
