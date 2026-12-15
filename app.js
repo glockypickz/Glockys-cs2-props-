@@ -73,7 +73,7 @@ function cday(iso){if(iso&&CDAY_M.hasOwnProperty(iso))return CDAY_M[iso];var d=i
 function addDays(ymd,n){var d=new Date(ymd+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
 function dayLabel(ymd){var t=cday();if(ymd===t)return 'Today';if(ymd===addDays(t,1))return 'Tomorrow';return new Intl.DateTimeFormat('en-US',{timeZone:'UTC',weekday:'short',month:'short',day:'numeric'}).format(new Date(ymd+'T12:00:00Z'))}
 var TN_M={};function tn(s){var k=s==null?'':String(s);return TN_M.hasOwnProperty(k)?TN_M[k]:(TN_M[k]=GPModel.tn(k))} // team key with book/bo3.gg aliases (model.js TEAM_ALIASES)
-function teq(a,b){a=tn(a);b=tn(b);return !!a&&a===b}
+function teq(a,b){a=tn(a);b=tn(b);if(!a||!b)return false;var x=function(k){return k.indexOf('ex')===0&&k.length>5?k.slice(2):k};return a===b||x(a)===x(b)} // "ex-Alter Ego" = Alter Ego roster (same as grader.py)
 // Display only: this-season Maps 1-2 average vs opp over the last `n` meetings dated strictly before `before`.
 // Not an input to the v1e projection or letter. If fewer than n meetings exist, uses those. None -> "–".
 function h2hSeasonWindow(cs,st,opp,n,before){before=before||'9999';if(!opp)return{n:0,avg:null,txt:'–'};
@@ -118,7 +118,7 @@ function find(name,team){
   if(cs){var pool=onTeam(cs);if(pool.length===1)r=pool[0]}
  }
  if(!r&&team){ // same team only: one name contained in the other (tags like "EP.-4Z"), real history required
-  var c=canon(name),cand=DB.filter(function(p){if(!teq(p.team,team)||nlogs(p)<6)return false;var d=canon(p.name),sh=d.length<c.length?d:c,lo=d.length<c.length?c:d;return sh.length>=4&&lo.indexOf(sh)>-1});
+  var c=canon(name),cand=DB.filter(function(p){if(!teq(p.team,team)||nlogs(p)<3)return false;var d=canon(p.name),sh=d.length<c.length?d:c,lo=d.length<c.length?c:d;var a3=String(name).toLowerCase().replace(/[^a-z0-9]/g,''),b3=String(p.name).toLowerCase().replace(/[^a-z0-9]/g,'');return (sh.length>=4&&lo.indexOf(sh)>-1)||(a3.length===3&&b3.length>3&&(b3.indexOf(a3)===0||b3.slice(-3)===a3))});
   if(cand.length===1)r=cand[0]}
  if(!r&&team){ // bo3.gg tags around the nickname ("GL `iM-", "SG-fame-", "LODIS|Qlocuu"): one tag-free part equals the name. Same as grader.py find.
   var c2=canon(name),cand2=DB.filter(function(p){return teq(p.team,team)&&nlogs(p)>=6&&String(p.name).split(/[^0-9A-Za-z]+/).filter(Boolean).map(canon).indexOf(c2)>-1});

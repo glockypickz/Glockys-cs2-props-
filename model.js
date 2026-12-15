@@ -51,7 +51,7 @@ var TEAM_ALIASES={"betm33": "33", "wraithpcific": "pcific", "lowcortisolbr": "lo
 var SKIP={team:1,esports:1,esport:1,gaming:1,club:1,clan:1};
 function norm(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'')}
 function tn(s){var k=String(s||'').toLowerCase().split(/[^a-z0-9]+/).filter(function(w){return w&&!SKIP[w]}).join('');return Object.prototype.hasOwnProperty.call(TEAM_ALIASES,k)?TEAM_ALIASES[k]:k}
-function teq(a,b){a=tn(a);b=tn(b);return !!a&&a===b}
+function teq(a,b){a=tn(a);b=tn(b);if(!a||!b)return false;var x=function(k){return k.indexOf('ex')===0&&k.length>5?k.slice(2):k};return a===b||x(a)===x(b)}
 function americanBe(o){var x=parseFloat(o);if(isNaN(x))return null;if(x<=-100)return -x/(-x+100);if(x>=100)return 100/(x+100);return null}
 function breakEven(book,odds){var b=americanBe(odds);if(b!=null)return b;var k=norm(book);return Object.prototype.hasOwnProperty.call(BOOK_BE,k)?BOOK_BE[k]:DEFAULT_BE}
 function winp(ra,rb){return 1/(1+Math.pow(10,(rb-ra)/400))}

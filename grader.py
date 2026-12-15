@@ -366,7 +366,10 @@ def tn(s):
 
 def teq(a, b):
     a, b = tn(a), tn(b)
-    return bool(a) and a == b
+    if not a or not b:
+        return False
+    # "ex-Alter Ego" is the Alter Ego roster without the org: same players, same team for matching
+    return a == b or (a[2:] if a.startswith("ex") and len(a) > 5 else a) == (b[2:] if b.startswith("ex") and len(b) > 5 else b)
 
 
 def mean(a):
@@ -770,11 +773,13 @@ class Grader:
             c = canon(name)
             cand = []
             for p in self.players:
-                if not teq(p.get("team"), team) or nl(p) < 6:
+                if not teq(p.get("team"), team) or nl(p) < 3:
                     continue
                 d = canon(p["name"])
                 sh, lo = (d, c) if len(d) < len(c) else (c, d)
-                if len(sh) >= 4 and sh in lo:
+                # 4+ letters anywhere inside, or 3 letters at the start / end ("NHJee-" = Jee)
+                a3, b3 = re.sub(r"[^a-z0-9]", "", name.lower()), re.sub(r"[^a-z0-9]", "", str(p["name"]).lower())
+                if (len(sh) >= 4 and sh in lo) or (len(a3) == 3 and len(b3) > 3 and (b3.startswith(a3) or b3.endswith(a3))):
                     cand.append(p)
             if len(cand) == 1:
                 r = cand[0]
