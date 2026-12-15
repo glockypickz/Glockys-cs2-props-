@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-15T01:51:30-06:00",
+ "updated": "2026-12-15T13:42:48-06:00",
  "model": "v1f",
  "rule": {
   "window_days": 21,
@@ -14,60 +14,60 @@
  },
  "decision": {
   "window_days": 21,
-  "picks": 6723,
+  "picks": 6886,
   "from": 0.97,
   "to": 0.97,
-  "best": 0.97,
+  "best": 0.96,
   "changed": false,
-  "best_hit": 53.2,
-  "cur_hit": 53.2,
+  "best_hit": 53.3,
+  "cur_hit": 53.3,
   "table": [
    [
     0.9,
-    52.5
+    53.0
    ],
    [
     0.91,
-    52.5
+    53.1
    ],
    [
     0.92,
-    52.5
+    53.0
    ],
    [
     0.93,
-    52.7
-   ],
-   [
-    0.94,
-    52.8
-   ],
-   [
-    0.95,
-    52.9
-   ],
-   [
-    0.96,
-    53.1
-   ],
-   [
-    0.97,
     53.2
    ],
    [
+    0.94,
+    53.2
+   ],
+   [
+    0.95,
+    53.2
+   ],
+   [
+    0.96,
+    53.3
+   ],
+   [
+    0.97,
+    53.3
+   ],
+   [
     0.98,
-    53.1
+    53.0
    ],
    [
     0.99,
-    53.1
+    52.9
    ],
    [
     1.0,
-    53.0
+    52.8
    ]
   ],
-  "why": "best cut 3% would hit 53.2% vs 53.2% now: less than 0.5 points better, no change"
+  "why": "best cut 4% would hit 53.3% vs 53.3% now: less than 0.5 points better, no change"
  },
  "team_strength": {
   "hold_days": 4,
@@ -83,491 +83,496 @@
   "stats": {
    "kills": {
     "train": 3226,
-    "held_out": 268,
+    "held_out": 359,
     "from": 0.0,
     "to": 0.0,
     "best": 0.03,
-    "held_hit_best": 57.5,
-    "held_hit_now": 60.1,
-    "held_hit_off": 60.1,
-    "why": "no clear gain on the last 4 days (fitted 0.03: 57.5%, now 0.00: 60.1%, 268 picks): no change"
+    "held_hit_best": 56.3,
+    "held_hit_now": 57.7,
+    "held_hit_off": 57.7,
+    "why": "no clear gain on the last 4 days (fitted 0.03: 56.3%, now 0.00: 57.7%, 359 picks): no change"
    },
    "hs": {
     "train": 2865,
-    "held_out": 214,
+    "held_out": 286,
     "from": 0.0,
     "to": 0.0,
     "best": 0.03,
     "held_hit_best": 54.2,
-    "held_hit_now": 54.7,
-    "held_hit_off": 54.7,
-    "why": "no clear gain on the last 4 days (fitted 0.03: 54.2%, now 0.00: 54.7%, 214 picks): no change"
+    "held_hit_now": 54.9,
+    "held_hit_off": 54.9,
+    "why": "no clear gain on the last 4 days (fitted 0.03: 54.2%, now 0.00: 54.9%, 286 picks): no change"
    }
   },
-  "why": "Kills: no clear gain on the last 4 days (fitted 0.03: 57.5%, now 0.00: 60.1%, 268 picks): no change; Headshots: no clear gain on the last 4 days (fitted 0.03: 54.2%, now 0.00: 54.7%, 214 picks): no change"
+  "why": "Kills: no clear gain on the last 4 days (fitted 0.03: 56.3%, now 0.00: 57.7%, 359 picks): no change; Headshots: no clear gain on the last 4 days (fitted 0.03: 54.2%, now 0.00: 54.9%, 286 picks): no change"
  },
  "yesterday": {
-  "since": "2026-12-14T12:18-06:00",
-  "day": "2026-12-14",
+  "since": "2026-12-15T01:51-06:00",
+  "day": "2026-12-15",
   "days": [
-   "2026-12-13",
-   "2026-12-14"
+   "2026-12-15"
   ],
   "record": {
-   "w": 115,
-   "l": 87,
-   "pct": 56.9
+   "w": 89,
+   "l": 74,
+   "pct": 54.6
   },
   "side": [
    {
-    "w": 80,
-    "l": 65,
-    "pct": 55.2,
+    "w": 59,
+    "l": 46,
+    "pct": 56.2,
     "k": "UNDER",
-    "n": 145,
-    "vs_proj": 2.8
+    "n": 105,
+    "vs_proj": 0.2
    },
    {
-    "w": 35,
-    "l": 22,
-    "pct": 61.4,
+    "w": 30,
+    "l": 28,
+    "pct": 51.7,
     "k": "OVER",
-    "n": 57,
-    "vs_proj": 1.5
+    "n": 58,
+    "vs_proj": -1.5
    }
   ],
   "stat": [
    {
-    "w": 70,
-    "l": 52,
-    "pct": 57.4,
+    "w": 29,
+    "l": 22,
+    "pct": 56.9,
     "k": "Kills \u00b7 Maps 1-2",
-    "n": 122,
-    "vs_proj": 2.9
+    "n": 51,
+    "vs_proj": -2.7
    },
    {
-    "w": 45,
-    "l": 35,
-    "pct": 56.2,
+    "w": 25,
+    "l": 16,
+    "pct": 61.0,
     "k": "Headshots \u00b7 Maps 1-2",
-    "n": 80,
-    "vs_proj": 1.7
-   }
-  ],
-  "grade": [
-   {
-    "w": 23,
-    "l": 15,
-    "pct": 60.5,
-    "k": "F",
-    "n": 38,
-    "vs_proj": 1.5
+    "n": 41,
+    "vs_proj": -1.4
    },
    {
-    "w": 20,
-    "l": 15,
-    "pct": 57.1,
-    "k": "C",
-    "n": 35,
-    "vs_proj": 3.5
-   },
-   {
-    "w": 23,
-    "l": 12,
-    "pct": 65.7,
-    "k": "D",
-    "n": 35,
-    "vs_proj": 1.5
-   },
-   {
-    "w": 13,
-    "l": 19,
-    "pct": 40.6,
-    "k": "B",
-    "n": 32,
-    "vs_proj": 6.1
+    "w": 16,
+    "l": 24,
+    "pct": 40.0,
+    "k": "Kills \u00b7 Map 1",
+    "n": 40,
+    "vs_proj": 2.2
    },
    {
     "w": 19,
     "l": 12,
     "pct": 61.3,
-    "k": "C+",
+    "k": "Headshots \u00b7 Map 1",
     "n": 31,
-    "vs_proj": 1.0
+    "vs_proj": 1.3
+   }
+  ],
+  "grade": [
+   {
+    "w": 39,
+    "l": 44,
+    "pct": 47.0,
+    "k": "F",
+    "n": 83,
+    "vs_proj": -1.1
    },
    {
-    "w": 9,
-    "l": 5,
-    "pct": 64.3,
-    "k": "A+",
-    "n": 14,
+    "w": 16,
+    "l": 6,
+    "pct": 72.7,
+    "k": "D",
+    "n": 22,
+    "vs_proj": -1.0
+   },
+   {
+    "w": 8,
+    "l": 13,
+    "pct": 38.1,
+    "k": "C",
+    "n": 21,
     "vs_proj": 0.0
    },
    {
-    "w": 5,
-    "l": 8,
-    "pct": 38.5,
-    "k": "B+",
-    "n": 13,
-    "vs_proj": 1.6
+    "w": 14,
+    "l": 5,
+    "pct": 73.7,
+    "k": "C+",
+    "n": 19,
+    "vs_proj": 1.4
    },
    {
-    "w": 3,
+    "w": 9,
+    "l": 0,
+    "pct": 100.0,
+    "k": "A+",
+    "n": 9,
+    "vs_proj": -0.3
+   },
+   {
+    "w": 1,
+    "l": 5,
+    "pct": 16.7,
+    "k": "B",
+    "n": 6,
+    "vs_proj": 1.7
+   },
+   {
+    "w": 2,
     "l": 1,
-    "pct": 75.0,
-    "k": "A",
-    "n": 4,
-    "vs_proj": 3.1
+    "pct": 66.7,
+    "k": "B+",
+    "n": 3,
+    "vs_proj": 3.2
    }
   ],
   "ev": [
    {
-    "w": 64,
-    "l": 48,
-    "pct": 57.1,
-    "k": "Unknown",
-    "n": 112,
-    "vs_proj": 2.3
+    "w": 32,
+    "l": 32,
+    "pct": 50.0,
+    "k": "LAN",
+    "n": 64,
+    "vs_proj": 2.1
    },
    {
-    "w": 51,
-    "l": 39,
-    "pct": 56.7,
+    "w": 30,
+    "l": 21,
+    "pct": 58.8,
     "k": "Online",
-    "n": 90,
-    "vs_proj": 2.6
+    "n": 51,
+    "vs_proj": -2.9
+   },
+   {
+    "w": 27,
+    "l": 21,
+    "pct": 56.2,
+    "k": "Unknown",
+    "n": 48,
+    "vs_proj": -1.1
    }
   ],
   "length": [
    {
-    "w": 55,
-    "l": 34,
-    "pct": 61.8,
-    "k": "Normal (40-49 rounds)",
-    "n": 89,
-    "vs_proj": 0.5
-   },
-   {
-    "w": 33,
-    "l": 17,
-    "pct": 66.0,
+    "w": 29,
+    "l": 21,
+    "pct": 58.0,
     "k": "Short (under 40 rounds)",
     "n": 50,
-    "vs_proj": -1.8
+    "vs_proj": -3.2
    },
    {
-    "w": 18,
-    "l": 25,
-    "pct": 41.9,
-    "k": "Long (50+ rounds, overtime likely)",
-    "n": 43,
-    "vs_proj": 10.0
+    "w": 22,
+    "l": 17,
+    "pct": 56.4,
+    "k": "Normal (40-49 rounds)",
+    "n": 39,
+    "vs_proj": -1.2
    }
   ],
   "blowout": [
    {
-    "w": 76,
-    "l": 53,
-    "pct": 58.9,
-    "k": "No blowout map",
-    "n": 129,
-    "vs_proj": 2.2
-   },
-   {
-    "w": 30,
-    "l": 23,
-    "pct": 56.6,
+    "w": 51,
+    "l": 38,
+    "pct": 57.3,
     "k": "Had a blowout map (13-5 or wider)",
-    "n": 53,
-    "vs_proj": 1.8
+    "n": 89,
+    "vs_proj": -2.3
    }
   ],
   "match": [
    {
-    "w": 11,
-    "l": 20,
-    "pct": 35.5,
-    "k": "NAVI Junior vs Prestige",
-    "n": 31,
-    "vs_proj": 7.6
-   },
-   {
-    "w": 20,
-    "l": 4,
-    "pct": 83.3,
-    "k": "Fire Flux Esports vs Metizport",
-    "n": 24,
-    "vs_proj": -1.7
-   },
-   {
     "w": 9,
-    "l": 11,
-    "pct": 45.0,
-    "k": "Young TigeRES vs magic",
-    "n": 20,
-    "vs_proj": 2.4
+    "l": 20,
+    "pct": 31.0,
+    "k": "INFINITE vs Monte",
+    "n": 29,
+    "vs_proj": 2.3
    },
    {
-    "w": 15,
-    "l": 3,
-    "pct": 83.3,
-    "k": "Lunacy Team vs Spectre",
-    "n": 18,
-    "vs_proj": 1.0
-   },
-   {
-    "w": 5,
-    "l": 12,
-    "pct": 29.4,
-    "k": "Marsborne vs regain",
-    "n": 17,
-    "vs_proj": 1.3
+    "w": 19,
+    "l": 9,
+    "pct": 67.9,
+    "k": "Luminosity Gaming vs Monte",
+    "n": 28,
+    "vs_proj": 2.6
    },
    {
     "w": 10,
-    "l": 7,
-    "pct": 58.8,
-    "k": "Fnatic vs VELQOR",
-    "n": 17,
-    "vs_proj": -1.8
+    "l": 14,
+    "pct": 41.7,
+    "k": "Avengers vs NEXVOID",
+    "n": 24,
+    "vs_proj": 0.5
    },
    {
-    "w": 9,
-    "l": 7,
-    "pct": 56.2,
-    "k": "Spectre vs WBT Academy",
-    "n": 16,
-    "vs_proj": 9.6
+    "w": 12,
+    "l": 10,
+    "pct": 54.5,
+    "k": "Fire Flux Esports vs MOUZ NXT",
+    "n": 22,
+    "vs_proj": -5.2
    },
    {
-    "w": 9,
+    "w": 12,
+    "l": 3,
+    "pct": 80.0,
+    "k": "Ground Zero vs ex-Alter Ego",
+    "n": 15,
+    "vs_proj": -3.9
+   },
+   {
+    "w": 7,
     "l": 5,
-    "pct": 64.3,
-    "k": "EMPIRE vs Overtake Sector",
-    "n": 14,
-    "vs_proj": -2.1
+    "pct": 58.3,
+    "k": "G2 Ares vs GenOne",
+    "n": 12,
+    "vs_proj": -2.8
    },
    {
     "w": 8,
-    "l": 4,
-    "pct": 66.7,
-    "k": "WRAITH PCIFIC vs xmeta",
-    "n": 12,
-    "vs_proj": -0.6
-   },
-   {
-    "w": 5,
-    "l": 7,
-    "pct": 41.7,
-    "k": "BASEMENT BOYS vs MOUZ NXT",
-    "n": 12,
-    "vs_proj": 13.3
-   },
-   {
-    "w": 6,
-    "l": 4,
-    "pct": 60.0,
-    "k": "Nemesis vs S\u00f6kerorg",
+    "l": 2,
+    "pct": 80.0,
+    "k": "Spectre vs Young TigeRES",
     "n": 10,
-    "vs_proj": -0.2
+    "vs_proj": 0.4
    },
    {
-    "w": 6,
-    "l": 1,
-    "pct": 85.7,
-    "k": "WRAITH PCIFIC vs XMETA",
+    "w": 4,
+    "l": 3,
+    "pct": 57.1,
+    "k": "Aimclub Academy vs BBL Esports",
     "n": 7,
-    "vs_proj": -3.3
+    "vs_proj": -0.9
+   },
+   {
+    "w": 3,
+    "l": 4,
+    "pct": 42.9,
+    "k": "Aimclub Academy vs WBT Academy",
+    "n": 7,
+    "vs_proj": -0.3
    },
    {
     "w": 2,
-    "l": 2,
-    "pct": 50.0,
-    "k": "OldBoys FR vs ZOTIX",
-    "n": 4,
-    "vs_proj": -3.0
+    "l": 4,
+    "pct": 33.3,
+    "k": "MarkandLarry vs TyLoo",
+    "n": 6,
+    "vs_proj": -2.9
+   },
+   {
+    "w": 3,
+    "l": 0,
+    "pct": 100.0,
+    "k": "Drama eSports vs Nice Try",
+    "n": 3,
+    "vs_proj": 2.8
    }
   ],
   "team": [
    {
     "w": 2,
-    "l": 7,
-    "pct": 22.2,
-    "k": "Marsborne",
-    "n": 9,
-    "vs_proj": 2.3
+    "l": 12,
+    "pct": 14.3,
+    "k": "NEXVOID",
+    "n": 14,
+    "vs_proj": 3.0
    },
    {
-    "w": 2,
-    "l": 5,
-    "pct": 28.6,
-    "k": "BASEMENT BOYS",
-    "n": 7,
-    "vs_proj": 13.8
+    "w": 5,
+    "l": 10,
+    "pct": 33.3,
+    "k": "INFINITE",
+    "n": 15,
+    "vs_proj": 2.0
    },
    {
     "w": 2,
     "l": 4,
     "pct": 33.3,
-    "k": "Overtake Sector",
+    "k": "TyLoo",
     "n": 6,
-    "vs_proj": 1.2
+    "vs_proj": -2.9
    },
    {
     "w": 2,
+    "l": 3,
+    "pct": 40.0,
+    "k": "MOUZ NXT",
+    "n": 5,
+    "vs_proj": -8.5
+   },
+   {
+    "w": 3,
     "l": 4,
-    "pct": 33.3,
-    "k": "WRAITH PCIFIC",
+    "pct": 42.9,
+    "k": "WBT Academy",
+    "n": 7,
+    "vs_proj": -0.3
+   },
+   {
+    "w": 3,
+    "l": 3,
+    "pct": 50.0,
+    "k": "GenOne",
     "n": 6,
     "vs_proj": 1.5
-   },
-   {
-    "w": 1,
-    "l": 2,
-    "pct": 33.3,
-    "k": "Young TigeRES",
-    "n": 3,
-    "vs_proj": -8.0
-   },
-   {
-    "w": 6,
-    "l": 11,
-    "pct": 35.3,
-    "k": "Prestige",
-    "n": 17,
-    "vs_proj": 5.9
    }
   ],
   "misses": [
    {
-    "player": "MahaR",
-    "team": "NAVI Junior",
-    "opp": "Prestige",
+    "player": "yxngstxr",
+    "team": "Luminosity Gaming",
+    "opp": "Monte",
     "stat": "Kills",
     "pick": "UNDER",
-    "grade": "C",
-    "line": 30.5,
-    "proj": 29.3,
-    "act": 51.0,
+    "grade": "F",
+    "line": 15.5,
+    "proj": 15.1,
+    "act": 30.0,
     "rounds": null
    },
    {
-    "player": "Tr0ublE",
-    "team": "BASEMENT BOYS",
-    "opp": "MOUZ NXT",
+    "player": "Yxngstxr",
+    "team": "Luminosity Gaming",
+    "opp": "Monte",
     "stat": "Kills",
     "pick": "UNDER",
-    "grade": "C",
-    "line": 30.5,
-    "proj": 29.2,
-    "act": 51.0,
-    "rounds": 59
-   },
-   {
-    "player": "MahaR",
-    "team": "NAVI Junior",
-    "opp": "Prestige",
-    "stat": "Kills",
-    "pick": "UNDER",
-    "grade": "C",
-    "line": 31.5,
-    "proj": 30.2,
-    "act": 51.0,
-    "rounds": 56
-   },
-   {
-    "player": "Skejs",
-    "team": "Spectre",
-    "opp": "WBT Academy",
-    "stat": "Kills",
-    "pick": "UNDER",
-    "grade": "B",
-    "line": 27.5,
-    "proj": 24.5,
-    "act": 47.0,
-    "rounds": 58
-   },
-   {
-    "player": "fazery",
-    "team": "NAVI Junior",
-    "opp": "Prestige",
-    "stat": "Kills",
-    "pick": "UNDER",
-    "grade": "C",
-    "line": 30.5,
-    "proj": 29.2,
-    "act": 46.0,
+    "grade": "F",
+    "line": 15.5,
+    "proj": 15.1,
+    "act": 30.0,
     "rounds": null
    },
    {
-    "player": "Nikodeon",
+    "player": "Hitori",
+    "team": "G2 Ares",
+    "opp": "GenOne",
+    "stat": "Kills",
+    "pick": "OVER",
+    "grade": "F",
+    "line": 29.5,
+    "proj": 29.7,
+    "act": 17.0,
+    "rounds": 37
+   },
+   {
+    "player": "ay0k",
     "team": "MOUZ NXT",
-    "opp": "BASEMENT BOYS",
+    "opp": "Fire Flux Esports",
     "stat": "Kills",
-    "pick": "UNDER",
-    "grade": "F",
-    "line": 31.5,
-    "proj": 31.3,
-    "act": 47.0,
-    "rounds": 59
-   },
-   {
-    "player": "Maggent",
-    "team": "BASEMENT BOYS",
-    "opp": "MOUZ NXT",
-    "stat": "Kills",
-    "pick": "UNDER",
+    "pick": "OVER",
     "grade": "F",
     "line": 27.5,
-    "proj": 27.2,
-    "act": 42.0,
-    "rounds": 59
+    "proj": 27.6,
+    "act": 15.0,
+    "rounds": 33
    },
    {
-    "player": "OWNER",
-    "team": "BASEMENT BOYS",
-    "opp": "MOUZ NXT",
+    "player": "yxngstxr",
+    "team": "Luminosity Gaming",
+    "opp": "Monte",
     "stat": "Headshots",
     "pick": "UNDER",
+    "grade": "F",
+    "line": 8.5,
+    "proj": 8.3,
+    "act": 20.0,
+    "rounds": null
+   },
+   {
+    "player": "Yxngstxr",
+    "team": "Luminosity Gaming",
+    "opp": "Monte",
+    "stat": "Headshots",
+    "pick": "UNDER",
+    "grade": "F",
+    "line": 8.5,
+    "proj": 8.3,
+    "act": 20.0,
+    "rounds": null
+   },
+   {
+    "player": "eSx",
+    "team": "MOUZ NXT",
+    "opp": "Fire Flux Esports",
+    "stat": "Kills",
+    "pick": "OVER",
+    "grade": "F",
+    "line": 28.5,
+    "proj": 28.6,
+    "act": 18.0,
+    "rounds": 33
+   },
+   {
+    "player": "zemix",
+    "team": "Fire Flux Esports",
+    "opp": "MOUZ NXT",
+    "stat": "Kills",
+    "pick": "OVER",
+    "grade": "F",
+    "line": 28.5,
+    "proj": 29.3,
+    "act": 20.0,
+    "rounds": 33
+   },
+   {
+    "player": "zemix",
+    "team": "Fire Flux Esports",
+    "opp": "MOUZ NXT",
+    "stat": "Kills",
+    "pick": "OVER",
     "grade": "D",
-    "line": 16.5,
-    "proj": 15.9,
-    "act": 31.0,
-    "rounds": 59
+    "line": 28.5,
+    "proj": 29.3,
+    "act": 20.0,
+    "rounds": 33
    },
    {
-    "player": "fazery",
-    "team": "NAVI Junior",
-    "opp": "Prestige",
-    "stat": "Kills",
-    "pick": "UNDER",
-    "grade": "B",
-    "line": 32.5,
-    "proj": 29.9,
-    "act": 46.0,
-    "rounds": 56
-   },
-   {
-    "player": "Katkame",
-    "team": "NAVI Junior",
-    "opp": "Prestige",
-    "stat": "Kills",
-    "pick": "UNDER",
+    "player": "TMKj",
+    "team": "G2 Ares",
+    "opp": "GenOne",
+    "stat": "Headshots",
+    "pick": "OVER",
     "grade": "C",
-    "line": 30.5,
-    "proj": 29.1,
-    "act": 43.0,
-    "rounds": 56
+    "line": 18.5,
+    "proj": 19.3,
+    "act": 11.0,
+    "rounds": 37
    }
   ],
   "notes": [
-   "Long/overtime series: 43 picks went 18-25, results +10.0 vs projection.",
-   "Series with a blowout map: 53 picks went 30-23.",
-   "Marsborne vs regain sank 12 picks (5-12).",
-   "Results came in +2.4 vs the grader's projection on average."
+   "Series with a blowout map: 89 picks went 51-38.",
+   "Results came in -0.4 vs the grader's projection on average."
   ]
  },
  "history": [
+  {
+   "date": "2026-12-15",
+   "at": "2026-12-15T13:42-06:00",
+   "from": 0.97,
+   "to": 0.97,
+   "changed": false,
+   "picks": 6886,
+   "why": "best cut 4% would hit 53.3% vs 53.3% now: less than 0.5 points better, no change",
+   "yesterday": {
+    "w": 89,
+    "l": 74,
+    "pct": 54.6
+   },
+   "manual": false,
+   "ts_from": {
+    "kills": 0.0,
+    "hs": 0.0
+   },
+   "ts_to": {
+    "kills": 0.0,
+    "hs": 0.0
+   },
+   "ts_why": "Kills: no clear gain on the last 4 days (fitted 0.03: 56.3%, now 0.00: 57.7%, 359 picks): no change; Headshots: no clear gain on the last 4 days (fitted 0.03: 54.2%, now 0.00: 54.9%, 286 picks): no change"
+  },
   {
    "date": "2026-12-15",
    "at": "2026-12-15T01:51-06:00",
