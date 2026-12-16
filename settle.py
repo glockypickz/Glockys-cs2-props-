@@ -227,7 +227,10 @@ def find_result(gr, e):
             return None, "player not in data"
         best = None
         per = period_of(e)
-        for c in gr.series(p, per):
+        # bo3.gg sometimes starts a second record for the same player when the team is renamed ("Alter Ego" -> "ex-Alter Ego"):
+        # look in every record with this exact name on the same team
+        recs = [p] + [q for q in gr.players if q is not p and norm(q.get("name")) == norm(p.get("name")) and teq(q.get("team"), e.get("team"))]
+        for c in [c for q in recs for c in gr.series(q, per)]:
             if not c["date"] or not teq(c["opp"], e.get("opponent")):
                 continue
             cd = datetime.date.fromisoformat(c["date"])
@@ -236,7 +239,7 @@ def find_result(gr, e):
                 best = (c, dd)
         if not best or best[0][st] is None:
             one_map = any(teq(l.get("opp"), e.get("opponent")) and l.get("n") == 1 and l.get("date") and
-                          lo <= datetime.date.fromisoformat(l["date"]) <= hi for l in p.get("logs") or [])
+                          lo <= datetime.date.fromisoformat(l["date"]) <= hi for q in recs for l in q.get("logs") or [])
             if is_map1(e):
                 return None, "no Map 1 stats for this match"
             return None, (VOID_ONE_MAP if one_map else "no stats for this match")
