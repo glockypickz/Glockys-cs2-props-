@@ -1146,7 +1146,7 @@ function potdMake(){var cv=$('potdcv');if(!cv||POTD.busy)return;if(!POTD.assets)
   if(err)POTD.err=err;else{POTD.blob=blob;POTD.ext=ext;POTD.url=URL.createObjectURL(blob);POTD.name='glocky-potd-'+d.day+'-'+norm(d.player)+'.'+ext;toast('Video ready')}
   potdAct();var c2=$('potdcv');if(c2&&POTD.data===d&&POTD.assets)POTD.stop=GPVideo.preview(c2,d,POTD.assets)})}
 // ---- Promo video (same admin tab, "Promo" switch). promo_video.js draws it; wins come from the Wins tab feed (/wins/feed).
-var PROMO={feed:null,loading:false,err:'',pick:null,names:false,rec:true,days:14,scope:'b',stop:null,cancel:null,busy:false,url:'',blob:null,ext:'',name:'',data:null,assets:null,key:''};
+var PROMO={feed:null,loading:false,err:'',pick:null,names:false,rec:false,days:14,scope:'b',stop:null,cancel:null,busy:false,url:'',blob:null,ext:'',name:'',data:null,assets:null,key:''};
 function promoFeed(){if(PROMO.feed||PROMO.loading)return;PROMO.loading=true;
  fetch('/wins/feed',{cache:'no-store',credentials:'include'}).then(function(r){return r.json()}).then(function(d){PROMO.feed=(d&&d.posts)||[];if(d&&d.setup===false)PROMO.err=d.error||'Wins is not set up.'})
   .catch(function(){PROMO.feed=[];PROMO.err='Could not load community wins (they only load on the Cloudflare site).'}).then(function(){PROMO.loading=false;if(tab==='potd'&&sel.pvm==='promo')render()})}
@@ -1156,13 +1156,11 @@ function promoStats(){if(!HIST||!PROMO.rec)return null;var R=recordData(),from=a
 function promoWins(){var F=PROMO.feed||[];if(!PROMO.feed)return [];if(!PROMO.pick)PROMO.pick=F.slice(0,3).map(function(p){return p.id});return F.filter(function(p){return PROMO.pick.indexOf(p.id)>-1}).slice(0,4)}
 function promoData(){return{matches:(function(){var m={};DB.forEach(function(p){(p.logs||[]).forEach(function(l){if(l.mid!=null)m[l.mid]=1})});return Object.keys(m).length})(),stats:promoStats(),wins:promoWins(),showNames:PROMO.names}}
 function promoCaption(){var st=promoStats();return '🎯 Glocky\'s Prop Grader: every CS2 prop on PrizePicks & Underdog, graded A+ to F'+(st?'\n📈 Last '+st.days+' days ('+st.label.toLowerCase()+'): '+st.w+'-'+st.l+' ('+Math.round(100*st.w/(st.w+st.l))+'%)':'')+'\n💸 Community wins from our members\n\nJoin VIP for access to the beta 🔒\n18+ · Not financial advice\n\n#CS2 #PrizePicks #Underdog #CSGO'}
-function viewPromo(){promoFeed();var h='<div class="card"><h2>Promo video</h2><div class="muted">Admin only. A vertical ad (1080×1920) for X, TikTok, Reels and Shorts: what the app does, the real track record, community wins you pick below, and the Join VIP ending.</div></div>';
+function viewPromo(){promoFeed();var h='<div class="card"><h2>Promo video</h2><div class="muted">Admin only. A vertical ad (1080×1920) for X, TikTok, Reels and Shorts: what the app does, community wins you pick below, and the Join VIP ending.</div></div>';
  if(!window.GPPromo)return h+'<div class="card"><div class="warn">promo_video.js did not load. Reload the page.</div></div>';
  var F=PROMO.feed;if(F)promoWins();
- var opts='<div class="btns">'+[7,14,30].map(function(d){return '<button class="'+(PROMO.days===d?'b':'g')+'" data-act="prdays" data-d="'+d+'">Last '+d+' days</button>'}).join('')+'</div>'+
-  '<div class="btns">'+[['b','B or better'],['all','All picks']].map(function(x){return '<button class="'+(PROMO.scope===x[0]?'b':'g')+'" data-act="prscope" data-v="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>'+'<label class="pr-opt"><input type="checkbox" data-act="prrec"'+(PROMO.rec?' checked':'')+'> Show the track record'+(HIST?'':' (loading…)')+'</label>'+
-  '<label class="pr-opt"><input type="checkbox" data-act="prnames"'+(PROMO.names?' checked':'')+'> Show usernames on wins (off: "VIP member")</label>';
- var st=promoStats();if(PROMO.rec&&st)opts+='<div class="muted">Record shown: '+st.w+'-'+st.l+' ('+Math.round(100*st.w/(st.w+st.l))+'%), '+esc(st.label)+', Maps 1-2, last '+st.days+' days'+(st.ap.w+st.ap.l>=10?'; A+ '+st.ap.w+'-'+st.ap.l:'')+'.</div>';
+ var opts='<label class="pr-opt"><input type="checkbox" data-act="prnames"'+(PROMO.names?' checked':'')+'> Show usernames on wins (off: "VIP member")</label>';
+ 
  var wins=!F?'<div class="muted">Loading community wins…</div>':!F.length?'<div class="muted">'+esc(PROMO.err||'No community wins posted yet. The video will skip that part.')+'</div>':
   '<div class="muted">Pick up to 4 (featured first). Only wins visible in the Wins tab are listed.</div>'+F.slice(0,24).map(function(p){var on=PROMO.pick.indexOf(p.id)>-1;
    return '<div class="item'+(on?' on':'')+'"><img class="pr-th" src="'+esc(p.image)+'" alt="" loading="lazy"><div><b>@'+esc(p.user||'member')+'</b>'+(p.featured?' <span class="pill">Featured</span>':'')+'<div class="muted">'+esc([p.payout,p.caption||p.picks].filter(Boolean).join(' · ').slice(0,90))+'</div></div><div class="item-side"><button class="'+(on?'b':'g')+'" data-act="prpick" data-id="'+esc(p.id)+'">'+(on?'In video':'Add')+'</button></div></div>'}).join('');
