@@ -32,5 +32,8 @@ jobs:
           if [ -f games.json ]; then git add games.json; fi
           if [ -f team_logos.json ]; then git add team_logos.json; fi
           git diff --staged --quiet || git commit -m "Update games"
-          git pull --rebase
-          git push
+          for attempt in 1 2 3 4; do
+            git pull --rebase && git push && exit 0
+            sleep $((attempt * 5))
+          done
+          exit 1
