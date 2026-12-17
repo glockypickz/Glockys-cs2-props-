@@ -640,3 +640,6 @@ details.fold>.fold-b>.card:first-child{margin-top:0}
 .tour-tag.hot{background:rgba(0,255,102,.12);color:#00ff66;border:1px solid rgba(0,255,102,.4)}
 .tour-tag.cold{background:rgba(255,91,91,.1);color:#ff7b7b;border:1px solid rgba(255,91,91,.4)}
 .tour-note{font-weight:600}.tour-note.g{color:#00ff66}.tour-note.r{color:#ffb84d}
+.pr-opt{display:flex;gap:8px;align-items:center;margin:8px 0;cursor:pointer}
+.pr-opt input{accent-color:#00ff66;width:18px;height:18px}
+.pr-th{width:54px;height:72px;object-fit:cover;border-radius:8px;border:1px solid rgba(0,255,102,.35);margin-right:10px;flex:none}

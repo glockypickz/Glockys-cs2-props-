@@ -1095,7 +1095,7 @@ function viewShadow(){var rows=[],up=[],skip=0,voids=0,wait=0;
  h+='<div class="card" style="margin-top:12px"><h2>Settled shadow picks · '+rows.length+'</h2>'+(rows.length?rows.slice(0,80).map(function(it){return card(it,true)}).join('')+(rows.length>80?'<div class="muted">Showing the latest 80.</div>':''):'<div class="muted">Nothing settled yet. Results fill in by themselves after the matches finish.</div>')+'</div>';
  return h}
 function viewWins(){return typeof GPWins!=='undefined'?GPWins.html():'<div class="card"><h2>Wins</h2><div class="warn">Wins is not loaded.</div></div>'}
-function render(){if((tab==='shadow'||tab==='potd')&&!shadowOK())tab='dash';if(tab!=='potd')potdStop();document.body.setAttribute('data-tab',tab);if(tab==='games')setTimeout(function(){pollCito()},0);nav();chips();var v={dash:viewDash,games:viewGames,lines:viewLines,grader:viewGrader,slip:viewSlip,wins:viewWins,players:viewPlayers,shadow:viewShadow,potd:viewPotd}[tab]();$('main').innerHTML=v+(tab==='lines'?opts():'');if(tab==='potd')potdMount();if(tab==='wins'&&typeof GPWins!=='undefined'){if(!GPWins.state.loaded)GPWins.load(function(){if(tab!=='wins')return;var r=document.getElementById('wins-root');if(r){r.outerHTML=GPWins.html();GPWins.afterRender()}});else GPWins.afterRender()}}
+function render(){if((tab==='shadow'||tab==='potd')&&!shadowOK())tab='dash';if(tab!=='potd'||sel.pvm==='promo')potdStop();if(tab!=='potd'||sel.pvm!=='promo')promoStop();document.body.setAttribute('data-tab',tab);if(tab==='games')setTimeout(function(){pollCito()},0);nav();chips();var v={dash:viewDash,games:viewGames,lines:viewLines,grader:viewGrader,slip:viewSlip,wins:viewWins,players:viewPlayers,shadow:viewShadow,potd:viewPotd}[tab]();$('main').innerHTML=v+(tab==='lines'?opts():'');if(tab==='potd'){if(sel.pvm==='promo')promoMount();else potdMount()}if(tab==='wins'&&typeof GPWins!=='undefined'){if(!GPWins.state.loaded)GPWins.load(function(){if(tab!=='wins')return;var r=document.getElementById('wins-root');if(r){r.outerHTML=GPWins.html();GPWins.afterRender()}});else GPWins.afterRender()}}
 function go(t){gpClose();tab=t;render();window.scrollTo(0,0)}
 // ---- Pick of the Day video (admin only, same gate as Shadow). pick_video.js draws and records it in the browser.
 // Display only: it uses the grade already on the Lines board and never changes a grade, a lock or a line.
@@ -1120,7 +1120,8 @@ function potdData(l){var g=l.g,st=g.stat,side=g.pick,day=cday(l.start);
   photo:photo,teamLogo:window.GPCards?GPCards.logoUrl(l.team||g.team):null,oppLogo:window.GPCards?GPCards.logoUrl(l.opp):null,
   bars:bars,avg10:bars.length?mean(bars.map(function(b){return b.v})):null,hits:hits,why:why,day:day}}
 function potdCaption(d){if(!d)return '';return '🎯 Pick of the Day ('+d.date+')\n\n'+d.player+' '+d.pick+' '+d.line+' '+d.statLabel+' · '+d.book+'\nGrade: '+d.grade+' · Projection '+(d.proj!=null?d.proj.toFixed(1):'–')+'\n'+(d.team&&d.opp?d.team+' vs '+d.opp+'\n':'')+'\nJoin VIP for access to the beta 🔒\n18+ · Not financial advice\n\n#CS2 #PrizePicks #Underdog'}
-function viewPotd(){var ds=potdDays(),day=sel.pday&&ds.indexOf(sel.pday)>-1?sel.pday:ds[0],cs=potdCands(day);POTD.cs=cs;POTD.day=day;var i=Math.min(sel.pidx||0,Math.max(cs.length-1,0));
+function viewPotd(){var sw='<div class="btns" style="margin-bottom:10px"><button class="'+(sel.pvm!=='promo'?'b':'g')+'" data-act="pvm" data-v="potd">Pick of the Day</button><button class="'+(sel.pvm==='promo'?'b':'g')+'" data-act="pvm" data-v="promo">Promo video</button></div>';return sw+(sel.pvm==='promo'?viewPromo():viewPotdInner())}
+function viewPotdInner(){var ds=potdDays(),day=sel.pday&&ds.indexOf(sel.pday)>-1?sel.pday:ds[0],cs=potdCands(day);POTD.cs=cs;POTD.day=day;var i=Math.min(sel.pidx||0,Math.max(cs.length-1,0));
  var h='<div class="card"><h2>Pick of the Day video</h2><div class="muted">Admin only. Picks the best graded prop that has not started yet (highest letter, then edge; no combos or flagged props) and makes a '+(window.GPVideo?GPVideo.DUR:21)+'-second vertical video (1080×1920) for X, TikTok, Reels and Shorts. It uses the grade already on the Lines board and changes nothing.</div>';
  h+='<div class="btns" style="margin-top:8px">'+ds.map(function(d){return '<button class="'+(d===day?'b':'g')+'" data-act="pday" data-d="'+d+'">'+esc(dayLabel(d))+'</button>'}).join('')+'</div></div>';
  if(!window.GPVideo)return h+'<div class="card"><div class="warn">pick_video.js did not load. Reload the page.</div></div>';
@@ -1144,6 +1145,43 @@ function potdMake(){var cv=$('potdcv');if(!cv||POTD.busy)return;if(!POTD.assets)
  POTD.cancel=GPVideo.record(cv,d,POTD.assets,function(p){var b=document.querySelector('#potdact .potd-bar i');if(b)b.style.width=Math.round(p*100)+'%'},function(err,blob,ext){POTD.busy=false;POTD.cancel=null;
   if(err)POTD.err=err;else{POTD.blob=blob;POTD.ext=ext;POTD.url=URL.createObjectURL(blob);POTD.name='glocky-potd-'+d.day+'-'+norm(d.player)+'.'+ext;toast('Video ready')}
   potdAct();var c2=$('potdcv');if(c2&&POTD.data===d&&POTD.assets)POTD.stop=GPVideo.preview(c2,d,POTD.assets)})}
+// ---- Promo video (same admin tab, "Promo" switch). promo_video.js draws it; wins come from the Wins tab feed (/wins/feed).
+var PROMO={feed:null,loading:false,err:'',pick:null,names:false,rec:true,days:14,scope:'b',stop:null,cancel:null,busy:false,url:'',blob:null,ext:'',name:'',data:null,assets:null,key:''};
+function promoFeed(){if(PROMO.feed||PROMO.loading)return;PROMO.loading=true;
+ fetch('/wins/feed',{cache:'no-store',credentials:'include'}).then(function(r){return r.json()}).then(function(d){PROMO.feed=(d&&d.posts)||[];if(d&&d.setup===false)PROMO.err=d.error||'Wins is not set up.'})
+  .catch(function(){PROMO.feed=[];PROMO.err='Could not load community wins (they only load on the Cloudflare site).'}).then(function(){PROMO.loading=false;if(tab==='potd'&&sel.pvm==='promo')render()})}
+function promoStats(){if(!HIST||!PROMO.rec)return null;var R=recordData(),from=addDays(cday(),-PROMO.days);
+ var top={'A+':1,'A':1,'B+':1,'B':1},rows=R.rows.filter(function(r){return r.period!=='Map 1'&&r.day>=from&&(PROMO.scope!=='b'||top[r.grade])}),w=rows.filter(function(r){return r.hit}).length,ap=rows.filter(function(r){return r.grade==='A+'}),aw=ap.filter(function(r){return r.hit}).length;
+ return rows.length?{w:w,l:rows.length-w,days:PROMO.days,label:PROMO.scope==='b'?'Picks graded B or better':'Every graded pick',ap:{w:aw,l:ap.length-aw}}:null}
+function promoWins(){var F=PROMO.feed||[];if(!PROMO.feed)return [];if(!PROMO.pick)PROMO.pick=F.slice(0,3).map(function(p){return p.id});return F.filter(function(p){return PROMO.pick.indexOf(p.id)>-1}).slice(0,4)}
+function promoData(){return{matches:(function(){var m={};DB.forEach(function(p){(p.logs||[]).forEach(function(l){if(l.mid!=null)m[l.mid]=1})});return Object.keys(m).length})(),stats:promoStats(),wins:promoWins(),showNames:PROMO.names}}
+function promoCaption(){var st=promoStats();return '🎯 Glocky\'s Prop Grader: every CS2 prop on PrizePicks & Underdog, graded A+ to F'+(st?'\n📈 Last '+st.days+' days ('+st.label.toLowerCase()+'): '+st.w+'-'+st.l+' ('+Math.round(100*st.w/(st.w+st.l))+'%)':'')+'\n💸 Community wins from our members\n\nJoin VIP for access to the beta 🔒\n18+ · Not financial advice\n\n#CS2 #PrizePicks #Underdog #CSGO'}
+function viewPromo(){promoFeed();var h='<div class="card"><h2>Promo video</h2><div class="muted">Admin only. A vertical ad (1080×1920) for X, TikTok, Reels and Shorts: what the app does, the real track record, community wins you pick below, and the Join VIP ending.</div></div>';
+ if(!window.GPPromo)return h+'<div class="card"><div class="warn">promo_video.js did not load. Reload the page.</div></div>';
+ var F=PROMO.feed;if(F)promoWins();
+ var opts='<div class="btns">'+[7,14,30].map(function(d){return '<button class="'+(PROMO.days===d?'b':'g')+'" data-act="prdays" data-d="'+d+'">Last '+d+' days</button>'}).join('')+'</div>'+
+  '<div class="btns">'+[['b','B or better'],['all','All picks']].map(function(x){return '<button class="'+(PROMO.scope===x[0]?'b':'g')+'" data-act="prscope" data-v="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>'+'<label class="pr-opt"><input type="checkbox" data-act="prrec"'+(PROMO.rec?' checked':'')+'> Show the track record'+(HIST?'':' (loading…)')+'</label>'+
+  '<label class="pr-opt"><input type="checkbox" data-act="prnames"'+(PROMO.names?' checked':'')+'> Show usernames on wins (off: "VIP member")</label>';
+ var st=promoStats();if(PROMO.rec&&st)opts+='<div class="muted">Record shown: '+st.w+'-'+st.l+' ('+Math.round(100*st.w/(st.w+st.l))+'%), '+esc(st.label)+', Maps 1-2, last '+st.days+' days'+(st.ap.w+st.ap.l>=10?'; A+ '+st.ap.w+'-'+st.ap.l:'')+'.</div>';
+ var wins=!F?'<div class="muted">Loading community wins…</div>':!F.length?'<div class="muted">'+esc(PROMO.err||'No community wins posted yet. The video will skip that part.')+'</div>':
+  '<div class="muted">Pick up to 4 (featured first). Only wins visible in the Wins tab are listed.</div>'+F.slice(0,24).map(function(p){var on=PROMO.pick.indexOf(p.id)>-1;
+   return '<div class="item'+(on?' on':'')+'"><img class="pr-th" src="'+esc(p.image)+'" alt="" loading="lazy"><div><b>@'+esc(p.user||'member')+'</b>'+(p.featured?' <span class="pill">Featured</span>':'')+'<div class="muted">'+esc([p.payout,p.caption||p.picks].filter(Boolean).join(' · ').slice(0,90))+'</div></div><div class="item-side"><button class="'+(on?'b':'g')+'" data-act="prpick" data-id="'+esc(p.id)+'">'+(on?'In video':'Add')+'</button></div></div>'}).join('');
+ return h+'<div class="grid c2"><div class="card"><h2>Video</h2><canvas id="promocv" class="potd-cv" width="1080" height="1920" aria-label="Promo video preview"></canvas><div id="promoact">'+promoActInner()+'</div></div><div class="card potd-pick"><h2>Options</h2>'+opts+'<h2 style="margin-top:12px">Community wins</h2>'+wins+'</div></div>'}
+function promoActInner(){var h='';if(PROMO.busy)return '<div class="muted">Making the video… keep this tab open.</div><div class="pbar potd-bar"><i class="cash" style="width:0%"></i></div><div class="btns"><button class="g" data-act="prcancel">Cancel</button></div>';
+ if(PROMO.verr)h+='<div class="warn">'+esc(PROMO.verr)+'</div>';
+ h+='<div class="btns"><button class="b" data-act="prmake">'+(PROMO.url?'Make again':'Make video')+'</button><button class="g" data-act="prcap">Copy caption</button></div>';
+ if(PROMO.url)h+='<div class="btns"><a class="potd-dl" href="'+PROMO.url+'" download="'+esc(PROMO.name)+'">⬇ Download .'+esc(PROMO.ext)+'</a>'+(navigator.canShare?'<button class="g" data-act="prshare">Share</button>':'')+'</div>';return h}
+function promoAct(){var el=$('promoact');if(el)el.innerHTML=promoActInner()}
+function promoStop(){if(PROMO.stop){PROMO.stop();PROMO.stop=null}if(PROMO.busy&&PROMO.cancel){PROMO.cancel();PROMO.busy=false;PROMO.cancel=null}}
+function promoMount(){var cv=$('promocv');if(!cv||!window.GPPromo)return;if(PROMO.stop){PROMO.stop();PROMO.stop=null}var d=promoData(),key=JSON.stringify([d.stats,d.wins.map(function(w){return w.id}),d.showNames]);
+ if(key!==PROMO.key){PROMO.key=key;if(PROMO.url)URL.revokeObjectURL(PROMO.url);PROMO.url='';PROMO.verr='';promoAct()}PROMO.data=d;PROMO.assets=null;
+ GPPromo.load(d,function(A){if(!cv.isConnected||PROMO.data!==d)return;PROMO.assets=A;if(!PROMO.busy)PROMO.stop=GPPromo.preview(cv,d,A)})}
+function promoMake(){var cv=$('promocv');if(!cv||PROMO.busy)return;if(!PROMO.assets){toast('Still loading pictures…');return}promoStop();if(PROMO.url){URL.revokeObjectURL(PROMO.url);PROMO.url=''}
+ PROMO.verr='';PROMO.busy=true;promoAct();var d=PROMO.data;
+ PROMO.cancel=GPPromo.record(cv,d,PROMO.assets,function(p){var b=document.querySelector('#promoact .potd-bar i');if(b)b.style.width=Math.round(p*100)+'%'},function(err,blob,ext){PROMO.busy=false;PROMO.cancel=null;
+  if(err)PROMO.verr=err;else{PROMO.blob=blob;PROMO.ext=ext;PROMO.url=URL.createObjectURL(blob);PROMO.name='glocky-promo-'+cday()+'.'+ext;toast('Video ready')}
+  promoAct();var c2=$('promocv');if(c2&&PROMO.data===d&&PROMO.assets)PROMO.stop=GPPromo.preview(c2,d,PROMO.assets)})}
+function promoShare(){if(!PROMO.blob)return;var f=new File([PROMO.blob],PROMO.name,{type:PROMO.blob.type});if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],text:promoCaption()}).catch(function(){});else toast('Sharing files is not supported here. Use Download.')}
 // Hook for the daily job (potd_auto.mjs): makes today's video with no clicks. Same admin gate as the tab.
 // cb({none}) when no prop reaches minGrade, cb({error}) on failure, else cb({name,ext,b64,caption,pick}).
 window.GPPotdAuto={ready:function(){return DB.length>0&&LINES.length>0&&shadowOK()},
@@ -1278,6 +1316,16 @@ document.addEventListener('click',function(e){var b=e.target.closest('[data-act]
  else if(a==='pday'){sel.pday=b.dataset.d;sel.pidx=0;render()}
  else if(a==='pidx'){if(POTD.busy){toast('Wait for the video to finish');return}sel.pidx=i;render()}
  else if(a==='potdmake')potdMake();
+ else if(a==='pvm'){if(POTD.busy||PROMO.busy){toast('Wait for the video to finish');return}sel.pvm=b.dataset.v;render()}
+ else if(a==='prdays'){if(PROMO.busy)return;PROMO.days=+b.dataset.d;render()}
+ else if(a==='prpick'){if(PROMO.busy)return;var id=b.dataset.id,k=PROMO.pick.indexOf(id);if(k>-1)PROMO.pick.splice(k,1);else if(PROMO.pick.length>=4){toast('Up to 4 wins');return}else PROMO.pick.push(id);render()}
+ else if(a==='prrec'){if(PROMO.busy){b.checked=PROMO.rec;return}PROMO.rec=!!b.checked;render()}
+ else if(a==='prnames'){if(PROMO.busy){b.checked=PROMO.names;return}PROMO.names=!!b.checked;render()}
+ else if(a==='prscope'){if(PROMO.busy)return;PROMO.scope=b.dataset.v;render()}
+ else if(a==='prmake')promoMake();
+ else if(a==='prcancel'){promoStop();promoAct();promoMount()}
+ else if(a==='prshare')promoShare();
+ else if(a==='prcap'){(navigator.clipboard?navigator.clipboard.writeText(promoCaption()):Promise.reject()).then(function(){toast('Caption copied')}).catch(function(){toast('Copy not allowed here')})}
  else if(a==='potdcancel'){if(POTD.cancel)POTD.cancel();POTD.busy=false;POTD.cancel=null;potdAct();potdMount()}
  else if(a==='potdshare')potdShare();
  else if(a==='potdcap'){(navigator.clipboard?navigator.clipboard.writeText(potdCaption(POTD.data)):Promise.reject()).then(function(){toast('Caption copied')}).catch(function(){toast('Copy not allowed here')})}

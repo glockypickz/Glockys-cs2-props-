@@ -166,17 +166,17 @@ function loadMux(cb){if(window.Mp4Muxer)return cb(null);var s=document.createEle
 function pickCodec(bps,cb){var L=['avc1.640028','avc1.4d0028','avc1.42E028'],i=0;
  (function next(){if(i>=L.length)return cb(null);var codec=L[i++];
   VideoEncoder.isConfigSupported({codec:codec,width:W,height:H,bitrate:bps,framerate:FPS,avc:{format:'avc'}}).then(function(r){r&&r.supported?cb(codec):next()},next)})()}
-function recordSmooth(cv,d,A,onProgress,onDone,opts,fallback){var bps=opts.bps||8000000,dead=false,enc=null;
+function recordSmooth(cv,draw,dur,onProgress,onDone,opts,fallback){var bps=opts.bps||8000000,dead=false,enc=null;
  loadMux(function(err){if(dead)return;if(err)return fallback();
   pickCodec(bps,function(codec){if(dead)return;if(!codec)return fallback();
-   cv.width=W;cv.height=H;var c=cv.getContext('2d'),rain=Rain(),N=Math.round(DUR*FPS),i=0,failed=null;
+   cv.width=W;cv.height=H;var c=cv.getContext('2d'),N=Math.round(dur*FPS),i=0,failed=null;
    var mux=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:W,height:H,frameRate:FPS},fastStart:'in-memory'});
    enc=new VideoEncoder({output:function(ch,meta){if(!dead)mux.addVideoChunk(ch,meta)},error:function(e){failed=e}});
    enc.configure({codec:codec,width:W,height:H,bitrate:bps,framerate:FPS,latencyMode:'quality',avc:{format:'avc'}});
    function step(){if(dead)return;if(failed){dead=true;return onDone('Video encoder error: '+(failed.message||failed))}
     var stop=performance.now()+30;
     while(i<N&&performance.now()<stop){if(enc.encodeQueueSize>6){setTimeout(step,4);return}
-     rain.step();frame(c,d,A,rain,i/FPS); // two rain steps per 1/30 s = same speed as the 60 Hz preview
+     draw(c,i/FPS,true);
      var vf=new VideoFrame(cv,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});enc.encode(vf,{keyFrame:i%(FPS*2)===0});vf.close();i++}
     onProgress(i/N*.98);
     if(i<N){setTimeout(step,0);return}
@@ -186,23 +186,29 @@ function recordSmooth(cv,d,A,onProgress,onDone,opts,fallback){var bps=opts.bps||
  return function(){if(dead)return;dead=true;try{enc&&enc.close()}catch(e){}}}
 
 // Records the whole video. Uses the smooth WebCodecs path when the browser has it, else records in real time.
-function record(cv,d,A,onProgress,onDone,opts){opts=opts||{};
- if(smoothOK()&&!opts.realtime){var cancel=null,fell=false;
-  cancel=recordSmooth(cv,d,A,onProgress,onDone,opts,function(){fell=true;cancel=recordRT(cv,d,A,onProgress,onDone,opts)});
+// encode(cv, draw(c,t,offline), dur, ...): any video drawn by a function of time (POTD, promo). Offline frames come
+// at 30 per second, so a 60 Hz effect (the rain) should step twice when `offline` is true.
+function encode(cv,draw,dur,onProgress,onDone,opts){opts=opts||{};
+ if(smoothOK()&&!opts.realtime){var cancel=null;
+  cancel=recordSmooth(cv,draw,dur,onProgress,onDone,opts,function(){cancel=recordRT(cv,draw,dur,onProgress,onDone,opts)});
   return function(){cancel&&cancel()}}
- return recordRT(cv,d,A,onProgress,onDone,opts)}
-function recordRT(cv,d,A,onProgress,onDone,opts){opts=opts||{};var mt=mimeType();if(!cv.captureStream||!mt){onDone('This browser cannot record video. Use Chrome, Edge or Safari on a computer or phone.');return function(){}}
- cv.width=W;cv.height=H;var c=cv.getContext('2d'),rain=Rain(),stream=cv.captureStream(FPS),chunks=[],rec,t0=0,id=0,dead=false;
+ return recordRT(cv,draw,dur,onProgress,onDone,opts)}
+function record(cv,d,A,onProgress,onDone,opts){var rain=Rain();
+ return encode(cv,function(c,t,off){if(off)rain.step();frame(c,d,A,rain,t)},DUR,onProgress,onDone,opts)}
+function recordRT(cv,draw,dur,onProgress,onDone,opts){opts=opts||{};var mt=mimeType();if(!cv.captureStream||!mt){onDone('This browser cannot record video. Use Chrome, Edge or Safari on a computer or phone.');return function(){}}
+ cv.width=W;cv.height=H;var c=cv.getContext('2d'),stream=cv.captureStream(FPS),chunks=[],rec,t0=0,id=0,dead=false;
  try{rec=new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:opts.bps||8000000})}catch(e){onDone('Could not start the recorder: '+e.message);return function(){}}
  rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
  rec.onstop=function(){stream.getTracks().forEach(function(tr){tr.stop()});if(dead)return;var blob=new Blob(chunks,{type:mt.split(';')[0]});onDone(null,blob,mt.indexOf('mp4')>-1?'mp4':'webm')};
  function vis(){if(document.hidden&&rec.state==='recording'){dead=true;rec.stop();document.removeEventListener('visibilitychange',vis);onDone('Recording stopped because the tab was hidden. Keep this tab open until it finishes.')}}
  document.addEventListener('visibilitychange',vis);
- frame(c,d,A,rain,0);rec.start(250);t0=performance.now();
- function loop(now){if(dead)return;var t=(now-t0)/1000;if(t>=DUR){frame(c,d,A,rain,DUR);document.removeEventListener('visibilitychange',vis);setTimeout(function(){if(rec.state==='recording')rec.stop()},150);onProgress(1);return}
-  frame(c,d,A,rain,t);onProgress(t/DUR);id=requestAnimationFrame(loop)}
+ draw(c,0,false);rec.start(250);t0=performance.now();
+ function loop(now){if(dead)return;var t=(now-t0)/1000;if(t>=dur){draw(c,dur,false);document.removeEventListener('visibilitychange',vis);setTimeout(function(){if(rec.state==='recording')rec.stop()},150);onProgress(1);return}
+  draw(c,t,false);onProgress(t/dur);id=requestAnimationFrame(loop)}
  id=requestAnimationFrame(loop);
  return function(){if(dead)return;dead=true;cancelAnimationFrame(id);document.removeEventListener('visibilitychange',vis);try{rec.stop()}catch(e){}}}
 
-root.GPVideo={cta:CTA+' '+CTA_SUB,W:W,H:H,DUR:DUR,load:load,preview:preview,record:record,supported:supported,frame:frame,Rain:Rain};
+root.GPVideo={cta:CTA+' '+CTA_SUB,W:W,H:H,DUR:DUR,load:load,preview:preview,record:record,encode:encode,supported:supported,frame:frame,Rain:Rain,
+ kit:{W:W,H:H,FPS:FPS,GREEN:GREEN,RED:RED,AMBER:AMBER,SILVER:SILVER,MUTED:MUTED,BG:BG,HEAD:HEAD,MONO:MONO,SANS:SANS,CTA:CTA,CTA_SUB:CTA_SUB,
+  clamp:clamp,prog:prog,easeOut:easeOut,easeBack:easeBack,rr:rr,text:text,wrap:wrap,panel:panel,pill:pill,drawImgFit:drawImgFit,loadImg:loadImg,fontsReady:fontsReady,Rain:Rain}};
 })(window);
