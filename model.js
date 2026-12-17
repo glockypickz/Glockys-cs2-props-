@@ -23,6 +23,7 @@ var BOOK_BE={"prizepicks":0.577,"underdog":0.53},DEFAULT_BE=0.577,VERSION='v1f';
 // Uniform projection shrink for the live grade (grade / gradeCombo). Same value and rule as PROJ_SHRINK in grader.py
 // (see the comment there; tests/test_proj_shrink.py checks parity). 1.0 = off. Not a VERSION bump.
 var PROJ_SHRINK=0.97;
+var MAP1_SHRINK=0.94; // extra cut for Map 1 props only (same as grader.py MAP1_SHRINK)
 var FIT_CUTOFF='2026-10-20';
 var CALIB={kills:{"Maps 1-2":{dist:'norm',bias:0.003,scale:8.248},"Map 1":{dist:'norm',bias:0.032,scale:5.694}},
  hs:{"Maps 1-2":{dist:'norm',bias:0.056,scale:5.158},"Map 1":{dist:'norm',bias:0.041,scale:3.56}}};
@@ -337,7 +338,7 @@ function grade(ctx,p,st,line,opp,o){o=o||{};if(line==null||isNaN(line))return nu
  if(oa&&oa.mult!==1){det=Object.assign({},det);det.projUnadj=det.proj;det.proj=det.proj*oa.mult}
  var ts=o.teamStr!=null?+o.teamStr:(TEAM_STR[st]||0),tm=o.team||p.team,tsd=null;
  if(ts&&opp&&tm){var pw=pwin(ctx,tm,opp,o.before||'9999');tsd={k:ts,pwin:Math.round(pw*1e4)/1e4,mult:Math.round((1+ts*(2*pw-1))*1e6)/1e6};det=Object.assign({},det);if(det.projUnadj==null)det.projUnadj=det.proj;det.proj=det.proj*(1+ts*(2*pw-1))}
- var r=v1Result(ctx,det.proj,+line,st,o.book,o.odds,filters(ctx,p,o.team,nV1,o.before,o.period),o.period,1,o.shrink==null?PROJ_SHRINK:o.shrink);if(!r)return null;
+ var r=v1Result(ctx,det.proj,+line,st,o.book,o.odds,filters(ctx,p,o.team,nV1,o.before,o.period),o.period,1,o.shrink==null?PROJ_SHRINK*(isMap1Period(o.period)?MAP1_SHRINK:1):o.shrink);if(!r)return null;
  if(tsd)r.teamStr=tsd;r.v1=det;r.period=isMap1Period(o.period)?'Map 1':'Maps 1-2';
  if(oa)r.oppAdj=oa;
  var hits=hitrates(ctx,p,st,+line,opp,o.before,o.period);r.hits={l5:hits.l5,l10:hits.l10,l15:hits.l15,l20:hits.l20,szn:hits.szn,h2h:hits.h2h};r.pHr=hits.p;
@@ -350,7 +351,7 @@ function grade(ctx,p,st,line,opp,o){o=o||{};if(line==null||isNaN(line))return nu
 function gradeCombo(ctx,ps,names,st,line,opp,o){o=o||{};var mu=0,reasons=[],nmin=999,parts=[];
  for(var i=0;i<ps.length;i++){var p=ps[i],pj=v1Project(ctx,p,st,opp,o.before,o.period,o.ev);if(pj==null)return null;mu+=pj;var nser=series(ctx,p,o.period).filter(function(c){return c.date<(o.before||'9999')}).length;nmin=Math.min(nmin,nser);parts.push({name:p.name,proj:pj,n:nser});
   filters(ctx,p,o.team,nser,o.before,o.period).forEach(function(x){reasons.push(names[i]+': '+x)})}
- var r=v1Result(ctx,mu,+line,st,o.book,o.odds,reasons,o.period,ps.length,o.shrink==null?PROJ_SHRINK:o.shrink);if(!r)return null;r.n=nmin;r.parts=parts;r.period=isMap1Period(o.period)?'Map 1':'Maps 1-2';r.bait=false;applyGradeCap(r,st,o.ev,false,null);return r}
+ var r=v1Result(ctx,mu,+line,st,o.book,o.odds,reasons,o.period,ps.length,o.shrink==null?PROJ_SHRINK*(isMap1Period(o.period)?MAP1_SHRINK:1):o.shrink);if(!r)return null;r.n=nmin;r.parts=parts;r.period=isMap1Period(o.period)?'Map 1':'Maps 1-2';r.bait=false;applyGradeCap(r,st,o.ev,false,null);return r}
 // Admin Shadow tab: per-day hit rate of a shadow grader (hist entry field `key`, e.g. 'shadow_s' = Scout) next to the live lock on the same props.
 // hist = lines_history entries, dayOf(isoStart) = Central date, nowMs = clock. Counts settled props only; pushes, voids, skipped and upcoming are left out.
 // "play" = the shadow letter is one the live Track Record stakes (C and up). Returns {days:[row...] newest first, total:row}.
@@ -365,7 +366,7 @@ function shadowDaily(hist,key,dayOf,nowMs,opts){var maps12Only=!!(opts&&opts.map
   [row,tot].forEach(function(r){r.n++;if(hit)r.w++;if(lh!=null){r.ln++;if(lh)r.lw++}if(STAKED_LETTERS[x.grade]){r.pn++;if(hit)r.pw++}
    if(st==='h'){r.hn++;if(hit)r.hw++}else{r.kn++;if(hit)r.kw++}if(over){r.on++;if(hit)r.ow++}else{r.un++;if(hit)r.uw++}})});
  return{days:Object.keys(by).sort().reverse().map(function(d){return by[d]}),total:tot}}
-var api={OPP_ADJ_STAT:OPP_ADJ_STAT,TEAM_STR:TEAM_STR,PARAMS:PARAMS,OPP_ADJ_TAG:OPP_ADJ_TAG,OPP_ADJ_W:OPP_ADJ_W,OPP_ADJ_W_UNKNOWN:OPP_ADJ_W_UNKNOWN,OPP_ADJ_PRIOR:OPP_ADJ_PRIOR,OPP_ADJ_MIN_MAPS:OPP_ADJ_MIN_MAPS,eventTier:eventTier,oaDay:oaDay,oppFactor:oppFactor,oaPlayerMaps:oaPlayerMaps,matchTier:matchTier,oppAdjust:oppAdjust,VERSION:VERSION,PROJ_SHRINK:PROJ_SHRINK,v1Result:v1Result,TEAM_ALIASES:TEAM_ALIASES,CALIB:CALIB,GRADE_SCALE:GRADE_SCALE,FIT_CUTOFF:FIT_CUTOFF,PLAY_GRADES:PLAY_GRADES,CAP_LETTER:CAP_LETTER,tn:tn,teq:teq,norm:norm,breakEven:breakEven,americanBe:americanBe,nbProbs:nbProbs,lineMean:lineMean,erfAs:erfAs,normCdf:normCdf,laplaceCdf:laplaceCdf,residualProbs:residualProbs,letterFromEdge:letterFromEdge,calibOf:calibOf,applyGradeCap:applyGradeCap,capReasons:capReasons,
+var api={MAP1_SHRINK:MAP1_SHRINK,OPP_ADJ_STAT:OPP_ADJ_STAT,TEAM_STR:TEAM_STR,PARAMS:PARAMS,OPP_ADJ_TAG:OPP_ADJ_TAG,OPP_ADJ_W:OPP_ADJ_W,OPP_ADJ_W_UNKNOWN:OPP_ADJ_W_UNKNOWN,OPP_ADJ_PRIOR:OPP_ADJ_PRIOR,OPP_ADJ_MIN_MAPS:OPP_ADJ_MIN_MAPS,eventTier:eventTier,oaDay:oaDay,oppFactor:oppFactor,oaPlayerMaps:oaPlayerMaps,matchTier:matchTier,oppAdjust:oppAdjust,VERSION:VERSION,PROJ_SHRINK:PROJ_SHRINK,v1Result:v1Result,TEAM_ALIASES:TEAM_ALIASES,CALIB:CALIB,GRADE_SCALE:GRADE_SCALE,FIT_CUTOFF:FIT_CUTOFF,PLAY_GRADES:PLAY_GRADES,CAP_LETTER:CAP_LETTER,tn:tn,teq:teq,norm:norm,breakEven:breakEven,americanBe:americanBe,nbProbs:nbProbs,lineMean:lineMean,erfAs:erfAs,normCdf:normCdf,laplaceCdf:laplaceCdf,residualProbs:residualProbs,letterFromEdge:letterFromEdge,calibOf:calibOf,applyGradeCap:applyGradeCap,capReasons:capReasons,
  build:build,decodePlayers:decodePlayers,hitrates:hitrates,isBait:isBait,prepStrength:prepStrength,pRank:pRank,pwin:pwin,mapRounds:mapRounds,series:series,map1Combos:map1Combos,isMap1Period:isMap1Period,elo:elo,project:project,v1Project:v1Project,v1ProjectParts:v1ProjectParts,matchEv:matchEv,normMap:normMap,confirmedMaps:confirmedMaps,mapBlend:mapBlend,vetoWeights:vetoWeights,filters:filters,finish:finish,grade:grade,gradeCombo:gradeCombo,shadowDaily:shadowDaily};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.GPModel=api;
 })(typeof window!=='undefined'?window:this);

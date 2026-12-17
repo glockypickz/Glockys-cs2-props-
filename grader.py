@@ -117,6 +117,10 @@ MODEL_VERSION = "v1f"
 # Since 2026-12-10 the value is retuned every morning by tune_daily.py (.github/workflows/tune.yml), which rewrites this
 # line and model.js together; history and reasons are in tune_report.json. 0.90 -> 0.97 on Dec 10 after the Dec 9 review.
 PROJ_SHRINK = 0.97
+# Extra cut for Map 1 props only, on top of PROJ_SHRINK (Must equal MAP1_SHRINK in model.js). Chosen 2026-12-17 from 1,050 settled
+# Map 1 locks: their projections ran about 0.4 high (67% of picks were Overs); x0.94 on the stored projection hit 52.4% vs 49.8%
+# before Dec 12 and 51.3% vs 38.9% Dec 12-16. Maps 1-2 props are unchanged.
+MAP1_SHRINK = 0.94
 
 # Opponent adjustment (kills/HS conceded) by event tier, LIVE grade of single Maps 1-2 props only (not combos, not Map 1).
 # For each team, the kills (and HS) its opponents scored against it vs what those players usually score (their own kills
@@ -1699,7 +1703,7 @@ class Grader:
             det.setdefault("proj_unadj", det["proj"])
             det["proj"] = det["proj"] * (1 + ts * (2 * pw - 1))
         r = self._v1_result(det["proj"], float(line), st, book, odds, reasons, period=period,
-                            shrink=PROJ_SHRINK if shrink is None else shrink)
+                            shrink=(PROJ_SHRINK * (MAP1_SHRINK if is_map1(period) else 1.0)) if shrink is None else shrink)
         if not r:
             return None
         if tsd:
@@ -1749,7 +1753,7 @@ class Grader:
             nmin = min(nmin, nser)
             reasons += [n + ": " + x for x in self.filters(p, team, nser, before, period=period)]
         r = self._v1_result(mu, float(line), st, book, odds, reasons, period=period, n_players=len(names),
-                            shrink=PROJ_SHRINK if shrink is None else shrink)
+                            shrink=(PROJ_SHRINK * (MAP1_SHRINK if is_map1(period) else 1.0)) if shrink is None else shrink)
         if not r:
             return None
         r["n"] = nmin

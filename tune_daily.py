@@ -177,6 +177,9 @@ def write_ts(ts):
 
 def write_tag(k, ts):
     tag = "tune-%.2f-t%.2f-%.2f" % (k, ts["kills"], ts["hs"])
+    m1 = re.search(r"^MAP1_SHRINK = ([0-9.]+)", open("grader.py", encoding="utf-8").read(), re.M)
+    if m1:
+        tag += "-m1-%.2f" % float(m1.group(1))
     s = open("fetch_lines.py", encoding="utf-8").read()
     s2, n = re.subn(r'^REGRADE_TAG = "[^"]*"', 'REGRADE_TAG = "%s"' % tag, s, count=1, flags=re.M)
     assert n == 1

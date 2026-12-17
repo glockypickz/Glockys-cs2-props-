@@ -224,3 +224,11 @@ class LockPath(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Map1Shrink(unittest.TestCase):
+    def test_map1_shrink_parity_and_applied(self):
+        import re, grader
+        js = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "model.js"), encoding="utf-8").read()
+        self.assertEqual(float(re.search(r"var MAP1_SHRINK=([0-9.]+)", js).group(1)), grader.MAP1_SHRINK)
+        self.assertLess(grader.MAP1_SHRINK, 1.0)
