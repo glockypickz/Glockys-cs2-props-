@@ -264,7 +264,30 @@ async function adminHistory(url, env) {
   return new Response(readable, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 }
 
+// GitHub delays scheduled Actions by hours on busy repos, so a Cloudflare Cron Trigger (wrangler.jsonc
+// "triggers") starts the data jobs on time. Needs the GH_DISPATCH_TOKEN secret: a fine-grained GitHub token
+// for this repo with "Actions: Read and write". Without it this does nothing and the GitHub schedules still run.
+const GH_REPO = "glockypickz/Glockys-cs2-props-";
+async function dispatch(env, wf) {
+  const r = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${wf}/dispatches`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`, Accept: "application/vnd.github+json",
+      "User-Agent": "glocky-cron", "X-GitHub-Api-Version": "2022-11-28" },
+    body: JSON.stringify({ ref: "main" }) });
+  if (!r.ok) console.log("dispatch", wf, r.status, (await r.text()).slice(0, 200));
+}
+async function cronJobs(event, env) {
+  if (!env.GH_DISPATCH_TOKEN) return;
+  const d = new Date(event.scheduledTime), m = d.getUTCMinutes(), h = d.getUTCHours();
+  const jobs = [];
+  if (event.cron === "*/10 * * * *") jobs.push("games.yml");
+  if (event.cron === "*/10 * * * *" && m === 10) jobs.push("lines.yml");                 // hourly, :10
+  if (event.cron === "*/10 * * * *" && m === 30 && h % 5 === 0) jobs.push("results.yml"); // every 5 hours
+  await Promise.all(jobs.map((w) => dispatch(env, w).catch((e) => console.log("dispatch", w, e.message))));
+}
+
 export default {
+  async scheduled(event, env, ctx) { ctx.waitUntil(cronJobs(event, env)); },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     // Beta login (beta_auth.js). Off / fail-open unless the BETA KV binding + SESSION_SECRET exist and the owner turned the gate on.

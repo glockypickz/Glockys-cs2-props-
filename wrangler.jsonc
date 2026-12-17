@@ -22,5 +22,7 @@
   "r2_buckets": [{ "binding": "WINS_R2", "bucket_name": "glockyz-wins" }],
   // Slip reader uses Workers AI first (free Neuron allocation). Binding name is env.AI.
   "ai": { "binding": "AI" },
+  // Starts the GitHub data jobs on time (see cronJobs in worker.js). Needs the GH_DISPATCH_TOKEN secret.
+  "triggers": { "crons": ["*/10 * * * *"] },
   "previews": {}
 }
