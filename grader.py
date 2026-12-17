@@ -121,6 +121,18 @@ PROJ_SHRINK = 0.97
 # Map 1 locks: their projections ran about 0.4 high (67% of picks were Overs); x0.94 on the stored projection hit 52.4% vs 49.8%
 # before Dec 12 and 51.3% vs 38.9% Dec 12-16. Maps 1-2 props are unchanged.
 MAP1_SHRINK = 0.94
+# Extra cut for single-player Maps 1-2 KILLS props with a high line (Must equal HIGH_LINE_* in model.js). Chosen
+# 2026-12-17: kill lines of 31+ finished under the line 56% of the time (1,401 settled). An extra 5% cut on them helped
+# in all three periods tested (to Dec 4: 53.0% -> 55.4%; Dec 5-11: 49.4% -> 51.8%; Dec 12-17: 68.3% -> 70.8%).
+HIGH_LINE_AT = 31.0
+HIGH_LINE_SHRINK = 0.95
+
+
+def high_line_mult(stat, period, line):
+    try:
+        return HIGH_LINE_SHRINK if str(stat).lower() == "kills" and not is_map1(period) and float(line) >= HIGH_LINE_AT else 1.0
+    except (TypeError, ValueError):
+        return 1.0
 # Minimum history (Dec 17, 2026): a player with fewer than MIN_SERIES earlier series for this period gets no grade
 # ("Not enough data yet"). Since Nov 25, players with 0-2 earlier series hit 40.5% (84 picks), and 40% of them were
 # graded B or better: one or two series give an extreme projection that reads as a huge edge. Same rule in model.js.
@@ -1709,7 +1721,7 @@ class Grader:
             det.setdefault("proj_unadj", det["proj"])
             det["proj"] = det["proj"] * (1 + ts * (2 * pw - 1))
         r = self._v1_result(det["proj"], float(line), st, book, odds, reasons, period=period,
-                            shrink=(PROJ_SHRINK * (MAP1_SHRINK if is_map1(period) else 1.0)) if shrink is None else shrink)
+                            shrink=(PROJ_SHRINK * (MAP1_SHRINK if is_map1(period) else 1.0) * high_line_mult(st, period, line)) if shrink is None else shrink)
         if not r:
             return None
         if tsd:

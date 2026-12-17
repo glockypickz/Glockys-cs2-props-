@@ -180,6 +180,9 @@ def write_tag(k, ts):
     m1 = re.search(r"^MAP1_SHRINK = ([0-9.]+)", open("grader.py", encoding="utf-8").read(), re.M)
     if m1:
         tag += "-m1-%.2f" % float(m1.group(1))
+    hl = re.search(r"^HIGH_LINE_SHRINK = ([0-9.]+)", open("grader.py", encoding="utf-8").read(), re.M)
+    if hl:
+        tag += "-hl-%.2f" % float(hl.group(1))
     ms = re.search(r"^MIN_SERIES = ([0-9]+)", open("grader.py", encoding="utf-8").read(), re.M)
     if ms:
         tag += "-min%d" % int(ms.group(1))

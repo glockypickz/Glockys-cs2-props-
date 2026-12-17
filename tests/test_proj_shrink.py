@@ -251,3 +251,31 @@ class MinSeries(unittest.TestCase):
         g = grader.Grader([p], {})
         self.assertIsNone(g.grade(p, "kills", 30.5, "Opp", "Team A", before="2026-11-06"))   # 2 earlier series
         self.assertIsNotNone(g.grade(p, "kills", 30.5, "Opp", "Team A", before="2026-11-10"))  # 3 earlier series
+
+
+class HighLine(unittest.TestCase):
+    """Extra cut on Maps 1-2 kill lines of 31+, the same in grader.py and model.js."""
+    def test_js_matches_python(self):
+        js = open(os.path.join(ROOT, "model.js"), encoding="utf-8").read()
+        self.assertEqual(float(re.search(r"HIGH_LINE_AT=([0-9.]+)", js).group(1)), grader.HIGH_LINE_AT)
+        self.assertEqual(float(re.search(r"HIGH_LINE_SHRINK=([0-9.]+)", js).group(1)), grader.HIGH_LINE_SHRINK)
+
+    def test_applies_only_to_high_kill_lines(self):
+        m = grader.high_line_mult
+        self.assertEqual(m("kills", "Maps 1-2", 31.5), grader.HIGH_LINE_SHRINK)
+        self.assertEqual(m("kills", None, 32.5), grader.HIGH_LINE_SHRINK)
+        self.assertEqual(m("kills", "Maps 1-2", 30.5), 1.0)
+        self.assertEqual(m("hs", "Maps 1-2", 31.5), 1.0)
+        self.assertEqual(m("kills", "Map 1", 31.5), 1.0)
+
+    def test_lowers_projection(self):
+        def log(mid, d, n, k):
+            return {"date": d, "mid": mid, "n": n, "map": "Mirage", "opp": "Opp", "kills": k, "hs": k // 2, "rd": 24, "rw": 13}
+        logs = []
+        for i in range(8):
+            logs += [log(200 + i, "2026-11-%02d" % (i + 1), 1, 16), log(200 + i, "2026-11-%02d" % (i + 1), 2, 16)]
+        p = {"name": "hl", "team": "Team A", "logs": logs}
+        g = grader.Grader([p], {})
+        lo = g.grade(p, "kills", 30.5, "Opp", "Team A", before="2026-11-20")
+        hi = g.grade(p, "kills", 31.5, "Opp", "Team A", before="2026-11-20")
+        self.assertAlmostEqual(hi["proj"] / lo["proj"], grader.HIGH_LINE_SHRINK, delta=0.01)
