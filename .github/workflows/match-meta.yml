@@ -20,6 +20,6 @@ jobs:
         run: |
           git config user.name "actions-user"
           git config user.email "actions@github.com"
-          git add match_meta.json
+          git add match_meta.json tour.json
           git diff --staged --quiet || git commit -m "Backfill match tournaments"
           for i in 1 2 3 4; do git pull --rebase && git push && break; sleep $((i*5)); done

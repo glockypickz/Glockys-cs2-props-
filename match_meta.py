@@ -19,14 +19,30 @@ def scal(d):
 async def main():
     import grader
     D = grader.load_players("players.json")
-    want, oldest = set(), "9999"
+    # Incremental: keep what match_meta.json already has; only look up matches from the last 14 days it lacks.
+    try:
+        old = json.load(open("match_meta.json", encoding="utf-8"))
+    except Exception:
+        old = {"t": {}, "m": {}}
+    full = "--full" in sys.argv or not old.get("m")
+    cut = (datetime.datetime.utcnow() - datetime.timedelta(days=14)).strftime("%Y-%m-%d")
+    want, oldest, dates = set(), "9999", {}
     for p in D["players"]:
         for l in p["logs"]:
             if isinstance(l.get("mid"), int) and l["mid"] > 0:
-                want.add(l["mid"]); oldest = min(oldest, str(l["date"])[:10])
+                dates[l["mid"]] = str(l["date"])[:10]
+                if str(l["mid"]) in old["m"] and not full:
+                    continue
+                if not full and dates[l["mid"]] < cut:
+                    continue
+                want.add(l["mid"]); oldest = min(oldest, dates[l["mid"]])
     print("matches to describe:", len(want), "oldest", oldest)
     U.SEM = asyncio.Semaphore(2)
-    T, M, keys = {}, {}, {}
+    T = {} if full else dict(old.get("t") or {})
+    M = {} if full else dict(old.get("m") or {})
+    keys = {} if full else (old.get("keys") or {})
+    if not want:
+        print("nothing new to look up")
     before, pages = None, 0
     async with aiohttp.ClientSession(headers=U.H, timeout=aiohttp.ClientTimeout(total=60)) as s:
         while True:
@@ -37,7 +53,7 @@ async def main():
             d = await U.get(s, "/matches", q)
             res = d.get("results") or []
             pages += 1
-            if not res:
+            if not res or not want:
                 break
             if not keys:
                 keys = {"match": sorted(res[0].keys()), "tournament": sorted((res[0].get("tournament") or {}).keys())}
@@ -47,16 +63,26 @@ async def main():
                 if m.get("id") in want:
                     t = m.get("tournament") or {}
                     tid = t.get("id")
-                    if tid is not None and tid not in T:
-                        T[tid] = scal(t)
-                    M[m["id"]] = [tid, {k: v for k, v in scal(m).items() if any(h in k for h in STAGE_HINTS)}]
+                    if tid is not None and str(tid) not in T:
+                        T[str(tid)] = scal(t)
+                    M[str(m["id"])] = [tid, {k: v for k, v in scal(m).items() if any(h in k for h in STAGE_HINTS)}]
             before = res[-1].get("start_date")
             if pages % 20 == 0:
                 print("page", pages, "reached", str(before)[:10], "matched", len(M), "/", len(want))
-            if not before or before[:10] < oldest:
+            if not before or before[:10] < oldest or all(str(x) in M for x in want):
                 break
     out = {"updated": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "keys": keys, "t": T, "m": M}
     json.dump(out, open("match_meta.json", "w", encoding="utf-8"), separators=(",", ":"))
+    # Slim copy for the website's grade screen: match -> tournament for the last 120 days, plus name/prize/tier.
+    c120 = (datetime.datetime.utcnow() - datetime.timedelta(days=120)).strftime("%Y-%m-%d")
+    sm, st = {}, {}
+    for mid, v in M.items():
+        if v and v[0] is not None and dates.get(int(mid), "0") >= c120:
+            sm[mid] = v[0]
+            t = T.get(str(v[0])) or {}
+            st[str(v[0])] = {"n": t.get("name"), "p": t.get("prize"), "tr": t.get("tier_rank"), "tier": t.get("tier")}
+    json.dump({"updated": out["updated"], "m": sm, "t": st}, open("tour.json", "w", encoding="utf-8"), separators=(",", ":"))
+    print("tour.json:", len(sm), "matches", len(st), "tournaments")
     print("pages", pages, "requests", U.REQ["n"], "tournaments", len(T), "matches described", len(M), "of", len(want))
     tr = {}
     for tid, info in T.items():

@@ -849,6 +849,31 @@ function pdChart(g){var rows=(g.cs||[]).filter(function(c){return c[g.stat]!=nul
  return '<div class="pd-box pd-chart"><div class="pd-ch"><span class="pd-k">Last '+rows.length+' series</span><span class="pd-leg"><i class="dash"></i>Line '+g.line+'</span><span class="pd-leg"><i class="proj"></i>Proj '+g.proj+'</span><span class="pd-note">'+note+'</span></div>'+
   '<div class="pd-plot"><div class="pd-ln" style="bottom:'+(g.line/mx*100).toFixed(1)+'%"></div>'+(g.proj!=null?'<div class="pd-pj" style="bottom:'+(g.proj/mx*100).toFixed(1)+'%"></div>':'')+bars+'</div>'+
   '<div class="pd-cf"><span>← older</span><span>'+esc(fmtd(d0))+' – '+esc(fmtd(d1))+'</span><span>latest →</span></div></div>'}
+// ---- Grade screen: "At <tournament>" (tour.json: match -> tournament, written by match_meta.py). Display only: the
+// backtest found no stable gain from using event form in the grade, but customers should see a hot/cold run at this event.
+var TOUR=null,TOURB=false;
+function tourLoad(){if(TOUR||TOURB)return;TOURB=true;getJSON('tour.json').then(function(d){TOUR=d||{m:{},t:{}};document.querySelectorAll('.tour-wait').forEach(function(el){var g=PDW[el.getAttribute('data-k')];if(g)el.outerHTML=pdTour(g)})}).catch(function(){TOUR={m:{},t:{}}})}
+var PDW={},PDWN=0;
+function tourFor(g){var st=g.start||'';if(!g.opp||!st)return null;var day=cday(st);
+ var x=GAMES.filter(function(m){return cday(m.start)===day&&((sameTeam(m.team1,g.team)&&sameTeam(m.team2,g.opp))||(sameTeam(m.team1,g.opp)&&sameTeam(m.team2,g.team)))})[0];
+ return x&&x.tournament_id!=null?{id:String(x.tournament_id),name:x.tournament||''}:null}
+function money(v){return v>=1e6?'$'+(v/1e6).toFixed(1).replace(/\.0$/,'')+'M':v>=1000?'$'+Math.round(v/1000)+'K':'$'+v}
+function pdTour(g){if(isCombo(g.player))return '';var tr=tourFor(g);if(!tr)return '';
+ if(!TOUR){var k='t'+(++PDWN);PDW[k]=g;tourLoad();return '<div class="tour-wait" data-k="'+k+'"></div>'}
+ var info=TOUR.t[tr.id]||{},name=info.n||tr.name||'this event',st=(g.start||'').slice(0,10),side=pdSide(g);
+ var cs=(g.cs||[]).filter(function(c){return c[g.stat]!=null&&String(c.date).slice(0,10)<st});
+ var here=cs.filter(function(c){return String(TOUR.m[String(c.mid)])===tr.id}),else_=cs.filter(function(c){return String(TOUR.m[String(c.mid)])!==tr.id}).slice(0,10);
+ var meta=[info.p?money(info.p)+' prize pool':'',info.tier?'Tier '+String(info.tier).toUpperCase():''].filter(Boolean).join(' · ');
+ var head='<div class="pd-k">At '+esc(name)+(meta?' <span class="muted">· '+esc(meta)+'</span>':'')+'</div>';
+ if(!here.length)return '<div class="pd-box tour">'+head+'<div class="muted">First series at this event for '+esc(g.player)+'.</div></div>';
+ var v=here.map(function(c){return c[g.stat]}),avg=mean(v),ov=v.filter(function(x){return x>g.line}).length,un=v.filter(function(x){return x<g.line}).length,usual=else_.length?mean(else_.map(function(c){return c[g.stat]})):null;
+ var st_=(g.stat==='hs'?'headshots':'kills')+(g.period==='Map 1'?' on map 1':''),rel=(avg-g.line)/g.line,hot=here.length>=2&&rel>=0.08,cold=here.length>=2&&rel<=-0.08;
+ var tag=hot?'<span class="tour-tag hot">🔥 Hot at this event</span>':cold?'<span class="tour-tag cold">❄ Cold at this event</span>':'';
+ var agree=(hot&&g.pick!=='UNDER')||(cold&&g.pick==='UNDER'),against=(hot&&g.pick==='UNDER')||(cold&&g.pick!=='UNDER');
+ var line='Averaging <b>'+avg.toFixed(1)+'</b> '+esc(st_)+' over <b>'+here.length+'</b> series here vs the <b>'+g.line+'</b> line. Over in <b>'+ov+' of '+here.length+'</b>'+(un+ov<here.length?' ('+(here.length-ov-un)+' push)':'')+'.';
+ var cmp=usual!=null?'<div class="muted">Last '+else_.length+' series at other events: '+usual.toFixed(1)+' avg ('+(avg>=usual?'+':'')+(avg-usual).toFixed(1)+' here).</div>':'';
+ var note=agree?'<div class="tour-note g">Backs the '+esc(g.pick)+'.</div>':against?'<div class="tour-note r">Goes against the '+esc(g.pick)+' pick: worth a second look.</div>':'';
+ return '<div class="pd-box tour'+(hot?' hot':cold?' cold':'')+'">'+head+tag+'<div>'+line+'</div>'+cmp+note+'</div>'}
 function pdDash(g,o){o=o||{};var combo=isCombo(g.player),p=combo?null:find(g.player,g.team),side=pdSide(g),up=g.pick!=='UNDER',start=o.start||'';
  var gc=gclass(g.grade),gcol=gc===''?'g':gc===' mid'?'a':'r',season=pdSeason(g),h=g.hits||{},h2=h.h2h||[0,0],h2x=up?h2[0]:h2[1]-h2[0];
  var winp=g.opp?eloWinp(g.team,g.opp,start):null,sp=combo?null:pdSplits(g,p),fm=combo?null:pdForm(p,g),us=pdUsual(g);
@@ -873,7 +898,7 @@ function pdDash(g,o){o=o||{};var combo=isCombo(g.player),p=combo?null:find(g.pla
   row('Season',sAvg!=null?sAvg.toFixed(1):'–',season.length?'avg · '+season.filter(function(c){return pdHit(c[g.stat],g)}).length+'/'+season.length+' '+side:'',sAvg==null?'':pdHit(sAvg,g)?'g':'r')+'</table></div>';
  var t2='';if(sp){t2='<div class="pd-box"><div class="pd-k">By match result'+(winp!=null?' · '+esc(g.team)+' '+Math.round(winp*100)+'% to win':'')+'</div><table class="pd-t">'+sp.map(function(r){return row(esc(r.k),r.n?r.hit+' of '+r.n+' '+side:'–',r.avg!=null?'avg '+r.avg.toFixed(1):'',r.n?(r.hit/r.n>0.5?'g':'r'):'')}).join('')+
   (fm&&fm.rating!=null?row('Rating (0–10), last 10',fm.rating.toFixed(2),fm.maps+' maps',''):'')+(fm&&fm.fk!=null?row('Opening kills / map',fm.fk.toFixed(1),'last 10',''):'')+(role?row('Role',esc(role),'',''):'')+'</table></div>'}
- return '<div class="pd">'+top+board+tiles+pdChart(g)+'<div class="pd-two">'+t1+t2+'</div>'+(g.opp&&!isCombo(g.player)?fold('matchup','Matchup vs '+esc(g.opp),'other players · defense',pdOpp(Object.assign({start:start},g))+pdDef(g),false):'')+(g.reasons&&g.reasons.length?'<div class="warn">⚑ '+esc(g.reasons.join('; '))+'</div>':'')+blowPropLine(g,{start:start})+'</div>'}
+ return '<div class="pd">'+top+board+tiles+pdChart(g)+pdTour(Object.assign({start:start},g))+'<div class="pd-two">'+t1+t2+'</div>'+(g.opp&&!isCombo(g.player)?fold('matchup','Matchup vs '+esc(g.opp),'other players · defense',pdOpp(Object.assign({start:start},g))+pdDef(g),false):'')+(g.reasons&&g.reasons.length?'<div class="warn">⚑ '+esc(g.reasons.join('; '))+'</div>':'')+blowPropLine(g,{start:start})+'</div>'}
 // ---- Grade screen: "Other players vs <opponent>" (opp_lines.json, written by fetch_lines.py: settled lines + results, no grades)
 // and "Defense rankings" (players.json logs). Display only: the backtest (3,936 picks) found other players' over/under vs an
 // opponent does not predict the next pick, so neither panel feeds the grade.

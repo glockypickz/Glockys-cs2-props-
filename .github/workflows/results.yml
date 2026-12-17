@@ -19,11 +19,14 @@ jobs:
           python-version: "3.12"
       - run: pip install aiohttp
       - run: python update_results.py
+      # Tournament of each new match (grade screen "At <event>" panel). Display only; never fails the job.
+      - run: python match_meta.py || true
       - name: Commit results
         run: |
           git config user.name "actions-user"
           git config user.email "actions@github.com"
           git add players.json
+          for f in match_meta.json tour.json; do [ -e "$f" ] && git add "$f"; done
           git diff --staged --quiet || git commit -m "Update results"
           git pull --rebase
           git push
