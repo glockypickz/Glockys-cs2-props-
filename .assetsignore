@@ -29,3 +29,6 @@ ask_lookup.js
 wins_api.js
 potd_auto.mjs
 potd_out
+# over the 25 MiB limit: uploaded as hist_parts/ (split_history.mjs) and stitched by the Worker
+lines_history.json
+split_history.mjs

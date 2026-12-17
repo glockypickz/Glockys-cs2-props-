@@ -12,3 +12,5 @@ node_modules/
 .wrangler/
 # Pick of the Day video output (potd_auto.mjs)
 potd_out/
+# built by split_history.mjs at deploy time
+hist_parts/

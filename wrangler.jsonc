@@ -3,6 +3,8 @@
   "name": "glockys-cs2-props",
   "main": "worker.js",
   "compatibility_date": "2025-01-01",
+  // lines_history.json is over Cloudflare's 25 MiB file limit: split it for upload (split_history.mjs).
+  "build": { "command": "node split_history.mjs" },
   "assets": {
     "directory": "./",
     "binding": "ASSETS",

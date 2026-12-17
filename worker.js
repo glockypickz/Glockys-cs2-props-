@@ -233,6 +233,37 @@ async function citoCentre(url, env, ctx) {
   return out;
 }
 
+// lines_history.json is uploaded in pieces (split_history.mjs, Cloudflare's 25 MiB file limit). Stream the
+// pieces back as the one original file, without parsing them (keeps CPU time tiny).
+async function adminHistory(url, env) {
+  const get = (p) => env.ASSETS.fetch(new Request(url.origin + "/hist_parts/" + p));
+  const mr = await get("meta.json");
+  if (!mr.ok) { // not split (older deploy): fall back to the file itself
+    const res = await env.ASSETS.fetch(new Request(url.origin + "/lines_history.json"));
+    const out = new Response(res.body, res); out.headers.set("Cache-Control", "no-store"); return out;
+  }
+  const meta = await mr.json();
+  const enc = new TextEncoder();
+  const pre = JSON.stringify(meta.head || {}).replace(/}$/, "");
+  const { readable, writable } = new TransformStream();
+  (async () => {
+    const w = writable.getWriter();
+    try {
+      await w.write(enc.encode(pre + (pre.length > 1 ? "," : "") + '"entries":['));
+      for (let i = 0; i < (meta.parts || 0); i++) {
+        const r = await get(i + ".part");
+        if (!r.ok) throw new Error("missing part " + i);
+        if (i) await w.write(enc.encode(","));
+        const rd = r.body.getReader();
+        for (;;) { const { done, value } = await rd.read(); if (done) break; await w.write(value); }
+      }
+      await w.write(enc.encode("]}"));
+      await w.close();
+    } catch (e) { await w.abort(e); }
+  })();
+  return new Response(readable, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -254,11 +285,13 @@ export default {
     if (url.pathname === "/cito-live") return citoLive(env, ctx);
     if (url.pathname.startsWith("/cito-stats/")) return citoStats(url, env, ctx);
     if (url.pathname === "/cito-centre") return citoCentre(url, env, ctx);
+    if (url.pathname.startsWith("/hist_parts/")) return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
     if (url.pathname === "/lines_history.json" || url.pathname === "/tune_report.json") {
       // Admin only: the admin key header (as before) or a logged-in admin account / admin session cookie.
       const sent = String(request.headers.get("X-Admin-Key") || "").trim();
       const ok = (sent.length > 0 && (await sha256(sent)) === KEY_HASH) || !!(await isAdmin(request, env, KEY_HASH));
       if (!ok) return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+      if (url.pathname === "/lines_history.json") return adminHistory(url, env);
       const res = await env.ASSETS.fetch(new Request(url.origin + url.pathname));
       const out = new Response(res.body, res);
       out.headers.set("Cache-Control", "no-store");
