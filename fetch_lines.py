@@ -223,7 +223,7 @@ def try_lock(gr, e, now, t0):
     _lock(gr, e, now)
 
 
-REGRADE_TAG = "tune-0.97-t0.00-0.00-m1-0.94"   # bump to regrade every not-yet-started prop once more (the grader changed); started props are never touched
+REGRADE_TAG = "tune-0.97-t0.00-0.00-m1-0.94-min3"   # bump to regrade every not-yet-started prop once more (the grader changed); started props are never touched
 # shrink-1 (was h2h-2): grader.PROJ_SHRINK added, so every saved lock whose match has not started is regraded once with it.
 
 
@@ -246,6 +246,8 @@ def _lock(gr, e, now, regrade=False):
             # start + prop name: opponent adjustment by event tier (grader.OPP_ADJ_*), single Maps 1-2 props only
             g = gr.grade(p, st, float(e["line"]), e.get("opponent") or "", e.get("team"), e.get("book"), e.get("odds"), before=before, period=e.get("period"), ev=ev, maps=maps,
                          start=e.get("start"), name=e["player"])
+        if not g and regrade and e.get("lock"):
+            e.pop("lock", None)   # e.g. now below grader.MIN_SERIES: the old letter must not stay on the board
         if g:
             o = e["lock"] if regrade else None
             e["lock"] = {"line": float(e["line"]), "proj": g["proj"], "grade": g["grade"], "pick": g["pick"],

@@ -149,7 +149,7 @@ function grade(p,st,line,opp,o){o=o||{};var cs=seriesFor(p,o.period);var v=nums(
  var before=o.before||(o.start?String(o.start).slice(0,10):'9999'),maps=o.maps||knownMaps(o.team||p.team,opp,o.start||before);
  // opponent adjustment by event tier (model.js oppAdjust): needs the match start; tier from games.json (bo3.gg tier_rank)
  var tier=o.start&&opp?GPModel.matchTier(o.team||p.team,opp,o.start,GAMES):null;
- var m=GPModel.grade(mctx(),p,st,line,opp,{team:o.team||'',book:o.book,odds:o.odds,before:before,period:o.period,ev:evr[0],maps:maps,shrink:o.shrink,start:o.start,name:o.name,tier:tier});if(!m)return null;
+ var m=GPModel.grade(mctx(),p,st,line,opp,{team:o.team||'',book:o.book,odds:o.odds,before:before,period:o.period,ev:evr[0],maps:maps,shrink:o.shrink,start:o.start,name:o.name,tier:tier});if(!m){var nb=cs.filter(function(c){return c.date<before}).length;return nb<GPModel.MIN_SERIES?{missing:p.name,thin:nb}:null}
  var yr=cs.length?cs[0].date.slice(0,4):'',last=nums(cs.filter(function(c){return c.date.slice(0,4)===yr}),st),over=last.filter(function(x){return x>line}).length; // full season (calendar year), not a short window
  var det=m.v1||{},lan=det.lan&&det.lan.used?{n:det.lan.n,src:evr[1],adr:det.lan.adrLan}:null,comp=(det.parts||[]).map(function(p){return{k:p.label+' (weight '+p.w.toFixed(2)+')',v:p.v,n:p.nLan!=null?p.nLan+' LAN of '+p.n:p.n,f:1}});
  if(opp)comp=comp.concat(h2hSeasonRows(cs,st,opp,o.before));
@@ -193,7 +193,7 @@ function normStat(s){s=String(s||'').toLowerCase();return s.indexOf('head')>-1||
 function acceptedRaw(l){if(!normStat(l.stat))return false;var per=typeof GPMap1!=='undefined'?GPMap1.periodOf(l):(l.period||'Maps 1-2');if(per!=='Maps 1-2'&&per!=='Map 1')return false;return typeof GPMap1==='undefined'||GPMap1.isPpUd(l)}
 function allLines(both){var out=[],now=NOW();
  LINES.concat(manual).forEach(function(l,i){if(typeof GPBoard!=='undefined'&&!GPBoard.isCurrentBoardLine(l,now))return;if(!acceptedRaw(l))return;var st=normStat(l.stat),per=typeof GPMap1!=='undefined'?GPMap1.periodOf(l):(l.period||'Maps 1-2');
- var combo=isCombo(l.player),p=combo?null:find(l.player,l.team);var o={player:l.player,team:l.team||(p&&p.team)||'',stat:st,line:+l.line,opp:l.opponent||'',src:l.src||'feed',idx:i,book:l.book||'',odds:l.odds,start:l.starts_at||'',period:per};var G=gradeFor(l.player,l.team,st,o.line,o.opp,{book:o.book,odds:o.odds,period:per,start:o.start});o.g=G&&!G.missing?G:null;o.miss=G&&G.missing?G.missing:'';out.push(o)});
+ var combo=isCombo(l.player),p=combo?null:find(l.player,l.team);var o={player:l.player,team:l.team||(p&&p.team)||'',stat:st,line:+l.line,opp:l.opponent||'',src:l.src||'feed',idx:i,book:l.book||'',odds:l.odds,start:l.starts_at||'',period:per};var G=gradeFor(l.player,l.team,st,o.line,o.opp,{book:o.book,odds:o.odds,period:per,start:o.start});o.g=G&&!G.missing?G:null;o.miss=G&&G.missing?G.missing:'';o.thin=G&&G.thin!=null?G.thin:null;out.push(o)});
  if(!both&&typeof GPMap1!=='undefined')out=GPMap1.linesTabLines(out,tn,function(iso){return iso?cday(iso):cday()});
  return out}
 var BK_C=null;
@@ -520,7 +520,7 @@ function viewLines(){var ls=allLines(true);
   var acts=(canG?'<button class="g ln-add" data-act="ladd" data-raw="1" data-i="'+i+'" aria-label="Add '+esc(l.player)+' to slip">+ Slip</button>':'')+(l.src==='manual'?'<button class="g ln-add" data-act="ldel" data-i="'+l.idx+'" aria-label="Remove line">✕</button>':''),bl=blowFlagLine(g||{team:l.team,opp:l.opp,start:l.start},{start:l.start,team:l.team,opp:l.opp});
   return sep+'<div class="item lnc tap'+(live?' lv':'')+'"'+tapA+' role="button" tabindex="0" title="'+(canG?'Open the full grade':'Research this player')+'"><div class="ln-top"><div class="ln-who"><b class="ln-name">'+esc(l.player)+'</b>'+evBadgeLine(l)+(live?' <span class="pill">LIVE</span>':(started?' <span class="muted">· started</span>':''))+'<div class="ln-team">'+esc(l.team)+(l.opp?' <span class="vs">vs</span> '+esc(l.opp):'')+'</div></div><div class="ln-grade">'+(g?gradePill(g)+pickChance(g):'')+'</div></div>'
    +'<div class="ln-meta"><span class="ln-line">'+l.line+'</span><span class="ln-stat">'+sname(l.stat,l.period)+(l.period==='Map 1'?' <span class="pill">Map 1</span>':'')+'</span>'+(g?'<span class="ln-proj">proj <b>'+g.proj+'</b></span>':'')+'<span class="ln-when">'+(l.book?esc(l.book)+' · ':'')+(l.start?esc(fmt(l.start)):'')+'</span>'+acts+'</div>'
-   +(g?hitBoxes(g.hits):'<div class="muted ln-na">Can\'t grade this one. '+(rp(l)?'Research the player in the Players tab':'Research needed')+'</div>')
+   +(g?hitBoxes(g.hits):'<div class="muted ln-na">'+(l.thin!=null?'Not enough data yet: '+l.thin+' earlier '+(l.thin===1?'series':'series')+' (needs 3). No grade.':'Can\'t grade this one. '+(rp(l)?'Research the player in the Players tab':'Research needed'))+'</div>')
    +(bl?'<div class="ln-foot"><div class="ln-blow">'+bl+'</div></div>':'')+'</div>'}).join('')
   +(vis.length>LPAGE*(sel.lmore||1)?'<button class="g more" data-act="lmore">Show more · '+(vis.length-LPAGE*(sel.lmore||1))+' left</button>':''):(emptyBoardHtml()||'<div class="muted">No lines for this day yet. New lines appear as the books post them.</div>'))+'</div>';
  h+='</div>';return h}

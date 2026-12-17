@@ -121,6 +121,10 @@ PROJ_SHRINK = 0.97
 # Map 1 locks: their projections ran about 0.4 high (67% of picks were Overs); x0.94 on the stored projection hit 52.4% vs 49.8%
 # before Dec 12 and 51.3% vs 38.9% Dec 12-16. Maps 1-2 props are unchanged.
 MAP1_SHRINK = 0.94
+# Minimum history (Dec 17, 2026): a player with fewer than MIN_SERIES earlier series for this period gets no grade
+# ("Not enough data yet"). Since Nov 25, players with 0-2 earlier series hit 40.5% (84 picks), and 40% of them were
+# graded B or better: one or two series give an extreme projection that reads as a huge edge. Same rule in model.js.
+MIN_SERIES = 3
 
 # Opponent adjustment (kills/HS conceded) by event tier, LIVE grade of single Maps 1-2 props only (not combos, not Map 1).
 # For each team, the kills (and HS) its opponents scored against it vs what those players usually score (their own kills
@@ -1688,6 +1692,8 @@ class Grader:
         if det is None:
             return None
         n = len([c for c in self.series(p, period) if c["date"] < before])
+        if n < MIN_SERIES:
+            return None
         reasons = self.filters(p, team, n, before, period=period)
         oa = self.opp_adjust(name or p.get("name"), team or p.get("team"), opp, st, start, period=period, tier=tier) if opp_adj else None
         if oa and oa["mult"] != 1.0:

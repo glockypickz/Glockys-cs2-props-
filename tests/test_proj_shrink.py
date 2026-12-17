@@ -1,6 +1,6 @@
 """Uniform projection shrink (grader.PROJ_SHRINK / model.js PROJ_SHRINK) on the live grade.
 Hermetic: local files only (players.json in the repo), no Cito / KashRock calls. Needs node."""
-import json, os, random, subprocess, sys, unittest, datetime
+import json, os, random, re, subprocess, sys, unittest, datetime
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, ROOT)
@@ -232,3 +232,22 @@ class Map1Shrink(unittest.TestCase):
         js = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "model.js"), encoding="utf-8").read()
         self.assertEqual(float(re.search(r"var MAP1_SHRINK=([0-9.]+)", js).group(1)), grader.MAP1_SHRINK)
         self.assertLess(grader.MAP1_SHRINK, 1.0)
+
+
+class MinSeries(unittest.TestCase):
+    """Fewer than MIN_SERIES earlier series = no grade, in grader.py and model.js alike."""
+    def test_js_matches_python(self):
+        js = open(os.path.join(ROOT, "model.js"), encoding="utf-8").read()
+        self.assertEqual(int(re.search(r"var MIN_SERIES=([0-9]+)", js).group(1)), grader.MIN_SERIES)
+        self.assertEqual(grader.MIN_SERIES, 3)
+
+    def test_thin_history_gets_no_grade(self):
+        def log(mid, d, n, k):
+            return {"date": d, "mid": mid, "n": n, "map": "Mirage", "opp": "Opp", "kills": k, "hs": k // 2, "rd": 24, "rw": 13}
+        logs = []
+        for i, d in enumerate(["2026-11-01", "2026-11-05", "2026-11-09", "2026-11-13"]):
+            logs += [log(100 + i, d, 1, 15), log(100 + i, d, 2, 16)]
+        p = {"name": "thin", "team": "Team A", "logs": logs}
+        g = grader.Grader([p], {})
+        self.assertIsNone(g.grade(p, "kills", 30.5, "Opp", "Team A", before="2026-11-06"))   # 2 earlier series
+        self.assertIsNotNone(g.grade(p, "kills", 30.5, "Opp", "Team A", before="2026-11-10"))  # 3 earlier series
