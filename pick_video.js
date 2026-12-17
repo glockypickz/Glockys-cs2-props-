@@ -157,10 +157,41 @@ function preview(cv,d,A){var c=cv.getContext('2d'),rain=Rain(),t0=performance.no
 
 function mimeType(){if(typeof MediaRecorder==='undefined')return null;var L=['video/mp4;codecs=avc1.42E01E','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
  for(var i=0;i<L.length;i++)try{if(MediaRecorder.isTypeSupported(L[i]))return L[i]}catch(e){}return null}
-function supported(){var cv=document.createElement('canvas');return !!(cv.captureStream&&mimeType())}
+function supported(){var cv=document.createElement('canvas');return smoothOK()||!!(cv.captureStream&&mimeType())}
 
-// Records the whole video in real time (DUR seconds). onProgress(0..1); onDone(err, blob, ext).
-function record(cv,d,A,onProgress,onDone,opts){opts=opts||{};var mt=mimeType();if(!cv.captureStream||!mt){onDone('This browser cannot record video. Use Chrome, Edge or Safari on a computer or phone.');return function(){}}
+// Smooth path: draw every frame at its exact time and encode it with WebCodecs, so no frame is ever
+// dropped however slow the device is (and it finishes faster than real time on a fast one).
+function smoothOK(){return typeof VideoEncoder!=='undefined'&&typeof VideoFrame!=='undefined'}
+function loadMux(cb){if(window.Mp4Muxer)return cb(null);var s=document.createElement('script');s.src='mp4mux.js';s.onload=function(){cb(window.Mp4Muxer?null:'muxer missing')};s.onerror=function(){cb('muxer failed to load')};document.head.appendChild(s)}
+function pickCodec(bps,cb){var L=['avc1.640028','avc1.4d0028','avc1.42E028'],i=0;
+ (function next(){if(i>=L.length)return cb(null);var codec=L[i++];
+  VideoEncoder.isConfigSupported({codec:codec,width:W,height:H,bitrate:bps,framerate:FPS,avc:{format:'avc'}}).then(function(r){r&&r.supported?cb(codec):next()},next)})()}
+function recordSmooth(cv,d,A,onProgress,onDone,opts,fallback){var bps=opts.bps||8000000,dead=false,enc=null;
+ loadMux(function(err){if(dead)return;if(err)return fallback();
+  pickCodec(bps,function(codec){if(dead)return;if(!codec)return fallback();
+   cv.width=W;cv.height=H;var c=cv.getContext('2d'),rain=Rain(),N=Math.round(DUR*FPS),i=0,failed=null;
+   var mux=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:W,height:H,frameRate:FPS},fastStart:'in-memory'});
+   enc=new VideoEncoder({output:function(ch,meta){if(!dead)mux.addVideoChunk(ch,meta)},error:function(e){failed=e}});
+   enc.configure({codec:codec,width:W,height:H,bitrate:bps,framerate:FPS,latencyMode:'quality',avc:{format:'avc'}});
+   function step(){if(dead)return;if(failed){dead=true;return onDone('Video encoder error: '+(failed.message||failed))}
+    var stop=performance.now()+30;
+    while(i<N&&performance.now()<stop){if(enc.encodeQueueSize>6){setTimeout(step,4);return}
+     rain.step();frame(c,d,A,rain,i/FPS); // two rain steps per 1/30 s = same speed as the 60 Hz preview
+     var vf=new VideoFrame(cv,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});enc.encode(vf,{keyFrame:i%(FPS*2)===0});vf.close();i++}
+    onProgress(i/N*.98);
+    if(i<N){setTimeout(step,0);return}
+    enc.flush().then(function(){if(dead)return;mux.finalize();try{enc.close()}catch(e){}dead=true;onProgress(1);onDone(null,new Blob([mux.target.buffer],{type:'video/mp4'}),'mp4')},
+     function(e){if(!dead){dead=true;onDone('Video encoder error: '+(e&&e.message||e))}})}
+   step()})});
+ return function(){if(dead)return;dead=true;try{enc&&enc.close()}catch(e){}}}
+
+// Records the whole video. Uses the smooth WebCodecs path when the browser has it, else records in real time.
+function record(cv,d,A,onProgress,onDone,opts){opts=opts||{};
+ if(smoothOK()&&!opts.realtime){var cancel=null,fell=false;
+  cancel=recordSmooth(cv,d,A,onProgress,onDone,opts,function(){fell=true;cancel=recordRT(cv,d,A,onProgress,onDone,opts)});
+  return function(){cancel&&cancel()}}
+ return recordRT(cv,d,A,onProgress,onDone,opts)}
+function recordRT(cv,d,A,onProgress,onDone,opts){opts=opts||{};var mt=mimeType();if(!cv.captureStream||!mt){onDone('This browser cannot record video. Use Chrome, Edge or Safari on a computer or phone.');return function(){}}
  cv.width=W;cv.height=H;var c=cv.getContext('2d'),rain=Rain(),stream=cv.captureStream(FPS),chunks=[],rec,t0=0,id=0,dead=false;
  try{rec=new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:opts.bps||8000000})}catch(e){onDone('Could not start the recorder: '+e.message);return function(){}}
  rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
