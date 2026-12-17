@@ -1,0 +1,66 @@
+"""One-off backfill (re-runnable): tournament details for every bo3.gg match already in players.json.
+
+Pages bo3.gg's finished CS2 match list newest first (the same /matches request and helper the daily update uses,
+100 per page, no game stats) back to the oldest match we hold, and keeps the matches whose id is in players.json.
+Writes match_meta.json:
+  {"updated", "keys": {...sample field names...},
+   "t": {tournament id: {name, tier, tier_rank, event_type, prize..., start/end dates when present}},
+   "m": {match id: [tournament id, {stage-like fields of the match}]}}
+Nothing else is changed. Used by tournament backtests (does a player's output change with the event's importance?)."""
+import asyncio, json, sys, datetime
+import aiohttp
+import update_data as U
+
+STAGE_HINTS = ("stage", "round", "bracket", "playoff", "group", "phase", "type", "bo_type", "tier")
+
+def scal(d):
+    return {k: v for k, v in (d or {}).items() if isinstance(v, (str, int, float, bool)) or v is None}
+
+async def main():
+    import grader
+    D = grader.load_players("players.json")
+    want, oldest = set(), "9999"
+    for p in D["players"]:
+        for l in p["logs"]:
+            if isinstance(l.get("mid"), int) and l["mid"] > 0:
+                want.add(l["mid"]); oldest = min(oldest, str(l["date"])[:10])
+    print("matches to describe:", len(want), "oldest", oldest)
+    U.SEM = asyncio.Semaphore(2)
+    T, M, keys = {}, {}, {}
+    before, pages = None, 0
+    async with aiohttp.ClientSession(headers=U.H, timeout=aiohttp.ClientTimeout(total=60)) as s:
+        while True:
+            q = {"page[offset]": 0, "page[limit]": 100, "sort": "-start_date",
+                 "filter[matches.status][in]": "finished", "filter[matches.discipline_id][eq]": 1, "with": "tournament"}
+            if before:
+                q["filter[matches.start_date][lt]"] = before
+            d = await U.get(s, "/matches", q)
+            res = d.get("results") or []
+            pages += 1
+            if not res:
+                break
+            if not keys:
+                keys = {"match": sorted(res[0].keys()), "tournament": sorted((res[0].get("tournament") or {}).keys())}
+                print("match keys:", keys["match"]); print("tournament keys:", keys["tournament"])
+                print("sample tournament:", json.dumps(scal(res[0].get("tournament")))[:800])
+            for m in res:
+                if m.get("id") in want:
+                    t = m.get("tournament") or {}
+                    tid = t.get("id")
+                    if tid is not None and tid not in T:
+                        T[tid] = scal(t)
+                    M[m["id"]] = [tid, {k: v for k, v in scal(m).items() if any(h in k for h in STAGE_HINTS)}]
+            before = res[-1].get("start_date")
+            if pages % 20 == 0:
+                print("page", pages, "reached", str(before)[:10], "matched", len(M), "/", len(want))
+            if not before or before[:10] < oldest:
+                break
+    out = {"updated": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "keys": keys, "t": T, "m": M}
+    json.dump(out, open("match_meta.json", "w", encoding="utf-8"), separators=(",", ":"))
+    print("pages", pages, "requests", U.REQ["n"], "tournaments", len(T), "matches described", len(M), "of", len(want))
+    tr = {}
+    for tid, info in T.items():
+        tr[info.get("tier_rank")] = tr.get(info.get("tier_rank"), 0) + 1
+    print("tournaments by tier_rank:", sorted(tr.items(), key=lambda x: str(x[0])))
+
+asyncio.run(main())

@@ -1,0 +1,25 @@
+name: Backfill match tournaments
+# One-off (re-runnable): saves each stored match's tournament details to match_meta.json. See match_meta.py.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install aiohttp
+      - name: Ask bo3.gg for each match's tournament
+        run: python match_meta.py
+      - name: Commit match_meta.json
+        run: |
+          git config user.name "actions-user"
+          git config user.email "actions@github.com"
+          git add match_meta.json
+          git diff --staged --quiet || git commit -m "Backfill match tournaments"
+          for i in 1 2 3 4; do git pull --rebase && git push && break; sleep $((i*5)); done
