@@ -1259,17 +1259,22 @@ document.addEventListener('change',function(e){var i=e.target.id,m={pt:'tm',pn:'
 // admin key: open the site once as  /#admin=YOURKEY  to unlock the Track record on this device ( #admin=off removes it )
 (function(){try{var m=/admin=([^&]*)/.exec(location.hash||'');if(m){var k=decodeURIComponent(m[1]);if(k==='off')localStorage.removeItem('gp_admin');else localStorage.setItem('gp_admin',k);history.replaceState(null,'',location.pathname+location.search)}}catch(e){}})();
 function adminKey(){try{return localStorage.getItem('gp_admin')||''}catch(e){return ''}}
-function getJSON(u){var o={};if((u==='lines_history.json'||u==='tune_report.json')&&adminKey())o={headers:{'X-Admin-Key':adminKey()}};return fetch(u+'?'+Date.now(),o).then(function(r){if(r.status===401&&u!=='lines_history.json'&&u!=='tune_report.json'){location.href='/login?next='+encodeURIComponent(location.pathname);throw 0}if(!r.ok)throw 0;return r.json()})}
+function getJSON(u){var o={};if((u==='lines_history.json'||u==='tune_report.json')&&adminKey())o={headers:{'X-Admin-Key':adminKey()}};o.cache='no-cache';return fetch(u,o).then(function(r){if(r.status===401&&u!=='lines_history.json'&&u!=='tune_report.json'){location.href='/login?next='+encodeURIComponent(location.pathname);throw 0}if(!r.ok)throw 0;return r.json()})}
 var FEED_V=0;function applyFeeds(g,l,h,p){FEED_V++;
  if(g){GAMES=(g.games||[]).filter(function(x){return x.start}).sort(function(a,b){return a.start<b.start?-1:1});META.games_iso=g.updated||'';META.games_at=(g.updated&&g.updated.indexOf('T')>-1)?fmt(g.updated):(g.updated||'')}
  if(l){LINES_FEED=l;LINES=l.lines||[];META.lines_at=l.observed_at?fmt(l.observed_at):(l.fetched_at?fmt(l.fetched_at):'')}
  if(h&&h.entries)HIST=h.entries;if(p&&p.entries)PREG=p.entries}
-function feeds(){return Promise.all([getJSON('games.json').catch(function(){return null}),getJSON('lines.json').catch(function(){return null}),getJSON('lines_history.json').catch(function(){return null}),HIST?Promise.resolve(null):getJSON('pregame.json').catch(function(){return null})])}
+function feeds(){return Promise.all([getJSON('games.json').catch(function(){return null}),getJSON('lines.json').catch(function(){return null}),Promise.resolve(null),HIST?Promise.resolve(null):getJSON('pregame.json').catch(function(){return null})])}
+// Admin pick history (about 25 MB): never blocks the first screen; reloaded only when the lines feed has changed
+// (the hourly lines job writes both), not every minute.
+var HIST_FOR=null,HIST_BUSY=false;
+function histLoad(){if(HIST_BUSY)return;var want=(LINES_FEED&&(LINES_FEED.observed_at||LINES_FEED.fetched_at))||'x';if(HIST_FOR===want)return;HIST_BUSY=true;
+ getJSON('lines_history.json').then(function(h){HIST_BUSY=false;HIST_FOR=want;if(h&&h.entries){HIST=h.entries;if(!document.getElementById('imgov'))render();getJSON('tune_report.json').then(function(t){TUNE=t;if(tab==='dash')render()}).catch(function(){})}}).catch(function(){HIST_BUSY=false;HIST_FOR=want})}
 function boot(){Promise.all([getJSON('players.json'),feeds(),getJSON('team_strength.json').catch(function(){return null}),getJSON('roles.json').catch(function(){return null}),getJSON('players_cito.json').catch(function(){return null})]).then(function(r){
- STRENGTH=r[2]||null;ROLES=(r[3]&&r[3].roles)||{};ROLES_N={};Object.keys(ROLES).forEach(function(k){ROLES_N[rkey(k)]=ROLES[k]});MCTX=null;r[0]=GPModel.decodePlayers(r[0])||{};DB=mergeCito(r[0].players||[],r[4]);RANK=r[0].ranks||{};META.updated=r[0].updated||'';applyFeeds(r[1][0],r[1][1],r[1][2],r[1][3]);render();oppLinesLoad();if(HIST)getJSON('tune_report.json').then(function(t){TUNE=t;if(tab==='dash')render()}).catch(function(){});
+ STRENGTH=r[2]||null;ROLES=(r[3]&&r[3].roles)||{};ROLES_N={};Object.keys(ROLES).forEach(function(k){ROLES_N[rkey(k)]=ROLES[k]});MCTX=null;r[0]=GPModel.decodePlayers(r[0])||{};DB=mergeCito(r[0].players||[],r[4]);RANK=r[0].ranks||{};META.updated=r[0].updated||'';applyFeeds(r[1][0],r[1][1],r[1][2],r[1][3]);render();oppLinesLoad();histLoad();
  }).catch(function(){$('main').innerHTML='<div class="card"><div class="warn">Could not load players.json. Open this from the hosted site.</div></div>';nav()})}
 setInterval(function(){if(document.hidden||!DB.length)return;var ae=document.activeElement;if(ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName))return;if(['games','lines','dash'].indexOf(tab)<0)return;
- feeds().then(function(r){applyFeeds(r[0],r[1],r[2],r[3]);if(!document.getElementById('imgov'))render();if(tab==='games')pollLive(true)})},60000);
+ feeds().then(function(r){applyFeeds(r[0],r[1],r[2],r[3]);if(!document.getElementById('imgov'))render();if(tab==='games')pollLive(true);histLoad()})},60000);
 setInterval(function(){pollCito()},10000);
 // ---- Ask Glocky: questions go to /ai/ask. The Worker looks up facts in our data and grades
 // lines with the same v1e math as the Grader. Gemini only phrases the reply. The chat renders
