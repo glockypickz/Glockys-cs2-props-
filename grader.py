@@ -27,7 +27,7 @@ How a prop is graded (active grader for new locks, model v1f)
   Already-started / settled props keep the letter stored on the lock. Not-yet-started locks are regraded once when
   fetch_lines.REGRADE_TAG is bumped (shrink-1 did this for PROJ_SHRINK). Track Record keeps the old stored letters.
 """
-import re, math, bisect
+import re, math, bisect, datetime
 
 # ---- model parameters. Tuned by backtest.py on the early slice only. MUST match PARAMS in model.js.
 HS_WIN = ("5", "10", "20", "szn")   # headshots-projection HS% windows
@@ -121,18 +121,49 @@ PROJ_SHRINK = 0.97
 # Map 1 locks: their projections ran about 0.4 high (67% of picks were Overs); x0.94 on the stored projection hit 52.4% vs 49.8%
 # before Dec 12 and 51.3% vs 38.9% Dec 12-16. Maps 1-2 props are unchanged.
 MAP1_SHRINK = 0.94
-# Extra cut for single-player Maps 1-2 KILLS props with a high line (Must equal HIGH_LINE_* in model.js). Chosen
-# 2026-12-17: kill lines of 31+ finished under the line 56% of the time (1,401 settled). An extra 5% cut on them helped
-# in all three periods tested (to Dec 4: 53.0% -> 55.4%; Dec 5-11: 49.4% -> 51.8%; Dec 12-17: 68.3% -> 70.8%).
+# Extra cuts for single-player Maps 1-2 props with a high line (Must equal HIGH_LINE_* / HS_HIGH_* in model.js).
+# Chosen 2026-12-17 on settled picks with every projection put on today's 3% cut, split into three periods:
+# - KILLS lines of 31+ (went under 56% of 1,401): extra 3% cut, never worse in any period
+#   (to Dec 4: 54.9 -> 56.1%; Dec 5-11: 52.4 -> 52.4%; Dec 12-17: 68.3 -> 70.0%).
+# - HEADSHOT lines of 16+ for players whose headshot share (last 120 days, 150+ kills) is under 60%: extra 5% cut
+#   (to Dec 4: 47.7 -> 50.8%; Dec 5-11: 49.5 -> 55.7%; Dec 12-17: 50.0 -> 52.7%).
 HIGH_LINE_AT = 31.0
-HIGH_LINE_SHRINK = 0.95
+HIGH_LINE_SHRINK = 0.97
+HS_HIGH_AT = 16.0
+HS_HIGH_PCT = 0.60
+HS_HIGH_SHRINK = 0.95
+HS_PCT_DAYS = 120
+HS_PCT_MIN_KILLS = 150
 
 
-def high_line_mult(stat, period, line):
+def hs_pct(p, before):
+    """Headshots / kills over the HS_PCT_DAYS before `before` (None with under HS_PCT_MIN_KILLS kills)."""
     try:
-        return HIGH_LINE_SHRINK if str(stat).lower() == "kills" and not is_map1(period) and float(line) >= HIGH_LINE_AT else 1.0
+        lo = (datetime.date.fromisoformat(str(before)[:10]) - datetime.timedelta(days=HS_PCT_DAYS)).isoformat()
+    except ValueError:
+        lo = ""
+    k = h = 0
+    for l in (p or {}).get("logs") or []:
+        d = str(l.get("date") or "")
+        if lo <= d < str(before) and l.get("kills") is not None and l.get("hs") is not None:
+            k += l["kills"]; h += l["hs"]
+    return h / k if k >= HS_PCT_MIN_KILLS else None
+
+
+def high_line_mult(stat, period, line, p=None, before="9999"):
+    try:
+        s, ln = str(stat).lower(), float(line)
     except (TypeError, ValueError):
         return 1.0
+    if is_map1(period):
+        return 1.0
+    if s == "kills" and ln >= HIGH_LINE_AT:
+        return HIGH_LINE_SHRINK
+    if s == "hs" and ln >= HS_HIGH_AT and p is not None:
+        x = hs_pct(p, before)
+        if x is not None and x < HS_HIGH_PCT:
+            return HS_HIGH_SHRINK
+    return 1.0
 # Minimum history (Dec 17, 2026): a player with fewer than MIN_SERIES earlier series for this period gets no grade
 # ("Not enough data yet"). Since Nov 25, players with 0-2 earlier series hit 40.5% (84 picks), and 40% of them were
 # graded B or better: one or two series give an extreme projection that reads as a huge edge. Same rule in model.js.
@@ -1721,7 +1752,7 @@ class Grader:
             det.setdefault("proj_unadj", det["proj"])
             det["proj"] = det["proj"] * (1 + ts * (2 * pw - 1))
         r = self._v1_result(det["proj"], float(line), st, book, odds, reasons, period=period,
-                            shrink=(PROJ_SHRINK * (MAP1_SHRINK if is_map1(period) else 1.0) * high_line_mult(st, period, line)) if shrink is None else shrink)
+                            shrink=(PROJ_SHRINK * (MAP1_SHRINK if is_map1(period) else 1.0) * high_line_mult(st, period, line, p, before)) if shrink is None else shrink)
         if not r:
             return None
         if tsd:

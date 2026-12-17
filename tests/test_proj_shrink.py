@@ -253,29 +253,48 @@ class MinSeries(unittest.TestCase):
         self.assertIsNotNone(g.grade(p, "kills", 30.5, "Opp", "Team A", before="2026-11-10"))  # 3 earlier series
 
 
+
+
 class HighLine(unittest.TestCase):
-    """Extra cut on Maps 1-2 kill lines of 31+, the same in grader.py and model.js."""
+    """Extra cuts on high lines, the same in grader.py and model.js."""
     def test_js_matches_python(self):
         js = open(os.path.join(ROOT, "model.js"), encoding="utf-8").read()
-        self.assertEqual(float(re.search(r"HIGH_LINE_AT=([0-9.]+)", js).group(1)), grader.HIGH_LINE_AT)
-        self.assertEqual(float(re.search(r"HIGH_LINE_SHRINK=([0-9.]+)", js).group(1)), grader.HIGH_LINE_SHRINK)
+        for k in ("HIGH_LINE_AT", "HIGH_LINE_SHRINK", "HS_HIGH_AT", "HS_HIGH_PCT", "HS_HIGH_SHRINK", "HS_PCT_DAYS", "HS_PCT_MIN_KILLS"):
+            self.assertEqual(float(re.search(k + r"=([0-9.]+)", js).group(1)), float(getattr(grader, k)), k)
 
-    def test_applies_only_to_high_kill_lines(self):
+    @staticmethod
+    def player(kills, hs, n=10):
+        logs = []
+        for i in range(n):
+            d = "2026-11-%02d" % (i + 1)
+            logs += [{"date": d, "mid": 300 + i, "n": 1, "map": "Mirage", "opp": "Opp", "kills": kills, "hs": hs, "rd": 24, "rw": 13},
+                     {"date": d, "mid": 300 + i, "n": 2, "map": "Nuke", "opp": "Opp", "kills": kills, "hs": hs, "rd": 24, "rw": 13}]
+        return {"name": "x", "team": "Team A", "logs": logs}
+
+    def test_kills(self):
         m = grader.high_line_mult
         self.assertEqual(m("kills", "Maps 1-2", 31.5), grader.HIGH_LINE_SHRINK)
         self.assertEqual(m("kills", None, 32.5), grader.HIGH_LINE_SHRINK)
         self.assertEqual(m("kills", "Maps 1-2", 30.5), 1.0)
-        self.assertEqual(m("hs", "Maps 1-2", 31.5), 1.0)
         self.assertEqual(m("kills", "Map 1", 31.5), 1.0)
 
+    def test_headshots_depend_on_hs_share(self):
+        m = grader.high_line_mult
+        low, high = self.player(16, 8), self.player(16, 11)   # 50% and 69% headshots, 320 kills
+        self.assertAlmostEqual(grader.hs_pct(low, "2026-11-20"), 0.5)
+        self.assertEqual(m("hs", "Maps 1-2", 16.5, low, "2026-11-20"), grader.HS_HIGH_SHRINK)
+        self.assertEqual(m("hs", "Maps 1-2", 16.5, high, "2026-11-20"), 1.0)
+        self.assertEqual(m("hs", "Maps 1-2", 15.5, low, "2026-11-20"), 1.0)
+        self.assertEqual(m("hs", "Map 1", 16.5, low, "2026-11-20"), 1.0)
+        self.assertEqual(m("hs", "Maps 1-2", 16.5, self.player(16, 8, n=3), "2026-11-20"), 1.0)  # under 150 kills
+        self.assertEqual(m("hs", "Maps 1-2", 16.5, low, "2026-11-03"), 1.0)  # only earlier logs count
+
     def test_lowers_projection(self):
-        def log(mid, d, n, k):
-            return {"date": d, "mid": mid, "n": n, "map": "Mirage", "opp": "Opp", "kills": k, "hs": k // 2, "rd": 24, "rw": 13}
-        logs = []
-        for i in range(8):
-            logs += [log(200 + i, "2026-11-%02d" % (i + 1), 1, 16), log(200 + i, "2026-11-%02d" % (i + 1), 2, 16)]
-        p = {"name": "hl", "team": "Team A", "logs": logs}
+        p = self.player(16, 8)
         g = grader.Grader([p], {})
         lo = g.grade(p, "kills", 30.5, "Opp", "Team A", before="2026-11-20")
         hi = g.grade(p, "kills", 31.5, "Opp", "Team A", before="2026-11-20")
         self.assertAlmostEqual(hi["proj"] / lo["proj"], grader.HIGH_LINE_SHRINK, delta=0.01)
+        a = g.grade(p, "hs", 15.5, "Opp", "Team A", before="2026-11-20")
+        b = g.grade(p, "hs", 16.5, "Opp", "Team A", before="2026-11-20")
+        self.assertAlmostEqual(b["proj"] / a["proj"], grader.HS_HIGH_SHRINK, delta=0.01)
