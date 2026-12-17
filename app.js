@@ -382,9 +382,9 @@ function citoView(m,flip){var s1=cNum(m.team1Score),s2=cNum(m.team2Score);if(s1=
  var v={id:m.id||m.matchId,s1:s1,s2:s2,m1:a,m2:b,map:map,round:cNum(m.currentRound),left:cNum(m.roundTimeLeft),ct1:ctIs1,at:m.latestSnapshotAt||CLIVE.at};
  if(flip)v={id:v.id,s1:v.s2,s2:v.s1,m1:v.m2,m2:v.m1,map:v.map,round:v.round,left:v.left,ct1:v.ct1==null?null:!v.ct1,at:v.at};return v}
 function pollCito(force){if(CLIVE.ok===false&&!force)return;if(tab!=='games'||(typeof document!=='undefined'&&document.hidden))return;if(typeof location!=='undefined'&&/github\.io$|^$/.test(location.hostname||''))return;
- if(!force&&NOW()-CLIVE.t<9000)return;CLIVE.t=NOW();
+ if(!force&&NOW()-CLIVE.t<4500)return;CLIVE.t=NOW();
  fetch('/cito-live').then(function(r){if(r.status===404){CLIVE.ok=false;return null}return r.ok?r.json():null}).then(function(d){if(!d)return;if(d.ok===false&&d.error==='no key'){CLIVE.ok=false;return}
-  var nx=JSON.stringify(d.matches||[]);if(nx!==JSON.stringify(CLIVE.list)){CLIVE.list=d.matches||[];CLIVE.at=d.at||'';CLIVE.ok=true;if(tab==='games'&&!document.getElementById('imgov'))render()}pollCitoStats()}).catch(function(){})}
+  var nx=JSON.stringify(d.matches||[]);CLIVE.rt=NOW();if(nx!==JSON.stringify(CLIVE.list)){CLIVE.list=d.matches||[];CLIVE.at=d.at||'';CLIVE.ok=true;if(tab==='games'&&!document.getElementById('imgov'))render()}pollCitoStats()}).catch(function(){})}
 // Live player stats for live matches that have props (or the open Match Centre): /cito-stats/<id>, 1 credit per call, shared 30 s cache.
 // Credits: asked only while map 1 or 2 is being played (series score total < 2) and only when the free live feed shows a new
 // round or map score, so one call per round per match, shared by every viewer. Finished maps come from bo3.gg.
@@ -395,10 +395,15 @@ function pollCitoStats(){GAMES.forEach(function(g){var c=isLive(g)&&citoFor(g);i
   if(!o||JSON.stringify(o.maps)!==JSON.stringify(d.maps)){CSTATS[g.id]=d;PL_C={};if(tab==='games'&&!document.getElementById('imgov'))render()}}).catch(function(){})})}
 function citoDone(st){return /finish|complet|done|ended|final/i.test(String(st||''))}
 function gCitoBlock(g){var c=citoFor(g);if(!c||(c.m1==null&&!c.map&&c.round==null))return '';
- var side=function(one){return c.ct1==null?'':'<em class="smk-side">'+((c.ct1===one)?'CT':'T')+'</em>'},tl=c.left!=null&&c.left>=0?Math.floor(c.left/60)+':'+('0'+Math.floor(c.left%60)).slice(-2):'';
- return '<div class="smk-now"><div class="smk-k">Live now'+(c.map?' · '+esc(c.map):'')+(c.round!=null?' · round '+c.round:'')+(tl?' · '+tl:'')+'</div>'+
+ var side=function(one){return c.ct1==null?'':'<em class="smk-side">'+((c.ct1===one)?'CT':'T')+'</em>'},tl=c.left!=null&&c.left>=0?'<span class="smk-tl" data-left="'+c.left+'" data-rt="'+(CLIVE.rt||NOW())+'">'+clk(c.left)+'</span>':'';
+ return '<div class="smk-now"><div class="smk-k">Live now'+(c.map?' · '+esc(c.map):'')+(c.round!=null?' · round '+c.round:'')+(tl?' · '+tl:'')+'<span class="smk-upd" data-rt="'+(CLIVE.rt||NOW())+'"></span></div>'+
   (c.m1!=null?'<div class="smk-nowsc"><span>'+esc(g.team1)+side(true)+'</span><b><em class="'+(c.m1>c.m2?'w':'')+'">'+c.m1+'</em> – <em class="'+(c.m2>c.m1?'w':'')+'">'+c.m2+'</em></b><span>'+side(false)+esc(g.team2)+'</span></div><div class="smk-bar"><i style="width:'+(c.m1+c.m2>0?Math.round(c.m1/(c.m1+c.m2)*100):50)+'%"></i></div>':'')+
-  '<div class="muted" style="font-size:11px;margin-top:4px">Live score updates about every 10 seconds; player kills after every round.</div></div>'}
+  '<div class="muted" style="font-size:11px;margin-top:4px">Live score updates every 5 seconds; player kills after every round.</div></div>'}
+// Live clock: the round timer counts down and "updated Ns ago" ticks every second between live polls (no requests, no re-render).
+function clk(s){s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)}
+setInterval(function(){if(typeof document==='undefined'||document.hidden)return;var n=NOW();
+ document.querySelectorAll('.smk-tl').forEach(function(el){var l=+el.getAttribute('data-left'),rt=+el.getAttribute('data-rt');el.textContent=clk(l-(n-rt)/1000)});
+ document.querySelectorAll('.smk-upd').forEach(function(el){var a=Math.round((n-(+el.getAttribute('data-rt')))/1000);el.textContent=a<=6?' · ● live':' · updated '+a+'s ago';el.classList.toggle('stale',a>20)})},1000);
 // ---- Match Centre extras from Cito (/cito-centre, loaded when a match is opened): map veto, half-time scores, event round + placements.
 var CCEN={};
 function centreLoad(g){var c=CCEN[g.id],lv=isLive(g);if(c&&(c.loading||NOW()-c.t<(lv?60000:600000)))return;if(typeof location!=='undefined'&&/github\.io$|^$/.test(location.hostname||''))return;
@@ -1275,7 +1280,7 @@ function boot(){Promise.all([getJSON('players.json'),feeds(),getJSON('team_stren
  }).catch(function(){$('main').innerHTML='<div class="card"><div class="warn">Could not load players.json. Open this from the hosted site.</div></div>';nav()})}
 setInterval(function(){if(document.hidden||!DB.length)return;var ae=document.activeElement;if(ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName))return;if(['games','lines','dash'].indexOf(tab)<0)return;
  feeds().then(function(r){applyFeeds(r[0],r[1],r[2],r[3]);if(!document.getElementById('imgov'))render();if(tab==='games')pollLive(true);histLoad()})},60000);
-setInterval(function(){pollCito()},10000);
+setInterval(function(){pollCito()},5000);
 // ---- Ask Glocky: questions go to /ai/ask. The Worker looks up facts in our data and grades
 // lines with the same v1e math as the Grader. Gemini only phrases the reply. The chat renders
 // the current Grader trading card (GPCards.html) when a grade comes back.

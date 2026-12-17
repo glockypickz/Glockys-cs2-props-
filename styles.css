@@ -629,3 +629,6 @@ details.fold>.fold-b>.card:first-child{margin-top:0}
 .lnc.tap:active{background:rgba(0,255,102,.1)}
 .lnc .ln-when{flex:1 1 150px;min-width:0}
 .lnc .ln-add{margin-left:0}
+.smk-upd{color:var(--green);font-weight:600}
+.smk-upd.stale{color:var(--amber)}
+.smk-tl{font-variant-numeric:tabular-nums}

@@ -60,7 +60,7 @@ async function live(url, ctx) {
 // Live scores from Cito (/cs2/live costs 0 credits): one call per CITO_LIVE_TTL seconds at most, shared by every viewer through
 // the edge cache. The key (CITO_API_KEY, a Worker secret) never reaches the browser. Only the fields the Games tab uses are passed on.
 const CITO = "https://api.citoapi.com/api/v1";
-const CITO_LIVE_TTL = 10;
+const CITO_LIVE_TTL = 5;   // free feed: at most one Cito call per 5 s, shared by every viewer
 const CITO_KEEP = ["id", "matchId", "status", "bestOf", "eventName", "team1Id", "team2Id", "team1Name", "team2Name", "team1Score", "team2Score",
   "score", "currentMapScore", "currentMap", "currentRound", "roundTimeSeconds", "roundTimeLeft", "currentScoreCt", "currentScoreT",
   "ctTeam", "tTeam", "latestSnapshotAt", "liveDataAvailable", "liveSource", "availableSubresources", "teams", "maps"];
