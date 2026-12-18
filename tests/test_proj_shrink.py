@@ -330,3 +330,27 @@ class Pace(unittest.TestCase):
         self.assertEqual(hi.pace_mult("Alpha", "Nobody", "Maps 1-2", "2026-12-20"), 1.0)
         lo = Grader(self._players(30, 25), {})
         self.assertEqual(lo.pace_mult("Alpha", "Bravo", "Maps 1-2", "2026-12-20"), 1.0)         # both teams must qualify
+
+
+class Odds(unittest.TestCase):
+    """Match-odds step (grader.ODDS_STR / odds_mult, model.js oddsMult / oddsPw)."""
+    def test_rule(self):
+        self.assertEqual(grader.odds_mult(None, "Maps 1-2"), 1.0)
+        self.assertEqual(grader.odds_mult(0.8, "Map 1"), 1.0)
+        self.assertAlmostEqual(grader.odds_mult(0.5, "Maps 1-2"), 1.0)
+        self.assertAlmostEqual(grader.odds_mult(0.75, "Maps 1-2"), 1 + grader.ODDS_STR * 0.5)
+        self.assertAlmostEqual(grader.odds_mult(0.25, "Maps 1-2"), 1 - grader.ODDS_STR * 0.5)
+
+    def test_js_same(self):
+        import subprocess
+        js = ("const M=require(process.argv[1]+'/model.js');const rows=[{n1:'Alpha Esports',n2:'Bravo',p:[0.6,0.5],dec:[1.6,2.4]}];"
+              "console.log(JSON.stringify([M.ODDS_STR,M.oddsMult(0.75,'Maps 1-2'),M.oddsMult(0.75,'Map 1'),M.oddsMult(null,'Maps 1-2'),"
+              "M.oddsPw(rows,'Alpha','Bravo','x'),M.oddsPw(rows,'Bravo','Alpha','x'),M.oddsPw(rows,'Alpha','Bravo','a + b')]))")
+        out = json.loads(subprocess.run(["node", "-e", js, ROOT], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(out[0], grader.ODDS_STR)
+        self.assertAlmostEqual(out[1], grader.odds_mult(0.75, "Maps 1-2"))
+        self.assertEqual(out[2], 1)
+        self.assertEqual(out[3], 1)
+        self.assertAlmostEqual(out[4], 0.6 / 1.1)
+        self.assertAlmostEqual(out[5], 0.5 / 1.1)
+        self.assertIsNone(out[6])

@@ -40,6 +40,7 @@ var ROLES={},ROLES_N={};function rkey(s){return String(s||'').toLowerCase().repl
 function roleFor(g){if(!g||!g.player||!g.team||isCombo(g.player))return null;var k=rkey(g.player),r=ROLES_N[k];if(r&&r.r&&r.t&&teq(r.t,g.team))return rshort(r.r);
  var best=null;if(k.length>=4)Object.keys(ROLES_N).forEach(function(n){var x=ROLES_N[n];if(n.length<4||!x.r||!x.t||!teq(x.t,g.team))return;if(k.indexOf(n)>-1||n.indexOf(k)>-1)best=best?'':x.r});return best?rshort(best):null}
 function rshort(r){return String(r).replace(/In-game leader/g,'IGL')} // same team, one name inside the other (bo3.gg '1junior' vs board 'junior'); two candidates -> none // roles.json: CS Daily Game roles, used with permission. Display only, shown only when their team matches the prop's team.
+var ODDS_CITO=null;function oddsRows(){return (ODDS_CITO||[]).concat((STRENGTH&&STRENGTH.odds)||[])} // match odds for the grade (same files as the lines job)
 var STRENGTH=null,DB=[],RANK={},GAMES=[],LINES=[],LINES_FEED=null,HIST=null,META={updated:'',lines_at:'',games_at:'',games_iso:''};
 var TABS=[['dash','⌂','Home'],['games','▦','Games'],['lines','↗','Lines'],['grader','⚡','Grader'],['slip','◎','Slip'],['wins','★','Wins'],['players','☰','Players']];
 var tab='dash',slip=[],manual=[],sel={player:'',stat:'kills',line:'',opp:''};
@@ -149,7 +150,7 @@ function grade(p,st,line,opp,o){o=o||{};var cs=seriesFor(p,o.period);var v=nums(
  var before=o.before||(o.start?String(o.start).slice(0,10):'9999'),maps=o.maps||knownMaps(o.team||p.team,opp,o.start||before);
  // opponent adjustment by event tier (model.js oppAdjust): needs the match start; tier from games.json (bo3.gg tier_rank)
  var tier=o.start&&opp?GPModel.matchTier(o.team||p.team,opp,o.start,GAMES):null;
- var m=GPModel.grade(mctx(),p,st,line,opp,{team:o.team||'',book:o.book,odds:o.odds,before:before,period:o.period,ev:evr[0],maps:maps,shrink:o.shrink,start:o.start,name:o.name,tier:tier});if(!m){var nb=cs.filter(function(c){return c.date<before}).length;return nb<GPModel.MIN_SERIES?{missing:p.name,thin:nb}:null}
+ var m=GPModel.grade(mctx(),p,st,line,opp,{team:o.team||'',book:o.book,odds:o.odds,before:before,period:o.period,ev:evr[0],maps:maps,shrink:o.shrink,start:o.start,name:o.name,tier:tier,pw:GPModel.oddsPw(oddsRows(),o.team,opp,o.name)});if(!m){var nb=cs.filter(function(c){return c.date<before}).length;return nb<GPModel.MIN_SERIES?{missing:p.name,thin:nb}:null}
  var yr=cs.length?cs[0].date.slice(0,4):'',last=nums(cs.filter(function(c){return c.date.slice(0,4)===yr}),st),over=last.filter(function(x){return x>line}).length; // full season (calendar year), not a short window
  var det=m.v1||{},lan=det.lan&&det.lan.used?{n:det.lan.n,src:evr[1],adr:det.lan.adrLan}:null,comp=(det.parts||[]).map(function(p){return{k:p.label+' (weight '+p.w.toFixed(2)+')',v:p.v,n:p.nLan!=null?p.nLan+' LAN of '+p.n:p.n,f:1}});
  if(opp)comp=comp.concat(h2hSeasonRows(cs,st,opp,o.before));
@@ -1375,7 +1376,8 @@ function feeds(){return Promise.all([getJSON('games.json').catch(function(){retu
 var HIST_FOR=null,HIST_BUSY=false;
 function histLoad(){if(HIST_BUSY)return;var want=(LINES_FEED&&(LINES_FEED.observed_at||LINES_FEED.fetched_at))||'x';if(HIST_FOR===want)return;HIST_BUSY=true;
  getJSON('lines_history.json').then(function(h){HIST_BUSY=false;HIST_FOR=want;if(h&&h.entries){HIST=h.entries;if(!document.getElementById('imgov'))render();getJSON('tune_report.json').then(function(t){TUNE=t;if(tab==='dash')render()}).catch(function(){})}}).catch(function(){HIST_BUSY=false;HIST_FOR=want})}
-function boot(){Promise.all([getJSON('players.json'),feeds(),getJSON('team_strength.json').catch(function(){return null}),getJSON('roles.json').catch(function(){return null}),getJSON('players_cito.json').catch(function(){return null})]).then(function(r){
+function boot(){Promise.all([getJSON('players.json'),feeds(),getJSON('team_strength.json').catch(function(){return null}),getJSON('roles.json').catch(function(){return null}),getJSON('players_cito.json').catch(function(){return null}),getJSON('cito_odds.json').catch(function(){return null})]).then(function(r){
+ ODDS_CITO=(r[5]&&r[5].rows)||null;
  STRENGTH=r[2]||null;ROLES=(r[3]&&r[3].roles)||{};ROLES_N={};Object.keys(ROLES).forEach(function(k){ROLES_N[rkey(k)]=ROLES[k]});MCTX=null;r[0]=GPModel.decodePlayers(r[0])||{};DB=mergeCito(r[0].players||[],r[4]);RANK=r[0].ranks||{};META.updated=r[0].updated||'';applyFeeds(r[1][0],r[1][1],r[1][2],r[1][3]);render();oppLinesLoad();histLoad();
  }).catch(function(){$('main').innerHTML='<div class="card"><div class="warn">Could not load players.json. Open this from the hosted site.</div></div>';nav()})}
 setInterval(function(){if(document.hidden||!DB.length)return;var ae=document.activeElement;if(ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName))return;if(['games','lines','dash'].indexOf(tab)<0)return;

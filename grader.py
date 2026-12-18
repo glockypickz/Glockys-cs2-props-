@@ -173,6 +173,15 @@ PACE_AT = 28.6
 PACE_BOOST = 1.05
 PACE_N = 10
 PACE_MIN_SERIES = 4
+# Match odds: proj *= 1 + ODDS_STR * (2 * pw - 1), pw = the player's team's chance to win from the saved betting odds
+# (fetch_lines.match_odds_for, vig removed). Maps 1-2 only; no odds = no change. Backtest Nov-Dec 18: +0.4 to +1.8 points in every period.
+ODDS_STR = 0.02
+
+
+def odds_mult(pw, period):
+    if pw is None or is_map1(period):
+        return 1.0
+    return 1.0 + ODDS_STR * (2.0 * float(pw) - 1.0)
 # Minimum history (Dec 17, 2026): a player with fewer than MIN_SERIES earlier series for this period gets no grade
 # ("Not enough data yet"). Since Nov 25, players with 0-2 earlier series hit 40.5% (84 picks), and 40% of them were
 # graded B or better: one or two series give an extreme projection that reads as a huge edge. Same rule in model.js.
@@ -1764,7 +1773,7 @@ class Grader:
         return out
 
     def grade(self, p, st, line, opp, team=None, book=None, odds=None, before="9999", period=None, ev=None, maps=None, shrink=None,
-              start=None, name=None, tier="auto", opp_adj=True, team_str=None):
+              start=None, name=None, tier="auto", opp_adj=True, team_str=None, mo_pw=None):
         if line is None or (isinstance(line, float) and math.isnan(line)):
             return None
         if maps is None:
@@ -1790,7 +1799,7 @@ class Grader:
             det.setdefault("proj_unadj", det["proj"])
             det["proj"] = det["proj"] * (1 + ts * (2 * pw - 1))
         r = self._v1_result(det["proj"], float(line), st, book, odds, reasons, period=period,
-                            shrink=(PROJ_SHRINK * (MAP1_SHRINK if is_map1(period) else 1.0) * high_line_mult(st, period, line, p, before) * self.pace_mult(team or p.get("team"), opp, period, before)) if shrink is None else shrink)
+                            shrink=(PROJ_SHRINK * (MAP1_SHRINK if is_map1(period) else 1.0) * high_line_mult(st, period, line, p, before) * self.pace_mult(team or p.get("team"), opp, period, before) * odds_mult(mo_pw, period)) if shrink is None else shrink)
         if not r:
             return None
         if tsd:

@@ -118,6 +118,18 @@ def _same(a, b):
     return bool(a and b and (a == b or (len(a) >= 4 and len(b) >= 4 and (a in b or b in a))))
 
 
+def odds_pw(e):
+    """This team's chance to win (vig removed) from the saved match odds, or None. Used by grader.odds_mult."""
+    if "+" in str(e.get("player") or ""):
+        return None   # combos: players can be on different teams
+    try:
+        mo = match_odds_for(e)
+        a, b = float(mo["p"][0]), float(mo["p"][1])
+        return a / (a + b) if a > 0 and b > 0 else None
+    except Exception:
+        return None
+
+
 def match_odds_for(e):
     """Match-winner odds for this line's match from team_strength.json (written by cito_update.py; a file read, no API call),
     oriented to the pick's own team: p = [this team wins, opponent wins]. None if the match has no odds saved.
@@ -223,7 +235,7 @@ def try_lock(gr, e, now, t0):
     _lock(gr, e, now)
 
 
-REGRADE_TAG = "tune-0.97-t0.00-0.00-m1-0.94-hl-0.97-hh-0.95-pc-1.05-min3"   # bump to regrade every not-yet-started prop once more (the grader changed); started props are never touched
+REGRADE_TAG = "tune-0.97-t0.00-0.00-m1-0.94-hl-0.97-hh-0.95-pc-1.05-od-0.02-min3"   # bump to regrade every not-yet-started prop once more (the grader changed); started props are never touched
 # shrink-1 (was h2h-2): grader.PROJ_SHRINK added, so every saved lock whose match has not started is regraded once with it.
 
 
@@ -245,7 +257,7 @@ def _lock(gr, e, now, regrade=False):
                 return
             # start + prop name: opponent adjustment by event tier (grader.OPP_ADJ_*), single Maps 1-2 props only
             g = gr.grade(p, st, float(e["line"]), e.get("opponent") or "", e.get("team"), e.get("book"), e.get("odds"), before=before, period=e.get("period"), ev=ev, maps=maps,
-                         start=e.get("start"), name=e["player"])
+                         start=e.get("start"), name=e["player"], mo_pw=odds_pw(e))
         if not g and regrade and e.get("lock"):
             e.pop("lock", None)   # e.g. now below grader.MIN_SERIES: the old letter must not stay on the board
         if g:

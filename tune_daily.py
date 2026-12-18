@@ -192,6 +192,9 @@ def write_tag(k, ts):
     pc = re.search(r"^PACE_BOOST = ([0-9.]+)", open("grader.py", encoding="utf-8").read(), re.M)
     if pc:
         tag += "-pc-%.2f" % float(pc.group(1))
+    od = re.search(r"^ODDS_STR = ([0-9.]+)", open("grader.py", encoding="utf-8").read(), re.M)
+    if od:
+        tag += "-od-%.2f" % float(od.group(1))
     ms = re.search(r"^MIN_SERIES = ([0-9]+)", open("grader.py", encoding="utf-8").read(), re.M)
     if ms:
         tag += "-min%d" % int(ms.group(1))
