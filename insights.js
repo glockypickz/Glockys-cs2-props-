@@ -430,7 +430,7 @@
     var game = findGame(opts.games, g.team, g.opp, opts.start, tn);
     var bo = game && game.bo != null && game.bo !== "" ? +game.bo : 3;
     var topMaps = projectedTop(opts.teamRows, g.team, g.opp, day, bo, tn);
-    var scored = [];
+    var scored = [], poolOut = null;
     topMaps.forEach(function (x) {
       var stt = playerMapStat(logs, x.map, st, period, line, day);
       if (stt.n >= 3 && stt.avg != null) scored.push({ map: x.map, pct: x.pct, p: x.p, stat: stt });
@@ -440,6 +440,7 @@
       var wavg = scored.reduce(function (s, x) { return s + x.p * x.stat.avg; }, 0) / pTw;
       var list = scored.map(function (x) { return x.map + " " + x.pct + "%"; }).join(", ");
       var poolFav = avgFavors(wavg, line, side);
+      poolOut = { wavg: wavg, maps: scored.map(function (x) { return { map: x.map, pct: x.pct, avg: x.stat.avg, n: x.stat.n, over: x.stat.over, under: x.stat.under }; }) };
       if (poolFav === true) {
         var poolLead = side === "Over" ? "He exceeds on this map pool" : "He comes in under on this map pool";
         support.push(item(poolLead + ": on the likely maps (" + list + ") his average is " + r1(wavg) + " " + sn + " on a " + scope + " scale, " + vsLine(wavg, line) + ".", false, "proj-pool"));
@@ -540,7 +541,7 @@
     return {
       side: side, line: line, period: period,
       headline: { title: title, text: head, used: true },
-      support: support, risk: risk, also: also, bait: bait
+      support: support, risk: risk, also: also, bait: bait, pool: poolOut
     };
   }
 
@@ -557,6 +558,10 @@
     var ins = (g && g._insights) || build(g, opts);
     if (!ins) return "";
     var e = (opts && opts.esc) || esc;
+    if (opts && opts.skipPool) {   // the site shows the map pool in its own box
+      var keep = function (it) { return !/^proj-(pool|map-)/.test(it.key || ""); };
+      ins = Object.assign({}, ins, { support: ins.support.filter(keep), risk: ins.risk.filter(keep), also: ins.also.filter(keep) });
+    }
     var h = '<div class="ins">';
     h += "<h2>Key insights</h2>";
     h += '<div class="ins-why"><div class="ins-why-title">' + e(ins.headline.title) + "</div><p>" + e(ins.headline.text) + "</p></div>";

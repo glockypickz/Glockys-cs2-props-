@@ -853,20 +853,21 @@ function pdChart(g){var rows=(g.cs||[]).filter(function(c){return c[g.stat]!=nul
 // ---- Grade screen: "At <tournament>" (tour.json: match -> tournament, written by match_meta.py). Display only: the
 // backtest found no stable gain from using event form in the grade, but customers should see a hot/cold run at this event.
 var TOUR=null,TOURB=false;
-function tourLoad(){if(TOUR||TOURB)return;TOURB=true;getJSON('tour.json').then(function(d){TOUR=d||{m:{},t:{}};document.querySelectorAll('.tour-wait').forEach(function(el){var g=PDW[el.getAttribute('data-k')];if(g)el.outerHTML=pdTour(g)})}).catch(function(){TOUR={m:{},t:{}}})}
+function tourLoad(){if(TOUR||TOURB)return;TOURB=true;getJSON('tour.json').then(function(d){TOUR=d||{m:{},t:{}};if(document.querySelector('.sig-card')&&!document.getElementById('imgov'))render();document.querySelectorAll('.tour-wait').forEach(function(el){var g=PDW[el.getAttribute('data-k')];if(g)el.outerHTML=pdTour(g)})}).catch(function(){TOUR={m:{},t:{}}})}
 var PDW={},PDWN=0;
 function tourFor(g){var st=g.start||'';if(!g.opp||!st)return null;var day=cday(st);
  var x=GAMES.filter(function(m){return cday(m.start)===day&&((sameTeam(m.team1,g.team)&&sameTeam(m.team2,g.opp))||(sameTeam(m.team1,g.opp)&&sameTeam(m.team2,g.team)))})[0];
  return x&&x.tournament_id!=null?{id:String(x.tournament_id),name:x.tournament||''}:null}
 function money(v){return v>=1e6?'$'+(v/1e6).toFixed(1).replace(/\.0$/,'')+'M':v>=1000?'$'+Math.round(v/1000)+'K':'$'+v}
-function pdTour(g){if(isCombo(g.player))return '';var tr=tourFor(g);if(!tr)return '';
+function pdTour(g,S){if(isCombo(g.player))return '';var tr=tourFor(g);if(!tr)return '';
  if(!TOUR){var k='t'+(++PDWN);PDW[k]=g;tourLoad();return '<div class="tour-wait" data-k="'+k+'"></div>'}
  var info=TOUR.t[tr.id]||{},name=info.n||tr.name||'this event',st=(g.start||'').slice(0,10),side=pdSide(g);
  var cs=(g.cs||[]).filter(function(c){return c[g.stat]!=null&&String(c.date).slice(0,10)<st});
  var here=cs.filter(function(c){return String(TOUR.m[String(c.mid)])===tr.id}),else_=cs.filter(function(c){return String(TOUR.m[String(c.mid)])!==tr.id}).slice(0,10);
  var meta=[info.p?money(info.p)+' prize pool':'',info.tier?'Tier '+String(info.tier).toUpperCase():''].filter(Boolean).join(' · ');
  var head='<div class="pd-k">At '+esc(name)+(meta?' <span class="muted">· '+esc(meta)+'</span>':'')+'</div>';
- if(!here.length)return '<div class="pd-box tour">'+head+'<div class="muted">First series at this event for '+esc(g.player)+'.</div></div>';
+ if(S)S.lbl='At this event';
+ if(!here.length){if(S)S.sum='First series here';return '<div class="pd-box tour">'+head+'<div class="muted">First series at this event for '+esc(g.player)+'.</div></div>'}
  var v=here.map(function(c){return c[g.stat]}),avg=mean(v),ov=v.filter(function(x){return x>g.line}).length,un=v.filter(function(x){return x<g.line}).length,usual=else_.length?mean(else_.map(function(c){return c[g.stat]})):null;
  var st_=(g.stat==='hs'?'headshots':'kills')+(g.period==='Map 1'?' on map 1':''),rel=(avg-g.line)/g.line,hot=here.length>=2&&rel>=0.08,cold=here.length>=2&&rel<=-0.08;
  var tag=hot?'<span class="tour-tag hot">🔥 Hot at this event</span>':cold?'<span class="tour-tag cold">❄ Cold at this event</span>':'';
@@ -874,10 +875,11 @@ function pdTour(g){if(isCombo(g.player))return '';var tr=tourFor(g);if(!tr)retur
  var line='Averaging <b>'+avg.toFixed(1)+'</b> '+esc(st_)+' over <b>'+here.length+'</b> series here vs the <b>'+g.line+'</b> line. Over in <b>'+ov+' of '+here.length+'</b>'+(un+ov<here.length?' ('+(here.length-ov-un)+' push)':'')+'.';
  var cmp=usual!=null?'<div class="muted">Last '+else_.length+' series at other events: '+usual.toFixed(1)+' avg ('+(avg>=usual?'+':'')+(avg-usual).toFixed(1)+' here).</div>':'';
  var note=agree?'<div class="tour-note g">Backs the '+esc(g.pick)+'.</div>':against?'<div class="tour-note r">Goes against the '+esc(g.pick)+' pick: worth a second look.</div>':'';
+ if(S){S.cls=hot?'hot':cold?'cold':'';S.sum=(hot?'🔥 Hot':cold?'❄ Cold':'Avg '+avg.toFixed(1))+' · '+ov+' of '+here.length+' over'+(agree?' · backs '+g.pick:against?' · against '+g.pick:'')}
  return '<div class="pd-box tour'+(hot?' hot':cold?' cold':'')+'">'+head+tag+'<div>'+line+'</div>'+cmp+note+'</div>'}
 // ---- Grade screen: "Form" (in form / out of form / finding form / losing form). Display only; the projection already
 // weights the last 5 and last 10 series. Compares the last 5 series with the 15 before them, and the last 3 with the 7 before.
-function pdFormBox(g,p){if(isCombo(g.player)||g.line==null)return '';var cs=(g.cs||[]).filter(function(c){return c[g.stat]!=null});if(cs.length<8)return '';
+function pdFormBox(g,p,S){if(isCombo(g.player)||g.line==null)return '';var cs=(g.cs||[]).filter(function(c){return c[g.stat]!=null});if(cs.length<8)return '';
  var v=cs.map(function(c){return +c[g.stat]}),l5=v.slice(0,5),base=v.slice(5,20),l3=v.slice(0,3),pr=v.slice(3,10);
  var a5=mean(l5),ab=mean(base),a3=mean(l3),ap=mean(pr),ov=l5.filter(function(x){return x>g.line}).length,r5=a5/ab,r3=a3/ap;
  var rt=null;if(p&&p.logs){var byMid={};p.logs.forEach(function(l){if(l.x&&l.x.player_rating!=null){(byMid[l.mid]=byMid[l.mid]||[]).push(+l.x.player_rating)}});
@@ -886,6 +888,7 @@ function pdFormBox(g,p){if(isCombo(g.player)||g.line==null)return '';var cs=(g.c
  if(r5>=1.08&&ov>=3){k='up';tag='🔥 In form';cls='hot'}else if(r5<=0.92&&ov<=2){k='down';tag='❄ Out of form';cls='cold'}
  else if(r3<=0.9){k='down';tag='📉 Losing form';cls='cold'}else if(r3>=1.1){k='up';tag='📈 Finding form';cls='hot'}else{k='';tag='Steady';cls=''}
  var nm=g.stat==='hs'?'headshots':'kills',f1=function(x){return x.toFixed(1)},pct=function(x){var d=Math.round((x-1)*100);return (d>0?'+':'')+d+'%'};
+if(S){S.lbl='Form';S.cls=cls;S.sum=tag+(k?((k==='up')===(g.pick!=='UNDER')?' · backs '+g.pick:' · against '+g.pick):'')}
  var note=k?((k==='up')===(g.pick!=='UNDER')?'<div class="tour-note g">Backs the '+esc(g.pick)+'.</div>':'<div class="tour-note r">Goes against the '+esc(g.pick)+' pick: worth a second look.</div>'):'';
  return '<div class="pd-box tour'+(cls?' '+cls:'')+'"><div class="pd-k">Form · '+esc(nm)+' <span class="muted">· Maps 1-2 series</span></div><span class="tour-tag'+(cls?' '+cls:'')+'">'+tag+'</span>'+
   '<div>Last 5: <b>'+f1(a5)+'</b> avg vs <b>'+f1(ab)+'</b> in the '+base.length+' before ('+pct(r5)+'). Over '+g.line+' in <b>'+ov+' of 5</b>.</div>'+
@@ -893,24 +896,38 @@ function pdFormBox(g,p){if(isCombo(g.player)||g.line==null)return '';var cs=(g.c
 // ---- Grade screen: "Line trend" (line_bands.json, written hourly by line_bands.py). Display only: leaning the grade on
 // these trends automatically lost in a walk-forward test, because ranges flip week to week. Customers see the trend.
 var LBAND=null,LBANDB=false,LBW={},LBWN=0;
-function lbandLoad(){if(LBAND||LBANDB)return;LBANDB=true;getJSON('line_bands.json').then(function(d){LBAND=d||{bands:{}};document.querySelectorAll('.lb-wait').forEach(function(el){var g=LBW[el.getAttribute('data-k')];if(g)el.outerHTML=pdTrend(g)})}).catch(function(){LBAND={bands:{}}})}
+function lbandLoad(){if(LBAND||LBANDB)return;LBANDB=true;getJSON('line_bands.json').then(function(d){LBAND=d||{bands:{}};if(document.querySelector('.sig-card')&&!document.getElementById('imgov'))render();document.querySelectorAll('.lb-wait').forEach(function(el){var g=LBW[el.getAttribute('data-k')];if(g)el.outerHTML=pdTrend(g)})}).catch(function(){LBAND={bands:{}}})}
 // ---- Line movement (line_moves.json from the lines job: opening line -> current line for props not started yet)
 var MOVES=null,MOVESB=false;function movesLoad(){if(MOVESB)return;MOVESB=true;getJSON('line_moves.json').then(function(d){MOVESB=false;var ch=!MOVES||!d||d.updated!==MOVES.updated;MOVES=d||{moves:{},stats:{}};if(ch&&DB.length&&!document.getElementById('imgov'))render()}).catch(function(){MOVESB=false})}
 function moveFor(book,player,stat,period){if(!MOVES||!MOVES.moves||!book||!player)return null;var st=/head|^hs$/i.test(String(stat||''))?'hs':'kills';return MOVES.moves[[book,player,st,period||'Maps 1-2'].map(function(x){return String(x||'').trim().toLowerCase()}).join('|')]||null}
 function mvTag(m){if(!m)return '';var up=+m.line>+m.open;return '<span class="ln-mv '+(up?'up':'dn')+'" title="Line moved from '+esc(m.open)+' to '+esc(m.line)+'">'+(up?'▲':'▼')+' from '+esc(m.open)+'</span>'}
-function pdMove(g){if(isCombo(g.player))return '';var bk=(sel&&sel.player===g.player&&sel.book)||g.book||'';var m=moveFor(bk,g.player,g.stat,g.period);if(!m)return '';
- var up=+m.line>+m.open,d=Math.abs(+m.line-+m.open);
+function pdMove(g,S){if(isCombo(g.player))return '';var bk=(sel&&sel.player===g.player&&sel.book)||g.book||'';var m=moveFor(bk,g.player,g.stat,g.period);if(!m)return '';
+ var up=+m.line>+m.open,d=Math.abs(+m.line-+m.open);if(S){S.lbl='Line movement';S.sum=(up?'▲ ':'▼ ')+m.open+' → '+m.line+' on '+bk}
  return '<div class="pd-box mv-box"><div class="pd-k">Line movement</div><div><span class="ln-mv '+(up?'up':'dn')+'">'+(up?'▲ Up':'▼ Down')+' '+d+'</span> <b>'+esc(m.open)+' → '+esc(m.line)+'</b> <span class="muted">on '+esc(bk)+(m.at?' · opened '+esc(fmt(m.at)):'')+'</span></div>'+(g.pick?'<div>Our grade is on the current line: <b>'+esc(g.pick)+' '+esc(m.line)+'</b>.</div>':'')+'</div>'}
-function pdTrend(g){if(isCombo(g.player)||g.period==='Map 1'||g.line==null)return '';if(!LBAND){var k='b'+(++LBWN);LBW[k]=g;lbandLoad();return '<div class="lb-wait" data-k="'+k+'"></div>'}
+function pdTrend(g,S){if(isCombo(g.player)||g.period==='Map 1'||g.line==null)return '';if(!LBAND){var k='b'+(++LBWN);LBW[k]=g;lbandLoad();return '<div class="lb-wait" data-k="'+k+'"></div>'}
  var st=g.stat==='hs'?'hs':'kills',B=(LBAND.bands||{})[st]||[],b=B.filter(function(x){return x.lo<=g.line&&g.line<x.hi})[0];if(!b||b.n21<40)return '';
  var rng=b.lo===0?(b.hi-0.5)+' and below':b.hi>=99?(b.lo+0.5)+'+':(b.lo+0.5)+'–'+(b.hi-0.5),nm=(st==='hs'?'Headshot':'Kill')+' lines '+rng;
  var u21=b.u21/b.n21,u7=b.n7?b.u7/b.n7:null,pc=function(x){return Math.round(x*100)+'%'};
  var dir=u21>=0.55&&(u7==null||u7>=0.52)?'UNDER':u21<=0.45&&(u7==null||u7<=0.48)?'OVER':'';
  var lean=function(u){return u>=0.5?pc(u)+' went under':pc(1-u)+' went over'};
  var tag=dir==='UNDER'?'<span class="tour-tag cold">📉 Under trend</span>':dir==='OVER'?'<span class="tour-tag hot">📈 Over trend</span>':'<span class="tour-tag">No clear trend</span>';
+if(S){S.lbl='Line trend';S.cls=dir==='UNDER'?'cold':dir==='OVER'?'hot':'';S.sum=(dir==='UNDER'?'📉 Under trend':dir==='OVER'?'📈 Over trend':'No clear trend')+(dir?(dir===g.pick?' · backs '+g.pick:' · against '+g.pick):'')}
  var note=dir?(dir===g.pick?'<div class="tour-note g">Backs the '+esc(g.pick)+'.</div>':'<div class="tour-note r">Goes against the '+esc(g.pick)+' pick: worth a second look.</div>'):'';
  return '<div class="pd-box tour'+(dir==='UNDER'?' cold':dir==='OVER'?' hot':'')+'"><div class="pd-k">Line trend · '+esc(nm)+' <span class="muted">· Maps 1-2</span></div>'+tag+
   '<div>Last 3 weeks: <b>'+lean(u21)+'</b> ('+b.n21+' props).'+(u7!=null&&b.n7>=20?' Last 7 days: <b>'+lean(u7)+'</b> ('+b.n7+').':'')+'</div>'+note+(st==='kills'&&g.line>=31?'<div class="muted">The grader already lowers its projection on 31+ kill lines.</div>':'')+'</div>'}
+// ---- Grade screen: one compact "Signals" card. Each row is a one-line read; tap it for the full box.
+function pdPool(g,S){if(isCombo(g.player)||!window.GPInsights)return '';var ins;try{ins=g._insights||(g._insights=GPInsights.build(g,insightOpts(g)))}catch(e){return ''}
+ var P=ins&&ins.pool;if(!P||!P.maps||!P.maps.length)return '';var side=g.pick==='UNDER'?'UNDER':'OVER',d=P.wavg-g.line,fav=side==='OVER'?d>0:d<0;
+ S.lbl='Map pool';S.cls=Math.abs(d)<0.05*g.line?'':fav?'hot':'cold';
+ S.sum=P.maps.slice(0,3).map(function(m){return esc(m.map)+' '+m.pct+'%'}).join(' · ')+' · avg '+P.wavg.toFixed(1)+' ('+(d>=0?'+':'')+d.toFixed(1)+')';
+ var rows=P.maps.map(function(m){var md=m.avg-g.line;return '<tr><td>'+esc(m.map)+'</td><td class="num">'+m.pct+'%</td><td class="num"><b>'+m.avg.toFixed(1)+'</b> <span class="'+(md>=0?'up':'dn')+'">'+(md>=0?'+':'')+md.toFixed(1)+'</span></td><td class="num">'+m.over+'/'+m.n+'</td></tr>'}).join('');
+ return '<div class="pd-box"><table class="pool-t"><tr><th>Likely map</th><th class="num">Chance</th><th class="num">His avg</th><th class="num">Over</th></tr>'+rows+'</table><div class="muted">Chances from both teams\' recent picks and bans. His average on each map, scaled to '+(g.period==='Map 1'?'one map':'two maps')+', vs the '+g.line+' line. Shown for context: the grade doesn\'t use map averages (they didn\'t help in testing).</div></div>'}
+function pdSignals(g,p,start){if(isCombo(g.player))return '';
+ var defs=[function(S){return pdMove(g,S)},function(S){return pdFormBox(g,p,S)},function(S){return pdTrend(g,S)},function(S){return pdPool(g,S)},function(S){return pdTour(Object.assign({start:start},g),S)}];
+ var rows=defs.map(function(f){var S={};var body='';try{body=f(S)}catch(e){body=''}if(!body||!S.sum||/-wait"/.test(body))return '';
+  return '<details class="sig-row'+(S.cls?' '+S.cls:'')+'"><summary><span class="sig-l">'+esc(S.lbl)+'</span><span class="sig-s">'+S.sum+'</span><i class="sig-c" aria-hidden="true">▸</i></summary><div class="sig-b">'+body+'</div></details>'}).join('');
+ if(!LBAND)lbandLoad();if(!TOUR&&tourFor(g))tourLoad();
+ return rows?'<div class="pd-box sig-card"><div class="pd-k">Signals <span class="muted">· tap a row for details</span></div>'+rows+'</div>':''}
 function pdDash(g,o){o=o||{};var combo=isCombo(g.player),p=combo?null:find(g.player,g.team),side=pdSide(g),up=g.pick!=='UNDER',start=o.start||'';
  var gc=gclass(g.grade),gcol=gc===''?'g':gc===' mid'?'a':'r',season=pdSeason(g),h=g.hits||{},h2=h.h2h||[0,0],h2x=up?h2[0]:h2[1]-h2[0];
  var winp=g.opp?eloWinp(g.team,g.opp,start):null,sp=combo?null:pdSplits(g,p),fm=combo?null:pdForm(p,g),us=pdUsual(g);
@@ -935,7 +952,7 @@ function pdDash(g,o){o=o||{};var combo=isCombo(g.player),p=combo?null:find(g.pla
   row('Season',sAvg!=null?sAvg.toFixed(1):'–',season.length?'avg · '+season.filter(function(c){return pdHit(c[g.stat],g)}).length+'/'+season.length+' '+side:'',sAvg==null?'':pdHit(sAvg,g)?'g':'r')+'</table></div>';
  var t2='';if(sp){t2='<div class="pd-box"><div class="pd-k">By match result'+(winp!=null?' · '+esc(g.team)+' '+Math.round(winp*100)+'% to win':'')+'</div><table class="pd-t">'+sp.map(function(r){return row(esc(r.k),r.n?r.hit+' of '+r.n+' '+side:'–',r.avg!=null?'avg '+r.avg.toFixed(1):'',r.n?(r.hit/r.n>0.5?'g':'r'):'')}).join('')+
   (fm&&fm.rating!=null?row('Rating (0–10), last 10',fm.rating.toFixed(2),fm.maps+' maps',''):'')+(fm&&fm.fk!=null?row('Opening kills / map',fm.fk.toFixed(1),'last 10',''):'')+(role?row('Role',esc(role),'',''):'')+'</table></div>'}
- return '<div class="pd">'+top+board+tiles+pdChart(g)+pdMove(g)+pdFormBox(g,p)+pdTrend(g)+pdTour(Object.assign({start:start},g))+'<div class="pd-two">'+t1+t2+'</div>'+(g.opp&&!isCombo(g.player)?fold('matchup','Matchup vs '+esc(g.opp),'other players · defense',pdOpp(Object.assign({start:start},g))+pdDef(g),false):'')+(g.reasons&&g.reasons.length?'<div class="warn">⚑ '+esc(g.reasons.join('; '))+'</div>':'')+blowPropLine(g,{start:start})+'</div>'}
+ return '<div class="pd">'+top+board+tiles+pdChart(g)+pdSignals(g,p,start)+fold('pdmore','More numbers','line, projection, by match result','<div class="pd-two">'+t1+t2+'</div>')+(g.opp&&!isCombo(g.player)?fold('matchup','Matchup vs '+esc(g.opp),'other players · defense',pdOpp(Object.assign({start:start},g))+pdDef(g),false):'')+(g.reasons&&g.reasons.length?'<div class="warn">⚑ '+esc(g.reasons.join('; '))+'</div>':'')+blowPropLine(g,{start:start})+'</div>'}
 // ---- Grade screen: "Other players vs <opponent>" (opp_lines.json, written by fetch_lines.py: settled lines + results, no grades)
 // and "Defense rankings" (players.json logs). Display only: the backtest (3,936 picks) found other players' over/under vs an
 // opponent does not predict the next pick, so neither panel feeds the grade.
@@ -987,7 +1004,7 @@ function pdDef(g){if(!g||!g.opp||!DB.length)return '';var D=defTable(),t=tn(g.op
 function gradeCard(g,o){o=o||{};var tab=sel.gtab||'insights';
  var head=pdDash(g,o);
  var tabs='<div class="gtabs" role="tablist">'+[['insights','Insights'],['grade','Breakdown'],['card','Card']].map(function(t){return '<button type="button" class="g'+(tab===t[0]?' on':'')+'" role="tab" aria-selected="'+(tab===t[0]?'true':'false')+'" data-act="gtab" data-tab="'+t[0]+'">'+t[1]+'</button>'}).join('')+'</div>';
- var ins=window.GPInsights?GPInsights.html(g,insightOpts(g)):'';
+ var ins=window.GPInsights?GPInsights.html(g,Object.assign(insightOpts(g),{skipPool:true})):'';
  var gradeView='<div class="stats"><div class="st"><b>'+g.over+'/'+g.of+'</b><span>Over, this season</span></div></div>'+
  (g.hits?'<h2 style="margin-top:12px">Hit rate vs '+g.line+'</h2>'+hitBoxes(g.hits)+'<div class="muted">Series ('+(g.period==='Map 1'?'Map 1':'Maps 1-2')+') that went over this exact line: the last 5 / 10 / 15 / 20, vs '+esc(g.opp||'this opponent')+' this season, and the full season. Display only: the letter comes from the edge versus the book\'s break-even, not from these hit rates. '+(GPModel.PARAMS.w_hr>0?'Blended into the chance at weight '+GPModel.PARAMS.w_hr+'.':'Shown for reference only: the backtest found it does not improve the grade, so it is not used in it.')+'</div>':'')+
  '<h2 style="margin-top:12px">Last 20 '+(g.stat==='hs'?'headshots':'kills')+' ('+(g.period==='Map 1'?'Map 1':'Maps 1-2')+')</h2>'+chart(g.cs,g.stat,g.line,20)+'<div class="muted">Oldest to newest, with the date under each bar. The grade uses every series this season ('+g.of+'); the chart shows the latest 20. Dashed line = '+g.line+'. Green = over, red = under.</div>'+

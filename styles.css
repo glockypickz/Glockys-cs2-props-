@@ -648,3 +648,22 @@ details.fold>.fold-b>.card:first-child{margin-top:0}
 .ln-mv{font:700 11px ui-monospace,Menlo,monospace;padding:1px 6px;border-radius:6px;border:1px solid currentColor;white-space:nowrap}
 .ln-mv.dn{color:#7fd4ff}.ln-mv.up{color:#ffb86b}
 .mv-box>div{margin-top:4px}
+
+/* Signals card: one line per signal, tap for details */
+.sig-card{padding:10px 12px}
+.sig-row{border-top:1px solid rgba(0,255,102,.12)}
+.sig-row:first-of-type{border-top:0}
+.sig-row>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:10px 2px;cursor:pointer}
+.sig-row>summary::-webkit-details-marker{display:none}
+.sig-l{flex:0 0 96px;font:700 11px ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#8a9)}
+.sig-s{flex:1;min-width:0;font-size:14px;line-height:1.35}
+.sig-row.hot .sig-s{color:#7dffb0}.sig-row.cold .sig-s{color:#ff9db0}
+.sig-c{font-style:normal;color:var(--muted,#8a9);transition:transform .15s}
+.sig-row[open] .sig-c{transform:rotate(90deg)}
+.sig-b{padding:0 2px 10px}
+.sig-b .pd-box{margin:0;padding:0;border:0;background:none;box-shadow:none}
+.sig-b .pd-box>.pd-k{display:none}
+.pool-t{width:100%;border-collapse:collapse;font-size:14px;margin:2px 0 6px}
+.pool-t th{font:700 10px ui-monospace,Menlo,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#8a9);text-align:left;padding:4px 0}
+.pool-t td{padding:5px 0;border-top:1px solid rgba(255,255,255,.06)}
+.pool-t .num{text-align:right}.pool-t .up{color:#7dffb0;font-size:12px}.pool-t .dn{color:#ff9db0;font-size:12px}
