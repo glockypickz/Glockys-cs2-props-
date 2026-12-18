@@ -899,11 +899,8 @@ var MOVES=null,MOVESB=false;function movesLoad(){if(MOVESB)return;MOVESB=true;ge
 function moveFor(book,player,stat,period){if(!MOVES||!MOVES.moves||!book||!player)return null;var st=/head|^hs$/i.test(String(stat||''))?'hs':'kills';return MOVES.moves[[book,player,st,period||'Maps 1-2'].map(function(x){return String(x||'').trim().toLowerCase()}).join('|')]||null}
 function mvTag(m){if(!m)return '';var up=+m.line>+m.open;return '<span class="ln-mv '+(up?'up':'dn')+'" title="Line moved from '+esc(m.open)+' to '+esc(m.line)+'">'+(up?'▲':'▼')+' from '+esc(m.open)+'</span>'}
 function pdMove(g){if(isCombo(g.player))return '';var bk=(sel&&sel.player===g.player&&sel.book)||g.book||'';var m=moveFor(bk,g.player,g.stat,g.period);if(!m)return '';
- var up=+m.line>+m.open,d=Math.abs(+m.line-+m.open),S=(MOVES.stats||{})[up?'up':'down']||{},pick=g.pick;
- var why=up?'The book raised the line, so it now expects more from '+esc(g.player)+'.':'The book lowered the line, so it now expects less from '+esc(g.player)+'.';
- var note=pick?' Our grade is on the new line: <b>'+esc(pick)+' '+esc(m.line)+'</b>.':'';
- var st=S.n>=100?'<div class="muted">Last '+(MOVES.days||30)+' days: props whose line moved '+(up?'up':'down')+' went over '+Math.round(100*S.over/S.n)+'% of the time ('+S.n+' props).</div>':'';
- return '<div class="pd-box mv-box"><div class="pd-k">Line movement</div><div><span class="ln-mv '+(up?'up':'dn')+'">'+(up?'▲ Up':'▼ Down')+' '+d+'</span> <b>'+esc(m.open)+' → '+esc(m.line)+'</b> <span class="muted">on '+esc(bk)+(m.at?' · opened '+esc(fmt(m.at)):'')+'</span></div><div>'+why+note+'</div>'+st+'</div>'}
+ var up=+m.line>+m.open,d=Math.abs(+m.line-+m.open);
+ return '<div class="pd-box mv-box"><div class="pd-k">Line movement</div><div><span class="ln-mv '+(up?'up':'dn')+'">'+(up?'▲ Up':'▼ Down')+' '+d+'</span> <b>'+esc(m.open)+' → '+esc(m.line)+'</b> <span class="muted">on '+esc(bk)+(m.at?' · opened '+esc(fmt(m.at)):'')+'</span></div>'+(g.pick?'<div>Our grade is on the current line: <b>'+esc(g.pick)+' '+esc(m.line)+'</b>.</div>':'')+'</div>'}
 function pdTrend(g){if(isCombo(g.player)||g.period==='Map 1'||g.line==null)return '';if(!LBAND){var k='b'+(++LBWN);LBW[k]=g;lbandLoad();return '<div class="lb-wait" data-k="'+k+'"></div>'}
  var st=g.stat==='hs'?'hs':'kills',B=(LBAND.bands||{})[st]||[],b=B.filter(function(x){return x.lo<=g.line&&g.line<x.hi})[0];if(!b||b.n21<40)return '';
  var rng=b.lo===0?(b.hi-0.5)+' and below':b.hi>=99?(b.lo+0.5)+'+':(b.lo+0.5)+'–'+(b.hi-0.5),nm=(st==='hs'?'Headshot':'Kill')+' lines '+rng;

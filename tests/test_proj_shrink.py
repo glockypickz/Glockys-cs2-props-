@@ -213,7 +213,7 @@ class LockPath(unittest.TestCase):
                 if v is None: sys.modules.pop(k, None)
                 else: sys.modules[k] = v
         self.addCleanup(restore)
-        for attr, val in (("HISTORY_FILE", path), ("PREGAME_FILE", os.path.join(td, "pregame.json")), ("load_grader", lambda: g)):
+        for attr, val in (("HISTORY_FILE", path), ("PREGAME_FILE", os.path.join(td, "pregame.json")), ("MOVES_FILE", os.path.join(td, "line_moves.json")), ("OPP_LINES_FILE", os.path.join(td, "opp_lines.json")), ("load_grader", lambda: g)):
             self.addCleanup(setattr, fl, attr, getattr(fl, attr)); setattr(fl, attr, val)
         fl.update_history(board, NOW.isoformat(timespec="seconds"))
         out = {e["player"]: e for e in json.load(open(path))["entries"]}
