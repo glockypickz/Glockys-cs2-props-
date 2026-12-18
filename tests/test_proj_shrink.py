@@ -298,3 +298,35 @@ class HighLine(unittest.TestCase):
         a = g.grade(p, "hs", 15.5, "Opp", "Team A", before="2026-11-20")
         b = g.grade(p, "hs", 16.5, "Opp", "Team A", before="2026-11-20")
         self.assertAlmostEqual(b["proj"] / a["proj"], grader.HS_HIGH_SHRINK, delta=0.01)
+
+
+class Pace(unittest.TestCase):
+    """High-kill matchup boost (grader.PACE_*): both teams' players average PACE_AT+ kills per Maps 1-2 series."""
+    def _players(self, ka, kb, n=6):
+        ps = []
+        for t, k in (("Alpha", ka), ("Bravo", kb)):
+            for j in range(5):
+                logs = []
+                for i in range(n):
+                    for m in (1, 2):
+                        logs.append({"mid": "%s%d" % (t, i), "n": m, "date": "2026-12-%02d" % (i + 1), "kills": k / 2, "rd": 22, "opp": "X"})
+                ps.append({"name": "%s%d" % (t, j), "team": t, "logs": logs})
+        return ps
+
+    def test_constants_match_model_js(self):
+        js = open(os.path.join(ROOT, "model.js"), encoding="utf-8").read()
+        import grader as g
+        for k in ("PACE_AT", "PACE_BOOST", "PACE_N", "PACE_MIN_SERIES"):
+            m = re.search(k + r"=([0-9.]+)", js)
+            self.assertIsNotNone(m, k)
+            self.assertEqual(float(m.group(1)), float(getattr(g, k)), k)
+
+    def test_rule(self):
+        import grader as g
+        hi = Grader(self._players(30, 29), {})
+        self.assertEqual(hi.pace_mult("Alpha", "Bravo", "Maps 1-2", "2026-12-20"), g.PACE_BOOST)
+        self.assertEqual(hi.pace_mult("Alpha", "Bravo", "Map 1", "2026-12-20"), 1.0)            # Maps 1-2 only
+        self.assertEqual(hi.pace_mult("Alpha", "Bravo", "Maps 1-2", "2026-12-03"), 1.0)         # under 4 series before
+        self.assertEqual(hi.pace_mult("Alpha", "Nobody", "Maps 1-2", "2026-12-20"), 1.0)
+        lo = Grader(self._players(30, 25), {})
+        self.assertEqual(lo.pace_mult("Alpha", "Bravo", "Maps 1-2", "2026-12-20"), 1.0)         # both teams must qualify

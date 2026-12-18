@@ -186,6 +186,9 @@ def write_tag(k, ts):
     hh = re.search(r"^HS_HIGH_SHRINK = ([0-9.]+)", open("grader.py", encoding="utf-8").read(), re.M)
     if hh:
         tag += "-hh-%.2f" % float(hh.group(1))
+    pc = re.search(r"^PACE_BOOST = ([0-9.]+)", open("grader.py", encoding="utf-8").read(), re.M)
+    if pc:
+        tag += "-pc-%.2f" % float(pc.group(1))
     ms = re.search(r"^MIN_SERIES = ([0-9]+)", open("grader.py", encoding="utf-8").read(), re.M)
     if ms:
         tag += "-min%d" % int(ms.group(1))

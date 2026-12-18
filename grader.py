@@ -164,6 +164,15 @@ def high_line_mult(stat, period, line, p=None, before="9999"):
         if x is not None and x < HS_HIGH_PCT:
             return HS_HIGH_SHRINK
     return 1.0
+# High-kill matchups (Dec 18, 2026): when BOTH teams' players average PACE_AT+ kills per Maps 1-2 series over each
+# team's last PACE_N series (PACE_MIN_SERIES+ each), Maps 1-2 kills and headshots projections are raised by PACE_BOOST.
+# Backtest (8,927 settled picks, projections on a 3% cut): both teams in the top half, x1.04-1.08 helped in all three
+# periods (x1.06: 52.5->53.2 to Dec 4, 51.5->53.6 Dec 5-11, 53.4->54.8 Dec 12+); without it the grader's Unders in
+# these games won 46%/41%/37%. Same rule in model.js (paceMult).
+PACE_AT = 28.6
+PACE_BOOST = 1.05
+PACE_N = 10
+PACE_MIN_SERIES = 4
 # Minimum history (Dec 17, 2026): a player with fewer than MIN_SERIES earlier series for this period gets no grade
 # ("Not enough data yet"). Since Nov 25, players with 0-2 earlier series hit 40.5% (84 picks), and 40% of them were
 # graded B or better: one or two series give an extreme projection that reads as a huge edge. Same rule in model.js.
@@ -1703,6 +1712,35 @@ class Grader:
                 one = tier if one is None else "many"
         return best[1] if best else (one if one != "many" else None)
 
+    def team_pace(self, team, before):
+        """Average kills per player per Maps 1-2 series over the team's last PACE_N series before `before` (a date),
+        or None with fewer than PACE_MIN_SERIES. Series count only with both maps and 4+ of the team's players."""
+        idx = getattr(self, "_pace_idx", None)
+        if idx is None:
+            agg = {}
+            for p in self.players:
+                t = tn(p.get("team"))
+                for l in p.get("logs") or []:
+                    if l.get("n") not in (1, 2) or l.get("kills") is None or not l.get("rd"):
+                        continue
+                    d = agg.setdefault(t, {}).setdefault(l["mid"], {"date": str(l.get("date") or "")[:10], "maps": set(), "k": 0, "pl": set()})
+                    d["maps"].add(l["n"]); d["k"] += l["kills"]; d["pl"].add(p["name"])
+            idx = {}
+            for t, ms in agg.items():
+                xs = sorted((d["date"], d["k"] / len(d["pl"])) for d in ms.values() if len(d["maps"]) == 2 and len(d["pl"]) >= 4)
+                idx[t] = ([x[0] for x in xs], [x[1] for x in xs])
+            self._pace_idx = idx
+        ds, vs = idx.get(tn(team), ([], []))
+        i = bisect.bisect_left(ds, str(before)[:10])
+        xs = vs[max(0, i - PACE_N):i]
+        return sum(xs) / len(xs) if len(xs) >= PACE_MIN_SERIES else None
+
+    def pace_mult(self, team, opp, period, before):
+        if is_map1(period) or not team or not opp:
+            return 1.0
+        a, b = self.team_pace(team, before), self.team_pace(opp, before)
+        return PACE_BOOST if a is not None and b is not None and a >= PACE_AT and b >= PACE_AT else 1.0
+
     def opp_adjust(self, name, team, opp, st, start, period=None, tier="auto"):
         """{"mult", "f", "w", "tier", "tag"} for a single prop. mult = 1 + w * (factor - 1); 1.0 for Map 1, no start time,
         unknown tier (w = OPP_ADJ_W_UNKNOWN), no opponent, or a player with < OPP_ADJ_MIN_MAPS maps before the match day."""
@@ -1752,7 +1790,7 @@ class Grader:
             det.setdefault("proj_unadj", det["proj"])
             det["proj"] = det["proj"] * (1 + ts * (2 * pw - 1))
         r = self._v1_result(det["proj"], float(line), st, book, odds, reasons, period=period,
-                            shrink=(PROJ_SHRINK * (MAP1_SHRINK if is_map1(period) else 1.0) * high_line_mult(st, period, line, p, before)) if shrink is None else shrink)
+                            shrink=(PROJ_SHRINK * (MAP1_SHRINK if is_map1(period) else 1.0) * high_line_mult(st, period, line, p, before) * self.pace_mult(team or p.get("team"), opp, period, before)) if shrink is None else shrink)
         if not r:
             return None
         if tsd:
