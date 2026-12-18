@@ -643,3 +643,8 @@ details.fold>.fold-b>.card:first-child{margin-top:0}
 .pr-opt{display:flex;gap:8px;align-items:center;margin:8px 0;cursor:pointer}
 .pr-opt input{accent-color:#00ff66;width:18px;height:18px}
 .pr-th{width:54px;height:72px;object-fit:cover;border-radius:8px;border:1px solid rgba(0,255,102,.35);margin-right:10px;flex:none}
+
+/* line movement (opening line -> current) */
+.ln-mv{font:700 11px ui-monospace,Menlo,monospace;padding:1px 6px;border-radius:6px;border:1px solid currentColor;white-space:nowrap}
+.ln-mv.dn{color:#7fd4ff}.ln-mv.up{color:#ffb86b}
+.mv-box>div{margin-top:4px}

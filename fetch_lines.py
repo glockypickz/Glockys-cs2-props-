@@ -420,6 +420,10 @@ def update_history(lines, now_iso):
     except Exception as ex:
         print("pregame.json not written:", ex)
     try:
+        write_moves(keep, now)
+    except Exception as ex:
+        print("line_moves.json not written:", ex)
+    try:
         write_opp_lines(keep, now)
     except Exception as ex:
         print("opp_lines.json not written:", ex)
@@ -427,6 +431,43 @@ def update_history(lines, now_iso):
 
 PREGAME_FILE = "pregame.json"
 PREGAME_DAYS = 2
+
+
+MOVES_FILE = "line_moves.json"
+MOVES_DAYS = 30
+
+
+def move_key(e):
+    st = "hs" if "head" in str(e.get("stat") or "").lower() else "kills"
+    return "|".join(str(x or "").strip().lower() for x in (e.get("book"), e.get("player"), st, e.get("period") or "Maps 1-2"))
+
+
+def write_moves(entries, now):
+    """Public, small: line movement for props that have not started (opening line -> current line, first seen), plus how
+    props whose line moved up / down / not at all finished vs the closing line over the last MOVES_DAYS days (singles).
+    Display only: the grader never reads it."""
+    if now is None:
+        return
+    lo = now - datetime.timedelta(days=MOVES_DAYS)
+    moves, stats = {}, {k: {"n": 0, "over": 0} for k in ("up", "down", "same")}
+    for e in entries:
+        t0 = parse_time(e.get("start"))
+        f, l = e.get("first_line"), e.get("line")
+        if t0 is None or f is None or l is None:
+            continue
+        if now < t0:
+            if float(f) != float(l):
+                moves[move_key(e)] = {"open": f, "line": l, "at": e.get("first_seen"), "start": e.get("start")}
+            continue
+        r = e.get("result")
+        if t0 < lo or "+" in str(e.get("player") or "") or not isinstance(r, dict) or r.get("act") is None or float(r["act"]) == float(l):
+            continue
+        k = "up" if float(l) > float(f) else "down" if float(l) < float(f) else "same"
+        stats[k]["n"] += 1
+        stats[k]["over"] += float(r["act"]) > float(l)
+    json.dump({"updated": now.isoformat(timespec="seconds"), "days": MOVES_DAYS, "moves": moves, "stats": stats},
+              open(MOVES_FILE, "w", encoding="utf-8"), separators=(",", ":"), ensure_ascii=False)
+    print(MOVES_FILE + ":", len(moves), "moved lines;", stats)
 
 
 def write_pregame(entries, now):
