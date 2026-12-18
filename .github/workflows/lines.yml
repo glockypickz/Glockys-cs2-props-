@@ -38,6 +38,11 @@ jobs:
           CITO_API_KEY: ${{ secrets.CITO_API_KEY }}
         run: python fetch_lines.py
       # Commit even if the fetch failed: fetch_lines.py marks the old file stale so the site can say so.
+      # Line-range trends for the grade screen (display only). Never fails the job.
+      - name: Line trends
+        if: ${{ always() && !cancelled() }}
+        continue-on-error: true
+        run: python line_bands.py
       - name: Cache player photos
         if: ${{ always() && !cancelled() }}
         continue-on-error: true
@@ -55,6 +60,7 @@ jobs:
             if [ -f lines_history.json ]; then git add lines_history.json; fi
             if [ -f pregame.json ]; then git add pregame.json; fi
             if [ -f opp_lines.json ]; then git add opp_lines.json; fi
+            if [ -f line_bands.json ]; then git add line_bands.json; fi
             if [ -f player_photos.json ]; then git add player_photos.json; fi
             if [ -f cito_odds.json ]; then git add cito_odds.json; fi
             if [ -f players_cito.json ]; then git add players_cito.json; fi

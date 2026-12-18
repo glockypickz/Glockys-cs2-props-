@@ -874,6 +874,20 @@ function pdTour(g){if(isCombo(g.player))return '';var tr=tourFor(g);if(!tr)retur
  var cmp=usual!=null?'<div class="muted">Last '+else_.length+' series at other events: '+usual.toFixed(1)+' avg ('+(avg>=usual?'+':'')+(avg-usual).toFixed(1)+' here).</div>':'';
  var note=agree?'<div class="tour-note g">Backs the '+esc(g.pick)+'.</div>':against?'<div class="tour-note r">Goes against the '+esc(g.pick)+' pick: worth a second look.</div>':'';
  return '<div class="pd-box tour'+(hot?' hot':cold?' cold':'')+'">'+head+tag+'<div>'+line+'</div>'+cmp+note+'</div>'}
+// ---- Grade screen: "Line trend" (line_bands.json, written hourly by line_bands.py). Display only: leaning the grade on
+// these trends automatically lost in a walk-forward test, because ranges flip week to week. Customers see the trend.
+var LBAND=null,LBANDB=false,LBW={},LBWN=0;
+function lbandLoad(){if(LBAND||LBANDB)return;LBANDB=true;getJSON('line_bands.json').then(function(d){LBAND=d||{bands:{}};document.querySelectorAll('.lb-wait').forEach(function(el){var g=LBW[el.getAttribute('data-k')];if(g)el.outerHTML=pdTrend(g)})}).catch(function(){LBAND={bands:{}}})}
+function pdTrend(g){if(isCombo(g.player)||g.period==='Map 1'||g.line==null)return '';if(!LBAND){var k='b'+(++LBWN);LBW[k]=g;lbandLoad();return '<div class="lb-wait" data-k="'+k+'"></div>'}
+ var st=g.stat==='hs'?'hs':'kills',B=(LBAND.bands||{})[st]||[],b=B.filter(function(x){return x.lo<=g.line&&g.line<x.hi})[0];if(!b||b.n21<40)return '';
+ var rng=b.lo===0?(b.hi-0.5)+' and below':b.hi>=99?(b.lo+0.5)+'+':(b.lo+0.5)+'–'+(b.hi-0.5),nm=(st==='hs'?'Headshot':'Kill')+' lines '+rng;
+ var u21=b.u21/b.n21,u7=b.n7?b.u7/b.n7:null,pc=function(x){return Math.round(x*100)+'%'};
+ var dir=u21>=0.55&&(u7==null||u7>=0.52)?'UNDER':u21<=0.45&&(u7==null||u7<=0.48)?'OVER':'';
+ var lean=function(u){return u>=0.5?pc(u)+' went under':pc(1-u)+' went over'};
+ var tag=dir==='UNDER'?'<span class="tour-tag cold">📉 Under trend</span>':dir==='OVER'?'<span class="tour-tag hot">📈 Over trend</span>':'<span class="tour-tag">No clear trend</span>';
+ var note=dir?(dir===g.pick?'<div class="tour-note g">Backs the '+esc(g.pick)+'.</div>':'<div class="tour-note r">Goes against the '+esc(g.pick)+' pick: worth a second look.</div>'):'';
+ return '<div class="pd-box tour'+(dir==='UNDER'?' cold':dir==='OVER'?' hot':'')+'"><div class="pd-k">Line trend · '+esc(nm)+' <span class="muted">· Maps 1-2</span></div>'+tag+
+  '<div>Last 3 weeks: <b>'+lean(u21)+'</b> ('+b.n21+' props).'+(u7!=null&&b.n7>=20?' Last 7 days: <b>'+lean(u7)+'</b> ('+b.n7+').':'')+'</div>'+note+(st==='kills'&&g.line>=31?'<div class="muted">The grader already lowers its projection on 31+ kill lines.</div>':'')+'</div>'}
 function pdDash(g,o){o=o||{};var combo=isCombo(g.player),p=combo?null:find(g.player,g.team),side=pdSide(g),up=g.pick!=='UNDER',start=o.start||'';
  var gc=gclass(g.grade),gcol=gc===''?'g':gc===' mid'?'a':'r',season=pdSeason(g),h=g.hits||{},h2=h.h2h||[0,0],h2x=up?h2[0]:h2[1]-h2[0];
  var winp=g.opp?eloWinp(g.team,g.opp,start):null,sp=combo?null:pdSplits(g,p),fm=combo?null:pdForm(p,g),us=pdUsual(g);
@@ -898,7 +912,7 @@ function pdDash(g,o){o=o||{};var combo=isCombo(g.player),p=combo?null:find(g.pla
   row('Season',sAvg!=null?sAvg.toFixed(1):'–',season.length?'avg · '+season.filter(function(c){return pdHit(c[g.stat],g)}).length+'/'+season.length+' '+side:'',sAvg==null?'':pdHit(sAvg,g)?'g':'r')+'</table></div>';
  var t2='';if(sp){t2='<div class="pd-box"><div class="pd-k">By match result'+(winp!=null?' · '+esc(g.team)+' '+Math.round(winp*100)+'% to win':'')+'</div><table class="pd-t">'+sp.map(function(r){return row(esc(r.k),r.n?r.hit+' of '+r.n+' '+side:'–',r.avg!=null?'avg '+r.avg.toFixed(1):'',r.n?(r.hit/r.n>0.5?'g':'r'):'')}).join('')+
   (fm&&fm.rating!=null?row('Rating (0–10), last 10',fm.rating.toFixed(2),fm.maps+' maps',''):'')+(fm&&fm.fk!=null?row('Opening kills / map',fm.fk.toFixed(1),'last 10',''):'')+(role?row('Role',esc(role),'',''):'')+'</table></div>'}
- return '<div class="pd">'+top+board+tiles+pdChart(g)+pdTour(Object.assign({start:start},g))+'<div class="pd-two">'+t1+t2+'</div>'+(g.opp&&!isCombo(g.player)?fold('matchup','Matchup vs '+esc(g.opp),'other players · defense',pdOpp(Object.assign({start:start},g))+pdDef(g),false):'')+(g.reasons&&g.reasons.length?'<div class="warn">⚑ '+esc(g.reasons.join('; '))+'</div>':'')+blowPropLine(g,{start:start})+'</div>'}
+ return '<div class="pd">'+top+board+tiles+pdChart(g)+pdTrend(g)+pdTour(Object.assign({start:start},g))+'<div class="pd-two">'+t1+t2+'</div>'+(g.opp&&!isCombo(g.player)?fold('matchup','Matchup vs '+esc(g.opp),'other players · defense',pdOpp(Object.assign({start:start},g))+pdDef(g),false):'')+(g.reasons&&g.reasons.length?'<div class="warn">⚑ '+esc(g.reasons.join('; '))+'</div>':'')+blowPropLine(g,{start:start})+'</div>'}
 // ---- Grade screen: "Other players vs <opponent>" (opp_lines.json, written by fetch_lines.py: settled lines + results, no grades)
 // and "Defense rankings" (players.json logs). Display only: the backtest (3,936 picks) found other players' over/under vs an
 // opponent does not predict the next pick, so neither panel feeds the grade.
