@@ -842,14 +842,19 @@ function pdSplits(g,p){if(!p)return null;var R=pdResults(p),m1=g.period==='Map 1
 function pdForm(p,g){if(!p)return null;var mids={},ord=[];(g.cs||[]).slice(0,10).forEach(function(c){mids[c.mid]=1});var r=[],fk=[];(p.logs||[]).forEach(function(l){if(!mids[l.mid]||!l.x)return;if(l.x.player_rating!=null)r.push(+l.x.player_rating);if(l.x.first_kills!=null)fk.push(+l.x.first_kills)});
  return{rating:r.length>=3?mean(r):null,fk:fk.length>=3?mean(fk):null,maps:Math.max(r.length,fk.length)}}
 function pdTile(k,v,sub,cls){return '<div class="pd-tile"><div class="pd-k">'+k+'</div><div class="pd-v'+(cls?' '+cls:'')+'">'+v+(sub?'<small>'+sub+'</small>':'')+'</div></div>'}
+function tAbbr(n){var x=String(n||'').replace(/\b(esports?|team|gaming|club|academy)\b/ig,'').replace(/[^\w\s.\-]/g,'').trim();if(!x)x=String(n||'?');if(x.length<=5)return x;var w=x.split(/[\s.\-]+/).filter(Boolean);return w.length>1?w.map(function(y){return y[0]}).join('').slice(0,4).toUpperCase():x.slice(0,4)}
+function pdBarCap(g,c){var d=new Date(String(c.date).slice(0,10)+'T12:00:00Z'),ds=isNaN(d)?'':new Intl.DateTimeFormat('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}).format(d),v=c[g.stat];
+ return '<b>'+esc(ds)+'</b> vs <b>'+esc(c.opp||'?')+'</b>: '+v+' '+(g.stat==='hs'?'headshots':'kills')+' · '+(v>g.line?'<span class="o">over</span>':v<g.line?'<span class="u">under</span>':'push')+' '+g.line}
 function pdChart(g){var rows=(g.cs||[]).filter(function(c){return c[g.stat]!=null}).slice(0,10).reverse();if(!rows.length)return '';
  var vals=rows.map(function(c){return c[g.stat]}),mx=Math.max.apply(null,vals.concat([g.line,g.proj||0]))*1.18,avg=mean(vals),us=pdUsual(g);
- var bars=rows.map(function(c){var v=c[g.stat],cl=v>g.line?'o':v<g.line?'u':'p';return '<div class="pd-bc" title="'+esc(c.date)+' vs '+esc(c.opp||'')+'"><b class="'+cl+'">'+v+'</b><i class="'+cl+'" style="height:'+(v/mx*100).toFixed(1)+'%"></i></div>'}).join('');
+ var bars=rows.map(function(c){var v=c[g.stat],cl=v>g.line?'o':v<g.line?'u':'p';return '<div class="pd-bc" data-act="pdbar" data-cap="'+esc(pdBarCap(g,c))+'" title="'+esc(c.date)+' vs '+esc(c.opp||'')+'"><b class="'+cl+'">'+v+'</b><i class="'+cl+'" style="height:'+(v/mx*100).toFixed(1)+'%"></i></div>'}).join('');
  var note='Last '+rows.length+' avg <b>'+avg.toFixed(1)+'</b>'+(us?' · line '+(g.line<us.v?'down':g.line>us.v?'up':'same as')+' '+(g.line===us.v?'usual ':'from usual ')+us.v:'');
  var d0=rows[0].date,d1=rows[rows.length-1].date,fmtd=function(s){var d=new Date(String(s).slice(0,10)+'T12:00:00Z');return isNaN(d)?'':new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'}).format(d)};
  return '<div class="pd-box pd-chart"><div class="pd-ch"><span class="pd-k">Last '+rows.length+' series</span><span class="pd-leg"><i class="dash"></i>Line '+g.line+'</span><span class="pd-leg"><i class="proj"></i>Proj '+g.proj+'</span><span class="pd-note">'+note+'</span></div>'+
   '<div class="pd-plot"><div class="pd-ln" style="bottom:'+(g.line/mx*100).toFixed(1)+'%"></div>'+(g.proj!=null?'<div class="pd-pj" style="bottom:'+(g.proj/mx*100).toFixed(1)+'%"></div>':'')+bars+'</div>'+
-  '<div class="pd-cf"><span>← older</span><span>'+esc(fmtd(d0))+' – '+esc(fmtd(d1))+'</span><span>latest →</span></div></div>'}
+  '<div class="pd-xl">'+rows.map(function(c){var d=String(c.date).slice(5,10).split('-');return '<div class="pd-xc" data-act="pdbar" data-cap="'+esc(pdBarCap(g,c))+'"><span class="d">'+(d.length===2?(+d[0])+'/'+(+d[1]):'')+'</span><span class="t">'+esc(tAbbr(c.opp))+'</span></div>'}).join('')+'</div>'+
+  '<div class="pd-cap">'+pdBarCap(g,rows[rows.length-1])+'</div>'+
+  '<div class="pd-cf"><span>← older</span><span>'+esc(fmtd(d0))+' – '+esc(fmtd(d1))+' · tap a bar</span><span>latest →</span></div></div>'}
 // ---- Grade screen: "At <tournament>" (tour.json: match -> tournament, written by match_meta.py). Display only: the
 // backtest found no stable gain from using event form in the grade, but customers should see a hot/cold run at this event.
 var TOUR=null,TOURB=false;
@@ -1349,6 +1354,7 @@ document.addEventListener('click',function(e){var b=e.target.closest('[data-act]
  else if(a==='gshare'){var g3=curGrade();if(g3)(window.GPCards?GPCards.img:function(g,f){img({g:g},f)})(g3,function(c){share(c,'glocky-card.png')})}
  else if(a==='madd'){var n=$('mp').value.trim(),l=parseFloat($('ml').value);if(!n||isNaN(l)){toast('Enter a player and a line');return}var p2=find(n);manual.push({player:p2?p2.name:n,team:p2?p2.team:'',stat:$('ms').value,line:l,opponent:$('mo').value,period:'Maps 1-2',src:'manual'});save('gp_manual',manual);render();toast('Line saved')}
  else if(a==='ldel'){manual.splice(i-LINES.length,1);save('gp_manual',manual);render();toast('Line removed')}
+ else if(a==='pdbar'){var ch=b.closest('.pd-chart');if(ch){var cp=ch.querySelector('.pd-cap');if(cp)cp.innerHTML=b.getAttribute('data-cap')||'';ch.querySelectorAll('.pd-bc,.pd-xc').forEach(function(x){x.classList.toggle('sel',x.getAttribute('data-cap')===b.getAttribute('data-cap'))})}}
  else if(a==='lg'){var l2=allLines(b.dataset.raw==='1')[i];sel={player:l2.player,stat:l2.stat,line:String(l2.line),opp:l2.opp,team:l2.team,book:l2.book||'PrizePicks',odds:l2.odds,oddsLine:String(+l2.line),period:l2.period||'Maps 1-2',start:l2.start||'',gtab:'insights'};go('grader');toast('Loaded '+l2.player)}
  else if(a==='ladd'){var l3=allLines(b.dataset.raw==='1')[i];if(!l3.g){toast('Can\'t grade this one. Research the player in the Players tab');return}addSlip(l3.g);render()}
  else if(a==='auto'){var r=buildSlip(+b.dataset.n,b.dataset.m||'bal');if(!r.out.length){toast('No graded lines yet. Add lines first');return}slip=r.out;save('gp_slip',slip);render();toast(r.msg)}

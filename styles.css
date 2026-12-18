@@ -667,3 +667,13 @@ details.fold>.fold-b>.card:first-child{margin-top:0}
 .pool-t th{font:700 10px ui-monospace,Menlo,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#8a9);text-align:left;padding:4px 0}
 .pool-t td{padding:5px 0;border-top:1px solid rgba(255,255,255,.06)}
 .pool-t .num{text-align:right}.pool-t .up{color:#7dffb0;font-size:12px}.pool-t .dn{color:#ff9db0;font-size:12px}
+
+/* Last 10 series chart: date + opponent under each bar, tap for the full match */
+.pd-xl{display:flex;gap:6px;margin-top:6px}
+.pd-xc{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;cursor:pointer;line-height:1.15}
+.pd-xc .d{font:600 10px ui-monospace,Menlo,monospace;color:var(--muted)}
+.pd-xc .t{font:700 10px ui-monospace,Menlo,monospace;color:#cfe;white-space:nowrap;overflow:hidden;text-overflow:clip;max-width:100%}
+.pd-xc.sel .t,.pd-xc.sel .d{color:var(--green)}
+.pd-bc{cursor:pointer}.pd-bc.sel i{outline:2px solid #fff;outline-offset:1px}
+.pd-cap{margin-top:8px;font-size:13px;min-height:18px}.pd-cap .o{color:var(--green)}.pd-cap .u{color:var(--red)}
+@media(max-width:500px){.pd-xl{gap:3px}.pd-xc .d,.pd-xc .t{font-size:9px}}
