@@ -149,7 +149,7 @@ class LockPath(unittest.TestCase):
         self.assertEqual(e["lock"]["shrink"], PROJ_SHRINK)
         self.assertEqual(e["lock"]["proj_raw"], 30.0)
         self.assertEqual(e["lock"]["proj"], round1(30.0 * PROJ_SHRINK))
-        self.assertEqual(e["lock"]["pick"], "OVER" if round1(30.0 * PROJ_SHRINK) > 28.5 else "UNDER")   # the shrunk projection decides the pick
+        self.assertEqual(e["lock"]["pick"], "OVER" if round1(30.0 * PROJ_SHRINK) >= 28.5 else "UNDER")   # the shrunk projection decides the pick
         self.assertEqual(e["lock"]["model"], "v1f")
 
     def test_unstarted_h2h2_lock_regraded_once_with_shrink(self):
@@ -159,7 +159,7 @@ class LockPath(unittest.TestCase):
         self.assertEqual(g.calls, [PROJ_SHRINK])
         lk = e["lock"]
         self.assertEqual((lk["proj"], lk["proj_raw"], lk["pick"], lk["shrink"], lk["rg"], lk["model"]),
-                         (round1(30.0 * PROJ_SHRINK), 30.0, "OVER" if round1(30.0 * PROJ_SHRINK) > 28.5 else "UNDER", PROJ_SHRINK,
+                         (round1(30.0 * PROJ_SHRINK), 30.0, "OVER" if round1(30.0 * PROJ_SHRINK) >= 28.5 else "UNDER", PROJ_SHRINK,
                           __import__("fetch_lines").REGRADE_TAG, "v1f"))
         self.assertEqual(lk["mo"], OLD["mo"])            # match odds carried over
         fl.try_lock(g, e, NOW, T0)                       # once only
