@@ -28,7 +28,13 @@ jobs:
           for attempt in 1 2 3 4; do
             git pull --rebase && git push && exit 0
             git rebase --abort 2>/dev/null
+            # Another job (usually the daily update) saved players.json first: redo the update on its copy instead.
             sleep $((attempt * 5))
+            git fetch -q origin main && git reset -q --hard origin/main
+            python update_results.py || exit 1
+            git add players.json
+            git diff --staged --quiet && exit 0
+            git commit -q -m "Update results"
           done
           exit 1
       # Tournament of each new match (grade screen "At <event>" panel). Runs after the data is pushed, on a fresh
