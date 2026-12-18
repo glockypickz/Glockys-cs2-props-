@@ -22,7 +22,7 @@ var KHS_WIN=["5","10","15","szn"];  // kills-projection HS% factor windows (no L
 var BOOK_BE={"prizepicks":0.577,"underdog":0.53},DEFAULT_BE=0.577,VERSION='v1f';
 // Uniform projection shrink for the live grade (grade / gradeCombo). Same value and rule as PROJ_SHRINK in grader.py
 // (see the comment there; tests/test_proj_shrink.py checks parity). 1.0 = off. Not a VERSION bump.
-var PROJ_SHRINK=0.95;
+var PROJ_SHRINK=0.97;
 var MAP1_SHRINK=0.94,HIGH_LINE_AT=31,HIGH_LINE_SHRINK=0.97,HS_HIGH_AT=16,HS_HIGH_PCT=0.60,HS_HIGH_SHRINK=0.95,HS_PCT_DAYS=120,HS_PCT_MIN_KILLS=150; // high-line cuts: same as grader.py
 function hsPct(p,before){before=String(before||'9999');var t=Date.parse(before.slice(0,10)+'T00:00:00Z'),lo=isNaN(t)?'':new Date(t-HS_PCT_DAYS*864e5).toISOString().slice(0,10),k=0,h=0;
  ((p&&p.logs)||[]).forEach(function(l){var d=String(l.date||'');if(d>=lo&&d<before&&l.kills!=null&&l.hs!=null){k+=l.kills;h+=l.hs}});return k>=HS_PCT_MIN_KILLS?h/k:null}

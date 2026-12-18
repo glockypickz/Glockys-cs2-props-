@@ -26,6 +26,9 @@ HOLD, TS_STEP, TS_MARGIN, TS_MIN_HOLD, TS_MAX = 4, 0.03, 0.01, 150, 0.15
 TSG = [round(0.03 * i, 2) for i in range(int(round(TS_MAX / 0.03)) + 1)]
 TS_SRC = {"grader.py": r'^(TEAM_STR = )(\{[^}]*\})', "model.js": r'^(var TEAM_STR=)(\{[^}]*\})(;)'}
 KS = [round(LO + 0.01 * i, 2) for i in range(int(round((HI - LO) / 0.01)) + 1)]
+# Owner hold (Dec 18, 2026): the projection cut stays where it is until the owner says otherwise. The check still runs,
+# reports the best cut and tunes team strength; only the cut is held. Set to False to let the rule move it again.
+CUT_HOLD = True
 CT = datetime.timezone(datetime.timedelta(hours=-6))   # Central, fixed UTC-6 (same as the site's Track Record)
 SRC = {"grader.py": r"^(PROJ_SHRINK = )([0-9.]+)", "model.js": r"^(var PROJ_SHRINK=)([0-9.]+)(;)"}
 
@@ -326,6 +329,9 @@ def main(argv):
     rows = settled(hist, grader.MODEL_VERSION)
     cur = current_shrink()
     dec = decide(rows, today, cur)
+    if CUT_HOLD and "--set" not in argv and dec["changed"]:   # owner hold: report what the rule wants, change nothing
+        dec.update(to=cur, changed=False, why="Held at %d%% by the owner (Dec 18, 2026). The rule would have moved to %d%%: %s" % (
+            round(100 * (1 - cur)), round(100 * (1 - dec["to"])), dec["why"]))
     if "--set" in argv:   # owner-approved value: skip the step limit once (the rule still reports what it would do)
         v = round(float(argv[argv.index("--set") + 1]), 2)
         assert LO <= v <= HI, v
