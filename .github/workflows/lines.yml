@@ -1,7 +1,7 @@
 name: Update CS2 lines
 on:
   schedule:
-    - cron: "7 * * * *"
+    - cron: "7 */2 * * *"   # every 2 hours (owner, Dec 19)
   workflow_dispatch:
 permissions:
   contents: write
