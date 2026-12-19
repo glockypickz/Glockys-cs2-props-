@@ -281,7 +281,7 @@ async function cronJobs(event, env) {
   const d = new Date(event.scheduledTime), m = d.getUTCMinutes(), h = d.getUTCHours();
   const jobs = [];
   if (event.cron === "*/10 * * * *") jobs.push("games.yml");
-  if (event.cron === "*/10 * * * *" && m === 10) jobs.push("lines.yml");                 // hourly, :10
+  if (event.cron === "*/10 * * * *" && (m === 10 || m === 40)) jobs.push("lines.yml");   // every 30 minutes, :10 and :40
   if (event.cron === "*/10 * * * *" && m === 30 && h % 5 === 0) jobs.push("results.yml"); // every 5 hours
   await Promise.all(jobs.map((w) => dispatch(env, w).catch((e) => console.log("dispatch", w, e.message))));
 }
