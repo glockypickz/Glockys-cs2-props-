@@ -271,7 +271,7 @@ H2H_EXTRA_LIVE = True   # live v1 blend also sees the older meetings in h2h.json
 
 ALIASES = {"4Z": "EP.-4Z", "Ag1l": "agl", "koala": "koaLx", "EmiliaQAQ": "Emilia-3-", "abizz": "abz"}
 # Book / bo3.gg team-name variants (keys and values are tn() keys). Same table in model.js.
-TEAM_ALIASES = {"betm33": "33", "wraithpcific": "pcific", "lowcortisolbr": "lowcortisol", "lifesagame": "lag", "dendelecs": "dendele", "honved": "honvd", "1win": "1w", "betclicapogee": "betclic", "nicetry": "nt", "coinstepunited": "coinstep", "fcfamalico": "famalico", "rebels": "rbls"}
+TEAM_ALIASES = {"betm33": "33", "wraithpcific": "pcific", "lowcortisolbr": "lowcortisol", "lifesagame": "lag", "dendelecs": "dendele", "honved": "honvd", "1win": "1w", "betclicapogee": "innercircle", "nicetry": "nt", "coinstepunited": "coinstep", "fcfamalico": "famalico", "rebels": "rbls"}
 
 PERIOD_12 = "Maps 1-2"
 PERIOD_MAP1 = "Map 1"
@@ -1507,7 +1507,7 @@ class Grader:
             used += 1
         if den <= 0 or used <= 0:
             return None, 0, 0
-        return num / den, int(round(nsum / used)), used
+        return num / den, int(math.floor(nsum / used + 0.5)), used  # half up, same as Math.round in model.js
 
     def map_blend(self, p, st, opp, before="9999", period=None, maps=None):
         """Target average the v1 projection shrinks toward, plus the source (known maps or veto weights)."""
