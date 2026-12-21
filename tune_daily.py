@@ -186,6 +186,9 @@ def write_tag(k, ts):
     hl = re.search(r"^HIGH_LINE_SHRINK = ([0-9.]+)", open("grader.py", encoding="utf-8").read(), re.M)
     if hl:
         tag += "-hl-%.2f" % float(hl.group(1))
+    kl = re.search(r"^KILLS_LOW_LIFT = ([0-9.]+)", open("grader.py", encoding="utf-8").read(), re.M)
+    if kl:
+        tag += "-kl-%.2f" % float(kl.group(1))
     hh = re.search(r"^HS_HIGH_SHRINK = ([0-9.]+)", open("grader.py", encoding="utf-8").read(), re.M)
     if hh:
         tag += "-hh-%.2f" % float(hh.group(1))

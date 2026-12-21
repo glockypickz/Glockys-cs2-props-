@@ -96,9 +96,10 @@ class LiveGrade(unittest.TestCase):
             if not r:
                 continue
             n += 1
-            self.assertEqual(r["shrink"], PROJ_SHRINK)
+            k = PROJ_SHRINK * grader.KILLS_LOW_LIFT   # a 30.5 kill line is under HIGH_LINE_AT
+            self.assertAlmostEqual(r["shrink"], k, places=9)
             self.assertEqual(r["proj_raw"], r1["proj"])
-            self.assertAlmostEqual(r["proj"], r1["proj"] * PROJ_SHRINK, delta=0.11)
+            self.assertAlmostEqual(r["proj"], r1["proj"] * k, delta=0.11)
             self.assertEqual(r1["shrink"], 1.0)
         self.assertGreater(n, 5)
 
@@ -259,7 +260,7 @@ class HighLine(unittest.TestCase):
     """Extra cuts on high lines, the same in grader.py and model.js."""
     def test_js_matches_python(self):
         js = open(os.path.join(ROOT, "model.js"), encoding="utf-8").read()
-        for k in ("HIGH_LINE_AT", "HIGH_LINE_SHRINK", "HS_HIGH_AT", "HS_HIGH_PCT", "HS_HIGH_SHRINK", "HS_PCT_DAYS", "HS_PCT_MIN_KILLS"):
+        for k in ("HIGH_LINE_AT", "HIGH_LINE_SHRINK", "KILLS_LOW_LIFT", "HS_HIGH_AT", "HS_HIGH_PCT", "HS_HIGH_SHRINK", "HS_PCT_DAYS", "HS_PCT_MIN_KILLS"):
             self.assertEqual(float(re.search(k + r"=([0-9.]+)", js).group(1)), float(getattr(grader, k)), k)
 
     @staticmethod
@@ -275,7 +276,7 @@ class HighLine(unittest.TestCase):
         m = grader.high_line_mult
         self.assertEqual(m("kills", "Maps 1-2", 31.5), grader.HIGH_LINE_SHRINK)
         self.assertEqual(m("kills", None, 32.5), grader.HIGH_LINE_SHRINK)
-        self.assertEqual(m("kills", "Maps 1-2", 30.5), 1.0)
+        self.assertEqual(m("kills", "Maps 1-2", 30.5), grader.KILLS_LOW_LIFT)
         self.assertEqual(m("kills", "Map 1", 31.5), 1.0)
 
     def test_headshots_depend_on_hs_share(self):
@@ -294,7 +295,7 @@ class HighLine(unittest.TestCase):
         g = grader.Grader([p], {})
         lo = g.grade(p, "kills", 30.5, "Opp", "Team A", before="2026-11-20")
         hi = g.grade(p, "kills", 31.5, "Opp", "Team A", before="2026-11-20")
-        self.assertAlmostEqual(hi["proj"] / lo["proj"], grader.HIGH_LINE_SHRINK, delta=0.01)
+        self.assertAlmostEqual(hi["proj"] / lo["proj"], grader.HIGH_LINE_SHRINK / grader.KILLS_LOW_LIFT, delta=0.01)
         a = g.grade(p, "hs", 15.5, "Opp", "Team A", before="2026-11-20")
         b = g.grade(p, "hs", 16.5, "Opp", "Team A", before="2026-11-20")
         self.assertAlmostEqual(b["proj"] / a["proj"], grader.HS_HIGH_SHRINK, delta=0.01)

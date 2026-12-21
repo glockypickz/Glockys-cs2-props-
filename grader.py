@@ -129,6 +129,10 @@ MAP1_SHRINK = 0.94
 #   (to Dec 4: 47.7 -> 50.8%; Dec 5-11: 49.5 -> 55.7%; Dec 12-17: 50.0 -> 52.7%).
 HIGH_LINE_AT = 31.0
 HIGH_LINE_SHRINK = 0.97
+# Kill lines under HIGH_LINE_AT (Maps 1-2), Dec 21, 2026: a lighter overall cut, 2% instead of PROJ_SHRINK's 3%
+# (lift 1.01 on top of it). Backtest on settled picks graded on today's rules, every week better: Dec 2-8 52.5 -> 52.8%,
+# Dec 9-15 53.6 -> 53.7%, Dec 16-21 49.3 -> 50.1% (kill lines under 31 alone: 50.9 -> 51.6, 51.9 -> 52.0, 47.6 -> 49.4).
+KILLS_LOW_LIFT = 1.01
 HS_HIGH_AT = 16.0
 HS_HIGH_PCT = 0.60
 HS_HIGH_SHRINK = 0.95
@@ -159,6 +163,8 @@ def high_line_mult(stat, period, line, p=None, before="9999"):
         return 1.0
     if s == "kills" and ln >= HIGH_LINE_AT:
         return HIGH_LINE_SHRINK
+    if s == "kills":
+        return KILLS_LOW_LIFT
     if s == "hs" and ln >= HS_HIGH_AT and p is not None:
         x = hs_pct(p, before)
         if x is not None and x < HS_HIGH_PCT:
