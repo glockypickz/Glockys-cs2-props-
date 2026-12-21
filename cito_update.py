@@ -304,8 +304,8 @@ def formats_index(c):
     return {"source": "cito", "matches": rows}
 
 
-def settle_candidates(now):
-    """Locked lines that bo3.gg has not settled: started 24h+ ago and inside the free plan's history window."""
+def settle_candidates(now, min_age_h=24, max_age_h=None):
+    """Locked lines that bo3.gg has not settled: started min_age_h+ ago (24 in the daily job) and inside the free plan's history window."""
     try:
         from grader import Grader
         from settle import find_result
@@ -326,7 +326,7 @@ def settle_candidates(now):
         except Exception:
             continue
         age = (now - t0).total_seconds() / 3600
-        if age < 24 or age > 24 * (HISTORY_DAYS - 2):
+        if age < min_age_h or age > (max_age_h if max_age_h is not None else 24 * (HISTORY_DAYS - 2)):
             continue
         found, why = find_result(gr, e)
         if found:
@@ -335,13 +335,18 @@ def settle_candidates(now):
     return sorted(out.items(), key=lambda kv: kv[0][2], reverse=True)
 
 
-def settle_backup(c, now, idx):
+def settle_backup(c, now, idx, min_age_h=24, max_calls=None, max_age_h=None):
     have = {(tn(m["t1"]), tn(m["t2"]), m["date"]) for m in idx["matches"]}
     spent0 = c.calls
-    for (a, b, day), e in settle_candidates(now):
-        if c.calls - spent0 >= SETTLE_MAX or not c.can_call():
+    cap = SETTLE_MAX if max_calls is None else max_calls
+    tried = set()
+    for (a, b, day), e in settle_candidates(now, min_age_h, max_age_h):
+        if c.calls - spent0 >= cap or not c.can_call():
             break
         d = datetime.date.fromisoformat(day)
+        if (frozenset((a, b)), day) in tried:   # the same match listed from the other team's side
+            continue
+        tried.add((frozenset((a, b)), day))
         if any({x[0], x[1]} == {a, b} and abs((datetime.date.fromisoformat(x[2]) - d).days) <= 1 for x in have if x[2]):
             continue
         lst = data(c.recent((d - datetime.timedelta(days=1)).isoformat(), (d + datetime.timedelta(days=1)).isoformat())) or []

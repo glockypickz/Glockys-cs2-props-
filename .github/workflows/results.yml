@@ -37,6 +37,26 @@ jobs:
             git commit -q -m "Update results"
           done
           exit 1
+      # Cito backup for picks bo3.gg can't settle (players it doesn't track): 2h after the match, at most 4 Cito calls per run.
+      # Writes cito_cache only; the lines job settles from it. Never fails the job.
+      - name: Cito settle backup
+        if: ${{ always() && !cancelled() }}
+        continue-on-error: true
+        env:
+          CITO_API_KEY: ${{ secrets.CITO_API_KEY }}
+          CITO_DAILY_MAX: "24"
+        run: |
+          git config user.name "actions-user"
+          git config user.email "actions@github.com"
+          git fetch -q origin main && git reset -q --hard origin/main
+          python cito_settle.py || exit 0
+          git add cito_cache
+          git diff --staged --quiet && exit 0
+          git commit -q -m "Cito settle backup"
+          for attempt in 1 2 3 4; do
+            git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0
+            git rebase --abort 2>/dev/null; sleep $((attempt * 5))
+          done
       # Tournament of each new match (grade screen "At <event>" panel). Runs after the data is pushed, on a fresh
       # copy of main each try, so it can never conflict with another job. Display only; never fails the job.
       - name: Tournament lookup
