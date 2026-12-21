@@ -1,5 +1,5 @@
 """Empty KashRock board clears lines.json; errors keep the old file and mark it stale.
-Does not rewrite lines_history.json on empty or failed pulls.
+Does not rewrite lines_history.json on failed pulls. An empty board keeps every saved entry (it still settles finished ones).
 """
 import json, os, sys, tempfile, unittest, datetime, shutil
 
@@ -63,9 +63,15 @@ class FetchLinesTests(unittest.TestCase):
         self.hist_before = open(self.history, encoding="utf-8").read()
         self._key = fl.KEY
         fl.KEY = "test-key"
+        self._files = {n: getattr(fl, n) for n in ("HISTORY_FILE", "PREGAME_FILE", "MOVES_FILE", "OPP_LINES_FILE")}
+        for n in self._files:   # never write the repo's own data files
+            setattr(fl, n, os.path.join(self.td, os.path.basename(self._files[n])))
+        fl.HISTORY_FILE = self.history
 
     def tearDown(self):
         fl.KEY = self._key
+        for n, v in self._files.items():
+            setattr(fl, n, v)
 
     def history_untouched(self):
         self.assertEqual(open(self.history, encoding="utf-8").read(), self.hist_before)
@@ -89,7 +95,10 @@ class FetchLinesTests(unittest.TestCase):
         self.assertEqual(data["fetched_by_job_at"], "2026-11-24T08:30:00+00:00")
         self.assertEqual(data["observed_at"], "2026-11-24T08:18:00+00:00")
         self.assertEqual(data["source"], "kashrock")
-        self.history_untouched()
+        # the saved entries are kept (finished ones may get a result), nothing new is added
+        after = json.load(open(self.history, encoding="utf-8"))["entries"]
+        self.assertEqual([(e["player"], e["start"], e.get("lock")) for e in after],
+                         [(e["player"], e["start"], e.get("lock")) for e in hist()["entries"]])
 
     def test_unavailable_markets_are_an_empty_board(self):
         def fake(path, params):

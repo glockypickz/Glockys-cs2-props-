@@ -353,7 +353,9 @@ def update_history(lines, now_iso):
         old = []
     now = parse_time(now_iso)
     gr = load_grader()
-    try:   # fresh Cito match-winner odds (Pro), before the locks so they get saved with them
+    try:   # fresh Cito match-winner odds (Pro), before the locks so they get saved with them; none needed for an empty board
+        if not lines:
+            raise RuntimeError("no lines on the board")
         import cito_odds
         global _MO
         cito_odds.refresh(now)
@@ -705,7 +707,12 @@ def main(lines_path=LINES_FILE, history=True, fetch_fn=None, now=None):
     if not kept:
         write_board([], fetched=fetched, now=now, path=lines_path, empty=True)
         print("No CS2 lines up right now. Wrote empty lines.json")
-        return  # exit 0; do not touch lines_history.json
+        if history:   # still settle finished picks: no props on the board must not stop results coming in
+            try:
+                update_history([], iso_utc(now))
+            except Exception as e:
+                print("history update failed (lines.json is fine):", e)
+        return
     write_board(kept, fetched=fetched, now=now, path=lines_path, empty=False)
     print("wrote lines.json:", len(kept), "lines")
     if not history:
