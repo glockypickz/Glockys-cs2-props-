@@ -57,3 +57,9 @@ test("the page still works when the photo list cannot be read", async () => {
   const r = await handleTennis(req("do=player&id=atp_1"), env, HASH, get, NOW, async () => { throw new Error("no"); });
   assert.equal(r.status, 200); assert.equal((await r.json()).pic, null);
 });
+test("winner picks: only through the admin route, started matches drop off, missing file is fine", async () => {
+  const P = (h) => ({ id: "x" + h, start: new Date(NOW + h * 36e5).toISOString(), p: 0.6, p1: { id: "atp_1", name: "A" }, p2: { id: "atp_2", name: "B" } });
+  const go = async (picks) => (await handleTennis(req("do=home"), env, HASH, async () => ({}), NOW, async () => ({}), picks)).json();
+  assert.deepEqual((await go(async () => ({ picks: [P(-9), P(3)], recent: [], record: {} }))).winners.picks.map((p) => p.id), ["x3"]);
+  assert.equal((await go(async () => { throw new Error("no"); })).winners, undefined);
+});

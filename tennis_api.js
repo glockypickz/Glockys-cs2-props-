@@ -62,14 +62,17 @@ async function h2h(get, a, b) {
     surfaces: ["hard", "clay", "grass"].filter((k) => B[k] && B[k].total).map((k) => ({ s: k, a: B[k].player1_wins, b: B[k].player2_wins })),
     matches: (d.matches || []).slice(0, 10).map((m) => ({ date: String(m.date || "").slice(0, 10), event: m.tournament_name || "", surface: m.surface || "", winner: m.winner_name || "", score: (m.score_orientation && m.score_orientation.score_winner) || m.score || "" })) };
 }
-export async function handleTennis(request, env, keyHash, get, now = Date.now(), photos = async () => ({})) {
+export async function handleTennis(request, env, keyHash, get, now = Date.now(), photos = async () => ({}), picks = async () => null) {
   if (!(await isAdmin(request, env, keyHash))) return json({ error: "admin only" }, 403);
   if (request.method !== "GET") return json({ error: "method not allowed" }, 405);
   if (!env.CITO_API_KEY) return json({ error: "the Cito key is not set up" }, 503);
   const u = new URL(request.url).searchParams, what = u.get("do");
   try {
     const all = await photos().catch(() => ({})), pic = (o, age) => { if (o && o.name) o.pic = photoOf(all, o.name, age, now); return o; };
-    if (what === "home") { const h = await home(get); h.atp.forEach((x) => pic(x)); h.wta.forEach((x) => pic(x)); h.props.forEach((x) => { x.pic = photoOf(all, x.player); }); return json(h); }
+    if (what === "home") { const h = await home(get); h.atp.forEach((x) => pic(x)); h.wta.forEach((x) => pic(x)); h.props.forEach((x) => { x.pic = photoOf(all, x.player); });
+      const k = await picks().catch(() => null);
+      if (k) { for (const p of [...(k.picks || []), ...(k.recent || [])]) { pic(p.p1); pic(p.p2); } k.picks = (k.picks || []).filter((p) => Date.parse(p.start) > now - 6 * 36e5).slice(0, 60); h.winners = k; }
+      return json(h); }
     if (what === "search") {
       const s = String(u.get("q") || "").trim().slice(0, 40);
       if (s.length < 2) return json({ players: [] });

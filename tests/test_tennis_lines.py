@@ -87,4 +87,4 @@ def test_separate_from_cs2():
     for f in ("lines.json", "lines_history", "players.json", "grader"):
         assert f not in code
     wf = open(ROOT + "/.github/workflows/tennis-lines.yml", encoding="utf-8").read()
-    assert "group: tennis-lines" in wf and re.findall(r"git add (\S+);", wf) == ["tennis_data"]
+    assert "group: tennis-lines" in wf and re.findall(r"git add (\S+);", wf) == ["tennis_data", "tennis_picks.json"]

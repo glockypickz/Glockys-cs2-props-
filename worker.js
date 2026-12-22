@@ -309,7 +309,9 @@ export default {
     if (url.pathname.startsWith("/push/")) return handlePush(request, env, url, KEY_HASH);
     if (url.pathname.startsWith("/support/")) return handleSupport(request, env, url, KEY_HASH, ctx);
     if (isAskPath(url.pathname)) return handleAsk(request, env, url, KEY_HASH);
-    if (url.pathname === "/admin/tennis") return handleTennis(request, env, KEY_HASH, (p, ttl) => citoGet(env, ctx, p, ttl), Date.now(), () => tennisPhotos(env, url));
+    if (url.pathname === "/admin/tennis") return handleTennis(request, env, KEY_HASH, (p, ttl) => citoGet(env, ctx, p, ttl), Date.now(), () => tennisPhotos(env, url),
+      () => env.ASSETS.fetch(new Request(url.origin + "/tennis_picks.json")).then((r) => (r.ok ? r.json() : null)));
+    if (url.pathname === "/tennis_picks.json") return new Response("Not found", { status: 404 }); // admin only, through /admin/tennis
     if (isWinsPath(url.pathname)) return handleWins(request, env, url, KEY_HASH);
     if (isSlipPath(url.pathname)) return handleSlip(request, env, url, KEY_HASH);
     if (url.pathname.startsWith("/live/")) return live(url, ctx);

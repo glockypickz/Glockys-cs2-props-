@@ -26,11 +26,18 @@ jobs:
         env:
           CITO_API_KEY: ${{ secrets.CITO_API_KEY }}
         run: python tennis_lines.py
+      - name: Winner picks
+        id: picks
+        continue-on-error: true
+        env:
+          CITO_API_KEY: ${{ secrets.CITO_API_KEY }}
+        run: python tennis_picks.py
       - name: Commit tennis data
         run: |
           git config user.name "actions-user"
           git config user.email "actions@github.com"
           if [ -d tennis_data ]; then git add tennis_data; fi
+          if [ -f tennis_picks.json ]; then git add tennis_picks.json; fi
           git diff --staged --quiet && exit 0
           git commit -m "Save tennis lines"
           for attempt in 1 2 3 4; do
@@ -39,5 +46,5 @@ jobs:
           done
           exit 1
       - name: Report a failed fetch
-        if: steps.save.outcome == 'failure'
+        if: steps.save.outcome == 'failure' || steps.picks.outcome == 'failure'
         run: exit 1
