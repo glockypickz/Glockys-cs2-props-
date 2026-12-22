@@ -29,7 +29,8 @@ export function matchRow(m, id) {
     done: String(m.outcome || m.status || "").toUpperCase() === "COMPLETED" && sets.length > 0,
     score: sets.map((s) => s[me + "_games"] + "-" + s[op + "_games"]).join(" "),
     sets: sets.length || null, gw: real.length ? sum(me + "_games") : null, tg: real.length ? sum(me + "_games") + sum(op + "_games") : null,
-    aces: num(st.aces), df: num(st.double_faults), bp: num(st.break_points_converted), bpo: num(st.break_point_opportunities), si: num(st.first_serves_in), sp: num(st.serve_points) };
+    aces: num(st.aces), df: num(st.double_faults), bp: num(st.break_points_converted), bpo: num(st.break_point_opportunities), si: num(st.first_serves_in), sp: num(st.serve_points),
+    sw: num(st.first_serves_won), s2: num(st.second_serves_won), bs: num(st.break_points_saved), bf: num(st.break_points_faced) };
 }
 export function propRow(p) {
   if (!p) return null;
@@ -53,7 +54,7 @@ async function player(get, id, now) {
   if (!items.length) { old = true; items = (await get(P + "/matches" + q({ limit: 10, include: "stats" }), 604800)).items || []; }
   const d = (prof && (prof.player || prof.data || prof)) || {}, sp = s.surface_splits || {}, cut = (x) => x && x.matches_played ? { n: x.matches_played, w: x.matches_won, pct: x.win_percentage } : null;
   return { id, name: s.player_name || d.full_name || "", ioc: d.ioc || "", rank: num(d.current_rank ?? d.rank ?? (d.ranking && d.ranking.current)), age: num(d.age), hand: d.hand || "",
-    from, old, surfaces: { Hard: cut(sp.hard), Clay: cut(sp.clay), Grass: cut(sp.grass) }, career: cut(sp.overall), matches: items.map((x) => matchRow(x, id)).filter(Boolean) };
+    prize: num((s.career_summary || {}).prize_money_usd), from, old, surfaces: { Hard: cut(sp.hard), Clay: cut(sp.clay), Grass: cut(sp.grass) }, career: cut(sp.overall), matches: items.map((x) => matchRow(x, id)).filter(Boolean) };
 }
 async function h2h(get, a, b) {
   const d = await get("/tennis/h2h" + q({ player1: a, player2: b }), 259200), S = d.summary || {}, B = d.surface_breakdown || {};

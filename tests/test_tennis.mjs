@@ -6,7 +6,7 @@ const KEY = "k", HASH = createHash("sha256").update(KEY).digest("hex"), env = { 
 const req = (qs, key = KEY) => new Request("https://x.test/admin/tennis?" + qs, { headers: key ? { "X-Admin-Key": key } : {} });
 const M = { id: "m1", match_date: "2026-11-22", tournament_name: "Finals", surface: "Hard", best_of: 3, outcome: "COMPLETED", winner_id: "atp_1", player1: { id: "atp_2", name: "B", rank: 9 }, player2: { id: "atp_1", name: "A", rank: 1 },
   sets: [{ player1_games: 6, player2_games: 4 }, { player1_games: 6, player2_games: 7 }, { player1_games: 8, player2_games: 10, is_super_tiebreak: true }],
-  stats: { player1: { aces: 3, double_faults: 1, break_points_converted: 2 }, player2: { aces: 11, double_faults: 4, break_points_converted: 1 } } };
+  stats: { player1: { aces: 3, double_faults: 1, break_points_converted: 2 }, player2: { aces: 11, double_faults: 4, break_points_converted: 1, break_points_saved: 2, break_points_faced: 5, first_serves_won: 30, second_serves_won: 9 } } };
 
 test("customers are refused before Cito is called", async () => {
   let n = 0;
@@ -16,6 +16,7 @@ test("customers are refused before Cito is called", async () => {
 test("a match is read from the right player's side", () => {
   const a = matchRow(M, "atp_1"), b = matchRow(M, "atp_2");
   assert.deepEqual([a.won, a.score, a.gw, a.tg, a.sets, a.aces, a.df, a.bp, a.opp.name, a.opp.rank], [true, "4-6 7-6 10-8", 11, 23, 3, 11, 4, 1, "B", 9]);
+  assert.deepEqual([a.sw, a.s2, a.bs, a.bf, b.bf], [30, 9, 2, 5, null]);
   assert.deepEqual([b.won, b.score, b.gw, b.tg, b.aces], [false, "6-4 6-7 8-10", 12, 23, 3]);
 });
 test("retired, doubles, foreign and stat-less matches", () => {
