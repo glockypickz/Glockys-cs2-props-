@@ -677,3 +677,6 @@ details.fold>.fold-b>.card:first-child{margin-top:0}
 .pd-bc{cursor:pointer}.pd-bc.sel i{outline:2px solid #fff;outline-offset:1px}
 .pd-cap{margin-top:8px;font-size:13px;min-height:18px}.pd-cap .o{color:var(--green)}.pd-cap .u{color:var(--red)}
 @media(max-width:500px){.pd-xl{gap:3px}.pd-xc .d,.pd-xc .t{font-size:9px}}
+
+/* Darts tab (admin only) */
+.dw{margin-top:12px}.dw iframe{display:block;width:100%;border:0;border-radius:10px;background:#050807}.dw-ctl{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.dw-ctl button{min-height:36px}.dw-ctl button:disabled{opacity:.35}#dw-c{width:100%;font-family:monospace}#dw-msg{margin-top:8px;min-height:1.2em}
