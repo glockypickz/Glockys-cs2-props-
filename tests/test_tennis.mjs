@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { handleTennis, matchRow, propRow } from "../tennis_api.js";
+import { handleTennis, matchRow, propRow, photoOf } from "../tennis_api.js";
 const KEY = "k", HASH = createHash("sha256").update(KEY).digest("hex"), env = { CITO_API_KEY: "x" }, NOW = Date.parse("2026-12-22T12:00:00Z");
 const req = (qs, key = KEY) => new Request("https://x.test/admin/tennis?" + qs, { headers: key ? { "X-Admin-Key": key } : {} });
 const M = { id: "m1", match_date: "2026-11-22", tournament_name: "Finals", surface: "Hard", best_of: 3, outcome: "COMPLETED", winner_id: "atp_1", player1: { id: "atp_2", name: "B", rank: 9 }, player2: { id: "atp_1", name: "A", rank: 1 },
@@ -42,4 +42,17 @@ test("bad ids never reach Cito, and Cito errors are reported", async () => {
 test("props", () => {
   assert.equal(propRow({ player_name: "A", line: 0.5, market: "aces", provider: "underdog" }).line, 0.5);
   assert.equal(propRow({ player_name: "A", market: "aces" }), null);
+});
+
+test("photos: any word order and accents, never a same-name player of another age", () => {
+  const all = { "aliassime auger felix": ["https://u/f.jpg", 2000, "Ann", "CC BY-SA 4.0", "https://c/f"] };
+  assert.deepEqual(photoOf(all, "F\u00e9lix Auger-Aliassime", 26.3, NOW), ["https://u/f.jpg", "Ann", "CC BY-SA 4.0", "https://c/f"]);
+  assert.ok(photoOf(all, "Auger Aliassime Felix", null, NOW));
+  assert.equal(photoOf(all, "Felix Auger Aliassime", 40, NOW), null);
+  assert.equal(photoOf(all, "constructor", null, NOW), null); assert.equal(photoOf(null, "x"), null);
+});
+test("the page still works when the photo list cannot be read", async () => {
+  const get = async (p) => (p.includes("/matches") ? { items: [M] } : { player_name: "A", surface_splits: {} });
+  const r = await handleTennis(req("do=player&id=atp_1"), env, HASH, get, NOW, async () => { throw new Error("no"); });
+  assert.equal(r.status, 200); assert.equal((await r.json()).pic, null);
 });

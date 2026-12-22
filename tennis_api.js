@@ -7,6 +7,14 @@ const ID = /^(?:atp|wta)_[a-z0-9]{1,24}$/i;
 const DAY = 864e5, num = (v) => (v === null || v === undefined || v === "" || isNaN(v) ? null : Number(v));
 const q = (o) => "?" + new URLSearchParams(o).toString();
 
+// Photo for a name from tennis_photos.json (tennis_photos.py): [url, author, licence, file page] or null. Word order does not matter.
+export const photoKey = (n) => (String(n || "").normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().match(/[a-z0-9]+/g) || []).sort().join(" ");
+export function photoOf(all, name, age, now = Date.now()) {
+  const k = photoKey(name), p = Object.hasOwn(all || {}, k) ? all[k] : null;
+  if (!p || (num(age) && Math.abs(new Date(now).getUTCFullYear() - p[1] - Number(age)) > 2)) return null; // same name, different person
+  return [String(p[0]).split("?")[0], p[2], p[3], p[4]];
+}
+
 // One match seen from player `id`: result, score, and that player's own numbers. null for doubles or a match he is not in.
 export function matchRow(m, id) {
   if (!m || m.is_doubles) return null;
@@ -21,7 +29,7 @@ export function matchRow(m, id) {
     done: String(m.outcome || m.status || "").toUpperCase() === "COMPLETED" && sets.length > 0,
     score: sets.map((s) => s[me + "_games"] + "-" + s[op + "_games"]).join(" "),
     sets: sets.length || null, gw: real.length ? sum(me + "_games") : null, tg: real.length ? sum(me + "_games") + sum(op + "_games") : null,
-    aces: num(st.aces), df: num(st.double_faults), bp: num(st.break_points_converted) };
+    aces: num(st.aces), df: num(st.double_faults), bp: num(st.break_points_converted), bpo: num(st.break_point_opportunities), si: num(st.first_serves_in), sp: num(st.serve_points) };
 }
 export function propRow(p) {
   if (!p) return null;
@@ -53,21 +61,28 @@ async function h2h(get, a, b) {
     surfaces: ["hard", "clay", "grass"].filter((k) => B[k] && B[k].total).map((k) => ({ s: k, a: B[k].player1_wins, b: B[k].player2_wins })),
     matches: (d.matches || []).slice(0, 10).map((m) => ({ date: String(m.date || "").slice(0, 10), event: m.tournament_name || "", surface: m.surface || "", winner: m.winner_name || "", score: (m.score_orientation && m.score_orientation.score_winner) || m.score || "" })) };
 }
-export async function handleTennis(request, env, keyHash, get, now = Date.now()) {
+export async function handleTennis(request, env, keyHash, get, now = Date.now(), photos = async () => ({})) {
   if (!(await isAdmin(request, env, keyHash))) return json({ error: "admin only" }, 403);
   if (request.method !== "GET") return json({ error: "method not allowed" }, 405);
   if (!env.CITO_API_KEY) return json({ error: "the Cito key is not set up" }, 503);
   const u = new URL(request.url).searchParams, what = u.get("do");
   try {
-    if (what === "home") return json(await home(get));
+    const all = await photos().catch(() => ({})), pic = (o, age) => { if (o && o.name) o.pic = photoOf(all, o.name, age, now); return o; };
+    if (what === "home") { const h = await home(get); h.atp.forEach((x) => pic(x)); h.wta.forEach((x) => pic(x)); h.props.forEach((x) => { x.pic = photoOf(all, x.player); }); return json(h); }
     if (what === "search") {
       const s = String(u.get("q") || "").trim().slice(0, 40);
       if (s.length < 2) return json({ players: [] });
       const b = await get("/tennis/players/search" + q({ q: s.toLowerCase() }), 86400);
-      return json({ players: (b.items || []).filter((p) => ID.test(p.id)).slice(0, 12).map((p) => ({ id: p.id, name: p.full_name || p.name || "", tour: p.tour || "", ioc: p.ioc || "", rank: num(p.current_rank ?? p.rank) })) });
+      return json({ players: (b.items || []).filter((p) => ID.test(p.id)).slice(0, 12).map((p) => pic({ id: p.id, name: p.full_name || p.name || "", tour: p.tour || "", ioc: p.ioc || "", rank: num(p.current_rank ?? p.rank) }, p.age)) });
     }
-    if (what === "player") return ID.test(u.get("id") || "") ? json(await player(get, u.get("id"), now)) : json({ error: "unknown player" }, 400);
-    if (what === "h2h") return ID.test(u.get("a") || "") && ID.test(u.get("b") || "") && u.get("a") !== u.get("b") ? json(await h2h(get, u.get("a"), u.get("b"))) : json({ error: "pick two different players" }, 400);
+    if (what === "player") {
+      if (!ID.test(u.get("id") || "")) return json({ error: "unknown player" }, 400);
+      const p = await player(get, u.get("id"), now); pic(p, p.age); p.matches.forEach((m) => pic(m.opp)); return json(p);
+    }
+    if (what === "h2h") {
+      if (!ID.test(u.get("a") || "") || !ID.test(u.get("b") || "") || u.get("a") === u.get("b")) return json({ error: "pick two different players" }, 400);
+      const h = await h2h(get, u.get("a"), u.get("b")); pic(h.a); pic(h.b); return json(h);
+    }
     return json({ error: "not found" }, 404);
   } catch (e) { return json({ error: "Cito did not answer (" + String(e.message || e).slice(0, 60) + "). Try again in a minute." }, 502); }
 }

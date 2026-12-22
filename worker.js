@@ -61,6 +61,12 @@ async function live(url, ctx) {
 // Live scores from Cito (/cs2/live costs 0 credits): one call per CITO_LIVE_TTL seconds at most, shared by every viewer through
 // the edge cache. The key (CITO_API_KEY, a Worker secret) never reaches the browser. Only the fields the Games tab uses are passed on.
 const CITO = "https://api.citoapi.com/api/v1";
+let TENNIS_PICS = null; // the parsed list, kept while this Worker instance lives
+async function tennisPhotos(env, url) {
+  if (TENNIS_PICS) return TENNIS_PICS;
+  const r = await env.ASSETS.fetch(new Request(url.origin + "/tennis_photos.json"));
+  return r.ok ? (TENNIS_PICS = (await r.json()).players || {}) : {};
+}
 const CITO_LIVE_TTL = 5;   // free feed: at most one Cito call per 5 s, shared by every viewer
 const CITO_KEEP = ["id", "matchId", "status", "bestOf", "eventName", "team1Id", "team2Id", "team1Name", "team2Name", "team1Score", "team2Score",
   "score", "currentMapScore", "currentMap", "currentRound", "roundTimeSeconds", "roundTimeLeft", "currentScoreCt", "currentScoreT",
@@ -303,7 +309,7 @@ export default {
     if (url.pathname.startsWith("/push/")) return handlePush(request, env, url, KEY_HASH);
     if (url.pathname.startsWith("/support/")) return handleSupport(request, env, url, KEY_HASH, ctx);
     if (isAskPath(url.pathname)) return handleAsk(request, env, url, KEY_HASH);
-    if (url.pathname === "/admin/tennis") return handleTennis(request, env, KEY_HASH, (p, ttl) => citoGet(env, ctx, p, ttl));
+    if (url.pathname === "/admin/tennis") return handleTennis(request, env, KEY_HASH, (p, ttl) => citoGet(env, ctx, p, ttl), Date.now(), () => tennisPhotos(env, url));
     if (isWinsPath(url.pathname)) return handleWins(request, env, url, KEY_HASH);
     if (isSlipPath(url.pathname)) return handleSlip(request, env, url, KEY_HASH);
     if (url.pathname.startsWith("/live/")) return live(url, ctx);
