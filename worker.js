@@ -5,7 +5,6 @@ import { handlePush, handlePushAdmin, isPushAdminPath } from "./push.js";
 import { handleSupport, handleSupportAdmin, isSupportAdminPath } from "./support_api.js";
 import { handleAsk, isAskPath } from "./ask_ai.js";
 import { handleWins, isWinsPath } from "./wins_api.js";
-import { handleDarts } from "./darts_api.js";
 import { handleTennis } from "./tennis_api.js";
 import { handleSlip, isSlipPath } from "./slip_ai.js";
 
@@ -305,7 +304,6 @@ export default {
     if (url.pathname.startsWith("/support/")) return handleSupport(request, env, url, KEY_HASH, ctx);
     if (isAskPath(url.pathname)) return handleAsk(request, env, url, KEY_HASH);
     if (url.pathname === "/admin/tennis") return handleTennis(request, env, KEY_HASH, (p, ttl) => citoGet(env, ctx, p, ttl));
-    if (url.pathname === "/admin/darts") return handleDarts(request, env, KEY_HASH);
     if (isWinsPath(url.pathname)) return handleWins(request, env, url, KEY_HASH);
     if (isSlipPath(url.pathname)) return handleSlip(request, env, url, KEY_HASH);
     if (url.pathname.startsWith("/live/")) return live(url, ctx);

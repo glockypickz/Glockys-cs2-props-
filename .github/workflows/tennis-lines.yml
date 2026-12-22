@@ -1,0 +1,43 @@
+name: Save tennis lines
+on:
+  schedule:
+    - cron: "23 */3 * * *"   # every 3 hours
+  workflow_dispatch:
+permissions:
+  contents: write
+# Its own queue on purpose: GitHub keeps one waiting run per queue, so sharing "data-commit" could cancel a waiting CS2 job.
+concurrency:
+  group: tennis-lines
+  cancel-in-progress: false
+jobs:
+  tennis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Save tennis props and results
+        id: save
+        continue-on-error: true
+        env:
+          CITO_API_KEY: ${{ secrets.CITO_API_KEY }}
+        run: python tennis_lines.py
+      - name: Commit tennis data
+        run: |
+          git config user.name "actions-user"
+          git config user.email "actions@github.com"
+          if [ -d tennis_data ]; then git add tennis_data; fi
+          git diff --staged --quiet && exit 0
+          git commit -m "Save tennis lines"
+          for attempt in 1 2 3 4; do
+            git pull --rebase && git push && exit 0
+            sleep $((attempt * 5))
+          done
+          exit 1
+      - name: Report a failed fetch
+        if: steps.save.outcome == 'failure'
+        run: exit 1
