@@ -1,0 +1,34 @@
+name: Update tennis photos
+on:
+  schedule:
+    - cron: "41 4 3 * *"   # once a month
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: tennis-photos
+  cancel-in-progress: false
+jobs:
+  photos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python tennis_photos.py
+      - name: Commit photo list
+        run: |
+          git config user.name "actions-user"
+          git config user.email "actions@github.com"
+          git add tennis_photos.json
+          git diff --staged --quiet && exit 0
+          git commit -m "Update tennis photos"
+          for attempt in 1 2 3 4; do
+            git pull --rebase && git push && exit 0
+            sleep $((attempt * 5))
+          done
+          exit 1
