@@ -98,3 +98,10 @@ test("line saver: NBA lines save before the game, apart from hockey, and never o
   const r = await (await handleNba(req("do=saved"), e, HASH, get)).json(); assert.equal(r.n, 1); assert.equal((await handleNba(req("do=export", "bad"), e, HASH, get)).status === 200, false);
   m.clear(); live = true; await saveNbaLines(e, get, T - 20 * 6e4); assert.equal((await savedSummary(WINS, "nba")).n, 0); assert.equal(await saveNbaLines({ WINS }, get, T), "off");
 });
+
+test("roles: ranked by shots, traded players left out, and with/without splits need three games each", () => {
+  const row = (min, fga, ast = 2, reb = 3, tpa = 2, pts = 10) => [min, pts, reb, ast, 1, tpa, 4, fga, 2, 1, 0, 1, 2], g = Array.from({ length: 12 }, (_, k) => [String(k), "2026-12-01", "X", { star: row(36, k < 8 ? 18 : 24, 8, 4, 5, k < 8 ? 24 : 32), ...(k < 8 ? { two: row(33, 14, 2, 11) } : {}), three: row(30, 11, 2, 3, 8), four: row(26, 8), bench: row(8, 2), gone: row(35, 30) }]);
+  const R = N.roles(g, (i) => i !== "gone"); assert.equal(R.gone, undefined); assert.deepEqual(["star", "two", "three", "four", "bench"].map((i) => R[i].job), ["Main scorer", "Second option", "Third option", "Role player", "Deep bench"]);
+  assert.deepEqual(["star", "two", "three", "four"].map((i) => R[i].type), ["Playmaker", "Big man", "Shooter", ""]); assert.ok(R.star.share > 0.2 && R.star.share < 0.3); assert.equal(R.star.m5, 36);
+  const s = N.split(R, "star", "two"); assert.deepEqual([s[0].n, s[1].n, s[0].v[1], s[1].v[1]], [8, 4, 18, 24]); assert.equal(N.split(R, "star", "three"), null);
+});
