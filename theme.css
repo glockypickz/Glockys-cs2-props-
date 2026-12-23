@@ -217,3 +217,48 @@ body:has(.nav-more) #aibtn,body:has(.nav-more) .gp-sup-btn{visibility:hidden}
 @media(prefers-reduced-motion:reduce){.hk-g{transition:none}.hk-g:hover{transform:none}}
 .hk-card .tn-facts{grid-template-columns:auto .8fr 1.3fr 1fr 1.2fr}.hk-card .tn-facts>div>span:last-child:not(.tn-av):not(.tn-flag){white-space:nowrap;font-size:10px;padding:3px 6px;letter-spacing:.02em}
 .hk-sv{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:22px}.hk-sv button{flex:none}
+/* Hockey in 3D: each block is a front face sitting on a thicker, darker side face. Tapping pushes the face down. */
+#hockey-root .hk-3{--dp:10px;position:relative;padding:0 0 var(--dp);border:0;border-radius:22px;overflow:visible;box-shadow:0 16px 26px -8px rgba(0,0,0,.95),0 0 34px -14px var(--gl,var(--a));transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out,box-shadow .18s}
+#hockey-root .hk-g.hk-3,#hockey-root .hk-hero{background:linear-gradient(90deg,color-mix(in srgb,var(--a) 62%,#000),color-mix(in srgb,var(--a) 24%,#000) 48%,color-mix(in srgb,var(--h) 24%,#000) 52%,color-mix(in srgb,var(--h) 62%,#000))}
+#hockey-root .hk-g.hk-3:hover{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-3px)}
+.hk-3 .hk-rk{border-radius:22px;overflow:hidden;box-shadow:inset 0 2px 0 rgba(255,255,255,.32),inset 0 -2px 0 rgba(0,0,0,.5),inset 0 26px 34px -26px rgba(255,255,255,.5);transition:transform .1s}
+.hk-3 .hk-rk:before,.hk-3 .hk-rk:after{display:none}
+.hk-g.hk-3:active .hk-rk,.hk-p.hk-3:active .hk-pf{transform:translateY(calc(var(--dp) - 3px))}
+.hk-hero .hk-rk{border-radius:22px 22px 0 0}.hk-hero .hk-al{background:var(--card);border-radius:0 0 22px 22px;overflow:hidden}.hk-hero:not(:has(.hk-al)) .hk-rk{border-radius:22px}
+#hockey-root .hk-hero{margin-top:14px;--dp:12px}
+.hk-sd .hk-lg.lg{width:76px;height:76px}.hk-sd .hk-lg.xl{width:104px;height:104px}
+.hk-sd .hk-lg img{filter:drop-shadow(0 1px 0 rgba(255,255,255,.35)) drop-shadow(0 9px 7px rgba(0,0,0,.75))}
+.hk-sd b{text-shadow:0 1px 0 #b9c2bd,0 2px 0 #8d9791,0 3px 0 #59615c,0 7px 9px rgba(0,0,0,.75)}
+/* the start time sits on a puck */
+.hk-md{position:relative;z-index:1;width:92px;height:62px;margin-bottom:16px;border:0;border-radius:50%;background:radial-gradient(ellipse at 50% 32%,#3a403d,#171b19 68%);box-shadow:inset 0 2px 1px rgba(255,255,255,.35),inset 0 0 0 5px rgba(255,255,255,.04)}
+.hk-md:before{content:"";position:absolute;z-index:-1;left:0;right:0;top:31px;height:48px;border-radius:0 0 50% 50%/0 0 31px 31px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.09) 0 1px,transparent 1px 5px),linear-gradient(90deg,#040505,#2b302d 28%,#101312 62%,#020303);box-shadow:0 12px 14px -3px rgba(0,0,0,.9)}
+.hk-md:after{content:"";position:absolute;z-index:-1;inset:0;border-radius:50%;background:radial-gradient(ellipse at 50% 32%,#3f4642,#181c1a 68%);box-shadow:inset 0 2px 1px rgba(255,255,255,.38),0 2px 0 #000}
+.hk-md b{font-size:20px;text-shadow:0 2px 2px #000}
+/* prop blocks */
+#hockey-root .hk-p.hk-3{--dp:8px;--gl:var(--tc);display:block;border-radius:18px;background:linear-gradient(90deg,color-mix(in srgb,var(--tc) 72%,#000),color-mix(in srgb,var(--tc) 28%,#000))}
+.hk-p.hk-3:before{display:none}.hk-ps{gap:14px}
+.hk-pf{display:grid;gap:12px;padding:15px 15px 14px;border-radius:18px;background:radial-gradient(circle at 0 0,color-mix(in srgb,var(--tc) 30%,#0d1310),#0d1310 62%);box-shadow:inset 0 2px 0 rgba(255,255,255,.2),inset 0 -1px 0 rgba(0,0,0,.6);transition:transform .1s}
+.hk-p .tn-av{box-shadow:0 5px 9px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.4)}
+.hk-pl b{text-shadow:0 1px 0 #aab4af,0 2px 0 #66706b,0 5px 7px rgba(0,0,0,.7)}
+.hk-mt{height:12px;background:#050806;box-shadow:inset 0 3px 4px rgba(0,0,0,.95),0 1px 0 rgba(255,255,255,.1)}.hk-mt i{background:linear-gradient(color-mix(in srgb,var(--tc) 55%,#fff),var(--tc) 45%,color-mix(in srgb,var(--tc) 60%,#000))}.hk-mt u{top:-3px;bottom:-3px;width:4px;box-shadow:0 0 0 2px #0d1310,0 3px 5px #000}
+/* raised buttons and tiles */
+#hockey-root .hk-seg,#hockey-root .hk-bk{background:#050806;box-shadow:inset 0 3px 7px rgba(0,0,0,.95),0 1px 0 rgba(255,255,255,.1);border-color:#000}
+.hk-seg .on{background:linear-gradient(#5cff9d,#00e65c);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 4px 0 #04803a,0 8px 12px rgba(0,0,0,.7);transform:translateY(-3px)}.hk-bk .on{background:linear-gradient(#2c3531,#18201c);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 3px 0 #060a08,0 7px 10px rgba(0,0,0,.7);transform:translateY(-2px)}
+#hockey-root .tn-tile,.hk-hb{background:linear-gradient(#1d2622,#121916);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 5px 0 #060a08,0 10px 14px rgba(0,0,0,.6)}#hockey-root .tn-tiles{gap:14px 10px;padding-bottom:6px}.hk-h{margin-bottom:22px}
+.hk-hb.g{background:linear-gradient(#0f5a32,#0a3a21);box-shadow:inset 0 1px 0 rgba(180,255,210,.45),0 5px 0 #04200f,0 10px 14px rgba(0,0,0,.6)}.hk-hb.r{background:linear-gradient(#5a1f2c,#38121b);box-shadow:inset 0 1px 0 rgba(255,190,205,.4),0 5px 0 #1f080e,0 10px 14px rgba(0,0,0,.6)}.hk-hb.g span,.hk-hb.r span{color:var(--silver)}
+.hk-inj button{border:0;background:linear-gradient(#1d2622,#121916);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 5px 0 #060a08,0 10px 14px rgba(0,0,0,.55);transition:transform .1s,box-shadow .1s}.hk-inj{gap:13px;margin-bottom:18px}.hk-inj button:active{transform:translateY(4px);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 1px 0 #060a08}
+#hockey-root .hk-g.sm{border:0;background:linear-gradient(90deg,color-mix(in srgb,var(--a) 34%,#121916),#121916 50%,color-mix(in srgb,var(--h) 34%,#121916));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 5px 0 #050806,0 9px 12px rgba(0,0,0,.6);transition:transform .1s}.hk-on{gap:13px 10px}#hockey-root .hk-g.sm:active{transform:translateY(4px)}
+/* player card */
+.hk-stage{margin-top:14px}.hk-stage .hk-card{margin:0 0 14px;border-width:1px;box-shadow:inset 0 2px 0 rgba(255,255,255,.3),0 11px 0 color-mix(in srgb,var(--tc) 38%,#000),0 26px 32px -4px rgba(0,0,0,.9),0 0 46px -12px var(--tc);transform:perspective(1000px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out}
+#hockey-root .hk-card .tn-name{text-shadow:0 1px 0 #c3cbc7,0 2px 0 #98a29d,0 3px 0 #6b746f,0 4px 0 #474e4a,0 10px 14px rgba(0,0,0,.8)}
+.hk-card .tn-av.xl{box-shadow:0 10px 16px rgba(0,0,0,.75),inset 0 2px 0 rgba(255,255,255,.4),0 0 24px color-mix(in srgb,var(--tc) 50%,transparent)}
+.hk-card .hk-sh{position:absolute;inset:0;pointer-events:none;background:linear-gradient(112deg,transparent 32%,rgba(255,255,255,.13) 46%,rgba(255,255,255,.03) 52%,transparent 62%) calc(var(--mx,50%)) 0/220% 100%}
+.hk-plot .pd-bc i{border-radius:5px 5px 2px 2px;box-shadow:inset 3px 0 0 rgba(255,255,255,.22),inset -4px 0 0 rgba(0,0,0,.35),inset 0 3px 0 rgba(255,255,255,.4),0 5px 9px rgba(0,0,0,.5)}
+.hk-top{box-shadow:inset 0 2px 0 rgba(255,255,255,.18),0 8px 0 #06301a,0 20px 26px -6px rgba(0,0,0,.9);margin-bottom:22px}.hk-tt h2{text-shadow:0 1px 0 #c3cbc7,0 2px 0 #98a29d,0 3px 0 #5c6560,0 8px 10px rgba(0,0,0,.8)}.hk-top .tn-q{box-shadow:inset 0 3px 7px #000}
+.hk-gs{gap:18px 14px}
+@keyframes hkin{from{opacity:0;transform:perspective(900px) rotateX(-38deg) translateY(34px)}}
+.hk-in .hk-3,.hk-in .hk-card{animation:hkin .5s cubic-bezier(.2,.8,.3,1.15) backwards;transform-origin:50% 100%}.hk-in .hk-3:nth-child(2){animation-delay:.06s}.hk-in .hk-3:nth-child(3){animation-delay:.12s}.hk-in .hk-3:nth-child(n+4){animation-delay:.18s}
+@media(max-width:360px){.hk-md{width:76px;height:54px}.hk-md:before{top:27px;height:40px}.hk-md b{font-size:16px}.hk-sd .hk-lg.lg{width:60px;height:60px}.hk-sd .hk-lg.xl{width:78px;height:78px}}
+@media(prefers-reduced-motion:reduce){.hk-in .hk-3,.hk-in .hk-card{animation:none}#hockey-root .hk-3,.hk-stage .hk-card{transform:none;transition:none}}
+#hockey-root{overflow-x:clip;margin-inline:-14px;padding-inline:14px}#hockey-root .hk-hero{transform:perspective(2600px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}.hk-stage .hk-card{margin-bottom:28px}
+#hk-main.hk-in .hk-hero{animation-name:hkhero}@keyframes hkhero{from{opacity:0;transform:perspective(2600px) rotateX(-30deg) translateY(24px)}}
