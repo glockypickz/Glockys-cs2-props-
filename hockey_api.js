@@ -1,0 +1,84 @@
+// Admin-only Hockey tab: /admin/hockey?do=home|props|search|player|vs. Reads PropLine (PROPLINE_API_KEY) and returns small, tidy JSON.
+// Nothing is saved: lines are read when an admin opens a game. `get` is worker.js propLineGet (edge-cached, so repeat views cost no requests).
+import { isAdmin } from "./beta_auth.js";
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+const ID = /^nhl:\d{5,9}$/, EV = /^\d{3,12}$/, ABBR = /^[A-Z]{2,4}$/;
+const num = (v) => (v === null || v === undefined || v === "" || isNaN(v) ? null : Number(v));
+const q = (o) => "?" + new URLSearchParams(o).toString(), P = "/sports/hockey_nhl";
+const MARKETS = { player_shots_on_goal: "sog", goalie_saves: "sv", player_points: "pts", player_goals: "g", player_assists: "a", player_blocked_shots: "blk", player_power_play_points: "ppp" };
+export const STAT = { sog: "shots_on_goal", g: "goals", a: "assists", pts: "points_nhl", blk: "blocked_shots", hit: "hits", ppp: "power_play_points", toi: "time_on_ice", sv: "saves", sa: "shots_against", ga: "goals_against" };
+
+// One finished game from the player's side. null for preseason, unfinished games, and games he did not play in.
+export function gameRow(g) {
+  if (!g || g.status !== "final" || !["regular", "postseason"].includes(g.season_type)) return null;
+  const s = g.stats || {}, o = {};
+  for (const k in STAT) o[k] = num(s[STAT[k]]);
+  if (!o.toi) return null;
+  const me = g.is_home === true ? g.home_score : g.is_home === false ? g.away_score : null, op = g.is_home === true ? g.away_score : g.is_home === false ? g.home_score : null;
+  return { date: g.commence_time || "", season: g.season || "", post: g.season_type === "postseason", home: g.is_home ?? null, team: g.team_abbr || "", opp: g.opponent || "", oa: g.opponent_abbr || "", me: num(me), op: num(op),
+    won: num(me) === null || num(op) === null || me === op ? null : me > op, goalie: o.sv !== null || o.sa !== null, start: s.goalie_started == null ? null : num(s.goalie_started) === 1, ...o };
+}
+// Every Over line on a game, one row per app, player, stat and line. kind: standard | goblin | demon | promo; mult only on Underdog.
+export function propRows(d) {
+  const out = new Map();
+  for (const b of (d && d.bookmakers) || []) for (const m of b.markets || []) {
+    const stat = MARKETS[m.key]; if (!stat || m.period || m.suspended_at) continue;
+    for (const o of m.outcomes || []) {
+      const line = num(o.point), side = String(o.name || "").toLowerCase();
+      if (line === null || !o.description || (side !== "over" && side !== "under")) continue;
+      const mult = b.key === "underdog" ? num(o.payout_multiplier) : null, k = [b.key, o.player_id || o.description, stat, line, o.dfs_odds_type || ""].join("|");
+      const r = out.get(k) || { book: b.key, player: o.description, id: ID.test(o.player_id || "") ? o.player_id : "", team: o.player_team || "", stat, line, kind: o.dfs_odds_type || "standard", over: null, under: null };
+      r[side] = mult ?? 1; out.set(k, r);
+    }
+  }
+  return [...out.values()];
+}
+const cap = (s) => s.replace(/(^|[\s'-])([a-z])/g, (_, a, b) => a + b.toUpperCase());
+export function fullName(p) { // the league feed shortens some names ("C. McDavid"): use the longest spelling it knows
+  const n = String(p.name || "");
+  if (!/^\S\.\s/.test(n)) return n;
+  const last = n.split(/\s+/).slice(1).join(" "), k = (p.known_names || []).filter((x) => !/^\S\.?\s/.test(x) && x.toLowerCase().endsWith(last.toLowerCase())).sort((a, b) => b.length - a.length)[0];
+  return k ? cap(k.slice(0, k.length - last.length)) + last : n;
+}
+export function age(dob, now) {
+  const t = Date.parse(dob || ""); if (!t) return null;
+  const a = new Date(t), b = new Date(now); return b.getUTCFullYear() - a.getUTCFullYear() - (b.getUTCMonth() < a.getUTCMonth() || (b.getUTCMonth() === a.getUTCMonth() && b.getUTCDate() < a.getUTCDate()) ? 1 : 0);
+}
+export async function handleHockey(request, env, keyHash, get, now = Date.now(), people = async () => ({})) {
+  if (!(await isAdmin(request, env, keyHash))) return json({ error: "admin only" }, 403);
+  if (request.method !== "GET") return json({ error: "method not allowed" }, 405);
+  if (!env.PROPLINE_API_KEY) return json({ error: "The PropLine key is not set up. Add PROPLINE_API_KEY as a Secret in Cloudflare (Runtime variables and secrets)." }, 503);
+  const u = new URL(request.url).searchParams, what = u.get("do"), id = u.get("id") || "";
+  try {
+    const all = await people().catch(() => ({})), info = (i) => { const k = String(i).slice(4); return Object.hasOwn(all || {}, k) ? all[k] : null; };
+    const pic = (i) => { const x = info(i); return x && x[0] ? [x[0], x[2], x[3], x[4]] : null; };
+    if (what === "home") {
+      const ev = await get(P + "/events", 600), games = (Array.isArray(ev) ? ev : []).filter((e) => !e.is_outright && EV.test(String(e.id)) && Date.parse(e.commence_time) > now - 4 * 36e5)
+        .sort((a, b) => Date.parse(a.commence_time) - Date.parse(b.commence_time)).slice(0, 24)
+        .map((e) => ({ id: String(e.id), start: e.commence_time, live: !!e.live || Date.parse(e.commence_time) <= now, home: e.home_team, away: e.away_team, hl: e.home_team_logo_url || "", al: e.away_team_logo_url || "" }));
+      return json({ games: games.filter((g) => !g.live).concat(games.filter((g) => g.live)) }); // started games go last
+    }
+    if (what === "props") {
+      if (!EV.test(id)) return json({ error: "unknown game" }, 400);
+      const rows = propRows(await get(P + "/events/" + id + "/odds" + q({ bookmakers: "prizepicks,underdog", markets: Object.keys(MARKETS).join(",") }), 300));
+      const pics = {}; rows.forEach((r) => { if (r.id && !(r.id in pics)) pics[r.id] = pic(r.id); });
+      return json({ id, rows, pics });
+    }
+    if (what === "search") {
+      const s = String(u.get("q") || "").trim().slice(0, 40);
+      if (s.length < 2) return json({ players: [] });
+      const b = await get(P + "/players" + q({ search: s.toLowerCase(), limit: 12 }), 21600);
+      return json({ players: (b.players || []).filter((p) => ID.test(p.player_id)).map((p) => ({ id: p.player_id, name: fullName(p), team: p.team_abbr || "", pic: pic(p.player_id) })) });
+    }
+    if (what === "player" || what === "vs") {
+      if (!ID.test(id)) return json({ error: "unknown player" }, 400);
+      const opp = u.get("opp") || "", vs = what === "vs";
+      if (vs && !ABBR.test(opp)) return json({ error: "unknown team" }, 400);
+      const d = await get(P + "/players/" + id + "/games" + q(vs ? { limit: 20, opponent: opp } : { limit: 100 }), vs ? 21600 : 1800), games = (d.games || []).map(gameRow).filter(Boolean);
+      if (vs) return json({ id, opp, games });
+      const x = info(id), named = d.player_name && d.player_name !== id ? d.player_name : "", g0 = (d.games || [])[0] || {};
+      return json({ id, name: named || String(u.get("n") || "").slice(0, 60) || (x && x[7]) || "Player", team: g0.team_abbr || "", goalie: games.length ? games[0].goalie : false, age: x ? age(x[1], now) : null, ioc: (x && x[5]) || "", pos: (x && x[6]) || "", pic: pic(id), games });
+    }
+    return json({ error: "not found" }, 404);
+  } catch (e) { return json({ error: "PropLine did not answer (" + String(e.message || e).slice(0, 60) + "). Try again in a minute." }, 502); }
+}

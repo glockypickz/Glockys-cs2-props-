@@ -6,6 +6,7 @@ import { handleSupport, handleSupportAdmin, isSupportAdminPath } from "./support
 import { handleAsk, isAskPath } from "./ask_ai.js";
 import { handleWins, isWinsPath } from "./wins_api.js";
 import { handleTennis } from "./tennis_api.js";
+import { handleHockey } from "./hockey_api.js";
 import { handleSlip, isSlipPath } from "./slip_ai.js";
 
 const KEY_HASH = "07ba3c41d62c5e42aee4040361070343a7454bafdc5ed8490c3b5c1ae2271a4d";
@@ -154,6 +155,17 @@ async function citoGet(env, ctx, path, ttl) {
   if (hit) return hit.json();
   const r = await fetch(CITO + path, { headers: { "x-api-key": env.CITO_API_KEY, accept: "application/json", "user-agent": "glockys-prop-grader" } });
   if (!r.ok) throw new Error("cito " + r.status);
+  const b = await r.json();
+  ctx.waitUntil(cache.put(key, new Response(JSON.stringify(b), { headers: { "content-type": "application/json", "Cache-Control": "public, max-age=" + ttl } })));
+  return b;
+}
+// PropLine (admin Hockey tab). Kept at the edge for `ttl` seconds so repeat views do not use up the daily requests.
+async function propLineGet(env, ctx, path, ttl) {
+  const cache = caches.default, key = new Request("https://propline-cache.internal" + path);
+  const hit = await cache.match(key);
+  if (hit) return hit.json();
+  const r = await fetch("https://api.prop-line.com/v1" + path, { headers: { "X-API-Key": env.PROPLINE_API_KEY, accept: "application/json" } });
+  if (!r.ok) throw new Error(r.status === 401 ? "it rejected the key" : r.status === 429 ? "daily limit reached" : "error " + r.status);
   const b = await r.json();
   ctx.waitUntil(cache.put(key, new Response(JSON.stringify(b), { headers: { "content-type": "application/json", "Cache-Control": "public, max-age=" + ttl } })));
   return b;
@@ -309,6 +321,8 @@ export default {
     if (url.pathname.startsWith("/push/")) return handlePush(request, env, url, KEY_HASH);
     if (url.pathname.startsWith("/support/")) return handleSupport(request, env, url, KEY_HASH, ctx);
     if (isAskPath(url.pathname)) return handleAsk(request, env, url, KEY_HASH);
+    if (url.pathname === "/admin/hockey") return handleHockey(request, env, KEY_HASH, (p, ttl) => propLineGet(env, ctx, p, ttl), Date.now(),
+      () => env.ASSETS.fetch(new Request(url.origin + "/hockey_players.json")).then(async (r) => (r.ok ? (await r.json()).players || {} : {})));
     if (url.pathname === "/admin/tennis") return handleTennis(request, env, KEY_HASH, (p, ttl) => citoGet(env, ctx, p, ttl), Date.now(), () => tennisPhotos(env, url),
       () => env.ASSETS.fetch(new Request(url.origin + "/tennis_picks.json")).then((r) => (r.ok ? r.json() : null)));
     if (url.pathname === "/tennis_picks.json") return new Response("Not found", { status: 404 }); // admin only, through /admin/tennis
