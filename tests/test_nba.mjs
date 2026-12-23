@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import * as NT from "../nba_teams.js";
 import { handleNba, gameRow, propRows, context } from "../nba_api.js";
 const N = createRequire(import.meta.url)("../nba.js");
 const KEY = "k", HASH = createHash("sha256").update(KEY).digest("hex"), env = { PROPLINE_API_KEY: "secret-x" }, NOW = Date.parse("2026-12-23T03:20:00Z");
@@ -43,6 +44,31 @@ test("games list drops old and far-off games", async () => {
   assert.deepEqual(r.games.map((g) => [g.id, g.live]), [["302", true], ["303", false]]);
 });
 test("server code stays off the public site, the tab is admin only, and all 30 teams have colors", () => {
-  assert.match(readFileSync(new URL("../.assetsignore", import.meta.url), "utf8"), /^nba_api\.js$/m); assert.match(readFileSync(new URL("../app.js", import.meta.url), "utf8"), /tab==='nba'\)&&!shadowOK\(\)/);
+  assert.match(readFileSync(new URL("../.assetsignore", import.meta.url), "utf8"), /^nba_api\.js$/m); assert.match(readFileSync(new URL("../.assetsignore", import.meta.url), "utf8"), /^nba_teams\.js$/m); assert.match(readFileSync(new URL("../app.js", import.meta.url), "utf8"), /tab==='nba'\)&&!shadowOK\(\)/);
   assert.equal(Object.keys(N.TM).length, 30); assert.equal(N.city("Portland Trail Blazers"), "Portland"); assert.equal(N.city("Oklahoma City Thunder"), "Oklahoma City");
+});
+
+const boxOf = (a, b, x = {}) => ({ status: "final", stats: [a, b].flatMap((t, ti) => Array.from({ length: 8 }, (_, i) => Object.entries({ minutes: 30, points: ti ? 10 : 20, field_goals_attempted: 12, field_goals_made: 5, threes_attempted: 4, threes: 1, shot_rim_fga: 5, shot_rim_fgm: 3 }).map(([k, v]) => ({ player_id: "nba:" + (100 * NT.TEAMS.indexOf(t) + 1000 + i), team_abbr: t, stat_type: k, stat_value: v }))).flat()), ...x });
+test("box scores: only complete finished games count, and defense is what the other team did", () => {
+  const t = NT.boxRows(boxOf("DAL", "GSW")); assert.deepEqual(Object.keys(t), ["DAL", "GSW"]); assert.equal(Object.values(t.DAL)[0][1], 20);
+  assert.equal(NT.boxRows(boxOf("DAL", "GSW", { status: "in_progress" })), null); assert.equal(NT.boxRows({ status: "final", stats: [] }), null);
+  const g = (me, op) => Object.fromEntries([1, 2, 3, 4, 5].map((i) => [i, ["2026-12-0" + i, op, t[me]]])), pos = Object.fromEntries(Object.keys(t.DAL).concat(Object.keys(t.GSW)).map((p, i) => [p, "GFC"[i % 3]]));
+  const T = NT.table([NT.part({ DAL: g("DAL", "GSW"), GSW: g("GSW", "DAL") }, pos)]).teams;
+  assert.equal(T.DAL.off.A[1], 160); assert.equal(T.GSW.def.A[1], 160); assert.equal(T.DAL.def.A[1], 80); assert.equal(T.DAL.off.A[23], 64); assert.equal(T.DAL.off.A[24], 32); assert.equal(T.DAL.defR, undefined);
+});
+test("the collector reads new games once, keeps going past a bad one, and stops when requests run low", async () => {
+  const kv = {}, KV = { get: async (k) => (kv[k] ? JSON.parse(kv[k]) : null), put: async (k, v) => { kv[k] = v; } }, e = { WINS: KV, PROPLINE_API_KEY: "x" }; let boxes = 0;
+  const get = async (p) => { if (/scores/.test(p)) return [[1111, "final"], [2222, "final"], [3333, "scheduled"], [4444, "final"]].map(([id, status]) => ({ id, status, season_type: "regular", commence_time: "2026-12-20T00:00:00Z" })); if (/ids/.test(p)) return { players: [] }; boxes++; if (/2222/.test(p)) throw new Error("error 500"); return boxOf("DAL", "GSW"); };
+  await NT.updateGames(e, get, NOW, () => false); assert.equal(boxes, 0);
+  const s = await NT.updateGames(e, get, NOW); assert.deepEqual(Object.keys(s.done), ["1111", "4444"]); assert.equal(s.bad[2222], 1); assert.equal(boxes, 3);
+  const g = await NT.readGame(KV, ["DAL", "GSW"]); assert.equal(g.games.DAL.length, 2); await NT.updateGames(e, get, NOW + 1000); assert.equal(boxes, 3);
+  assert.equal(await NT.updateGames({}, get, NOW), "off");
+});
+test("grades: more minutes, a softer defense or a teammate out raise the projection; no letter on goblins or one-sided longshots", () => {
+  const row = [34, 24, 7, 5, 2, 6, 9, 18, 5, 1, 1, 2, 2], h = Array(20).fill(row), lg = row.map((v) => v / 40), f = Array(12).fill(1), base = N.proj(h, lg, f, null, 2);
+  const soft = f.slice(); soft[1] = 1.1; assert.ok(N.proj(h, lg, soft, null, 2).pts > base.pts); assert.ok(N.proj(h, lg, f, [30, 0, 5, 4, 0, 0, 0, 14], 2).pts > base.pts); assert.ok(N.proj(h, lg, f, null, 20).min < base.min);
+  assert.ok(N.proj(h.map((r) => r.map((v, i) => (i === 12 ? 6 : v))), lg, f, null, 2).min < base.min); assert.equal(N.proj(h.slice(0, 7), lg, f, null, 2), null);
+  assert.ok(Math.abs(base.twa - (base.fga - base.tpa)) < 1e-9); assert.ok(Math.abs(base.pra - base.pts - base.reb - base.ast) < 1e-9);
+  assert.equal(N.grade("pts", 30, 20.5, "standard", 1, 1).pick, "OVER"); assert.equal(N.grade("pts", 12, 20.5, "standard", 1, 1).pick, "UNDER"); assert.match(N.grade("pts", 30, 20.5, "standard", 1, 1).grade, /^A/);
+  assert.equal(N.grade("pts", 30, 15.5, "goblin", 1, null).grade, ""); assert.equal(N.grade("pts", 12, 20.5, "standard", 1.5, null).grade, ""); assert.equal(N.rk(1), "the most"); assert.equal(N.rk(30), "the fewest");
 });

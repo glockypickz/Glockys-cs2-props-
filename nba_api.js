@@ -1,14 +1,18 @@
 // Admin-only NBA tab: /admin/nba?do=home|props|ctx|search|player. Reads PropLine (PROPLINE_API_KEY, the same key as Hockey) and returns small, tidy JSON.
-// Saves nothing and never touches CS2. `get` is worker.js propLineGet (edge-cached, so repeat views cost no requests).
+// Pages save nothing; nba_teams.js collects box scores in the background. Never touches CS2. `get` is worker.js propLineGet (edge-cached, so repeat views cost no requests).
 import { isAdmin } from "./beta_auth.js";
 import { age } from "./hockey_api.js";
+import { readGame, group, TEAMS } from "./nba_teams.js";
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const ID = /^nba:\d{2,12}$/, EV = /^\d{3,12}$/, P = "/sports/basketball_nba";
 const num = (v) => (v === null || v === undefined || v === "" || isNaN(v) ? null : Number(v));
 const q = (o) => "?" + new URLSearchParams(o).toString();
-export const MARKETS = { player_points: "pts", player_rebounds: "reb", player_assists: "ast", player_threes: "tpm", player_points_rebounds_assists: "pra", player_points_rebounds: "pr", player_points_assists: "pa", player_rebounds_assists: "ra", player_steals: "stl", player_blocks: "blk", player_blocks_steals: "sb", player_turnovers: "tov" };
-const STAT = { min: "minutes", pts: "points", reb: "rebounds", ast: "assists", tpm: "threes", stl: "steals", blk: "blocks", tov: "turnovers", fga: "field_goals_attempted" };
+export const MARKETS = { player_points: "pts", player_rebounds: "reb", player_assists: "ast", player_threes: "tpm", player_points_rebounds_assists: "pra", player_points_rebounds: "pr", player_points_assists: "pa", player_rebounds_assists: "ra", player_steals: "stl", player_blocks: "blk", player_blocks_steals: "sb", player_turnovers: "tov",
+  player_field_goals_made: "fgm", player_field_goals_attempted: "fga", player_twos_made: "twm", player_twos_attempted: "twa", player_threes_attempted: "tpa" };
+const STAT = { min: "minutes", pts: "points", reb: "rebounds", ast: "assists", tpm: "threes", stl: "steals", blk: "blocks", tov: "turnovers", fga: "field_goals_attempted", fgm: "field_goals_made", tpa: "threes_attempted", twa: "twos_attempted", twm: "twos_made", fta: "free_throws_attempted", pf: "personal_fouls",
+  rima: "shot_rim_fga", rimm: "shot_rim_fgm", pna: "shot_paint_fga", pnm: "shot_paint_fgm", mida: "shot_mid_fga", midm: "shot_mid_fgm", c3a: "shot_corner3_fga", c3m: "shot_corner3_fgm", ab3a: "shot_atb3_fga", ab3m: "shot_atb3_fgm" };
 
+const ABBR = Object.fromEntries("Atlanta Hawks:ATL|Brooklyn Nets:BKN|Boston Celtics:BOS|Charlotte Hornets:CHA|Chicago Bulls:CHI|Cleveland Cavaliers:CLE|Dallas Mavericks:DAL|Denver Nuggets:DEN|Detroit Pistons:DET|Golden State Warriors:GSW|Houston Rockets:HOU|Indiana Pacers:IND|Los Angeles Clippers:LAC|Los Angeles Lakers:LAL|Memphis Grizzlies:MEM|Miami Heat:MIA|Milwaukee Bucks:MIL|Minnesota Timberwolves:MIN|New Orleans Pelicans:NOP|New York Knicks:NYK|Oklahoma City Thunder:OKC|Orlando Magic:ORL|Philadelphia 76ers:PHI|Phoenix Suns:PHX|Portland Trail Blazers:POR|Sacramento Kings:SAC|San Antonio Spurs:SAS|Toronto Raptors:TOR|Utah Jazz:UTA|Washington Wizards:WAS".split("|").map((x) => x.split(":")));
 // One finished game from the player's side. null for preseason, unfinished games, and games he did not play in.
 export function gameRow(g) {
   if (!g || g.status !== "final" || !g.season_type || /pre|star/i.test(g.season_type)) return null;
@@ -40,7 +44,8 @@ export function context(ev, inj, lu) {
   const line = ((lu && lu.games) || []).find((g) => String(g.event_id) === String(ev.id));
   return [ev.away_team, ev.home_team].map((name) => {
     const L = line && (line.teams || []).find((t) => t.team === name), st = ((L && L.players) || []).filter((p) => p.role === "starter");
-    return { name, ok: !!L && L.status === "confirmed", five: st.length === 5 ? st.map((p) => ({ id: ID.test(p.player_id || "") ? p.player_id : "", name: p.player_name || "", pos: p.position || "" })) : [],
+    const act = L && L.status === "confirmed" ? L.players.filter((p) => ID.test(p.player_id || "") && p.role !== "inactive").map((p) => p.player_id) : [];
+    return { name, dressed: act.length >= 8 ? act : null, ok: !!L && L.status === "confirmed", five: st.length === 5 ? st.map((p) => ({ id: ID.test(p.player_id || "") ? p.player_id : "", name: p.player_name || "", pos: p.position || "" })) : [],
       inj: ((inj && inj.players) || []).filter((p) => p.team === name).map((p) => {
         // the NBA's report counts only when it is about this game; an older one says nothing about tonight
         const now = p.official_status && Math.abs(Date.parse(p.official_game_at) - Date.parse(ev.commence_time)) < 6 * 36e5;
@@ -71,7 +76,13 @@ export async function handleNba(request, env, keyHash, get, now = Date.now(), pe
       if (!EV.test(id)) return json({ error: "unknown game" }, 400);
       const ev = (await get(P + "/events", 600)).find((e) => String(e.id) === id); if (!ev) return json({ error: "This game is no longer listed." }, 404);
       const [inj, lu] = await Promise.all([get(P + "/injuries", 600), get(P + "/lineups", 180).catch(() => null)]);
-      return json({ id, teams: context(ev, inj, lu) });
+      const names = [ev.away_team, ev.home_team], ids = await get(P + "/players/ids", 86400).catch(() => null), roster = ((ids || {}).players || []);
+      const ab = names.map((n) => ABBR[n]).filter((a) => TEAMS.includes(a)), st = ab.length === 2 ? await readGame(env.WINS, ab).catch(() => null) : null, who = {};
+      if (st) for (const a of ab) for (const g of st.games[a]) for (const p in g[3]) who[p] = null;
+      for (const p of roster) if (p.player_id in who) who[p.player_id] = [p.name, group(p.position), p.team_abbr || ""];
+      const T = st && st.table.teams;
+      return json({ id, start: ev.commence_time, who, lg: st && st.table.lg, avg: st && st.table.avg, full: !!st && st.table.n === 30, done: st ? st.done : 0, todo: st ? st.todo : 0,
+        teams: context(ev, inj, lu).map((t) => { const a = ABBR[t.name] || ""; return { ...t, ab: a, games: (st && st.games[a]) || [], tb: (T && T[a]) || null }; }) });
     }
     if (what === "search") {
       const s = String(u.get("q") || "").trim().slice(0, 40); if (s.length < 3) return json({ players: [] });

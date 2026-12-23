@@ -8,6 +8,7 @@ import { handleWins, isWinsPath } from "./wins_api.js";
 import { handleTennis } from "./tennis_api.js";
 import { handleHockey } from "./hockey_api.js";
 import { handleNba } from "./nba_api.js";
+import { updateGames } from "./nba_teams.js";
 import { saveHockeyLines } from "./hockey_lines.js";
 import { updateShots } from "./hockey_teams.js";
 import { handleSlip, isSlipPath } from "./slip_ai.js";
@@ -163,6 +164,8 @@ async function citoGet(env, ctx, path, ttl) {
   return b;
 }
 // PropLine (admin Hockey tab). Kept at the edge for `ttl` seconds so repeat views do not use up the daily requests.
+const PL = { left: null, reset: 0 }, SPARE = 120; // the background collectors stop at SPARE so the tabs and the line saver always have requests left
+const plRoom = () => PL.left === null || Date.now() > PL.reset * 1000 || PL.left > SPARE;
 async function propLineGet(env, ctx, path, ttl) {
   const cache = caches.default, key = new Request("https://propline-cache.internal" + path);
   const hit = ttl ? await cache.match(key) : null; // ttl 0: always fresh
@@ -170,6 +173,7 @@ async function propLineGet(env, ctx, path, ttl) {
   const ask = () => fetch("https://api.prop-line.com/v1" + path, { headers: { "X-API-Key": env.PROPLINE_API_KEY, accept: "application/json" } });
   let r = await ask();
   if ((r.status === 429 || r.status === 503) && Number(r.headers.get("retry-after")) <= 3) { await new Promise((f) => setTimeout(f, 1500)); r = await ask(); } // too many at once, not the daily limit
+  if (r.headers.get("x-daily-remaining") !== null) { PL.left = Number(r.headers.get("x-daily-remaining")); PL.reset = Number(r.headers.get("x-daily-reset")) || 0; }
   if (!r.ok) throw new Error(r.status === 401 ? "it rejected the key" : r.status === 429 ? "daily limit reached" : "error " + r.status);
   const b = await r.json();
   if (ttl) ctx.waitUntil(cache.put(key, new Response(JSON.stringify(b), { headers: { "content-type": "application/json", "Cache-Control": "public, max-age=" + ttl } })));
@@ -300,6 +304,15 @@ async function dispatch(env, wf) {
     body: JSON.stringify({ ref: "main" }) });
   if (!r.ok) console.log("dispatch", wf, r.status, (await r.text()).slice(0, 200));
 }
+// Hockey lines first (they cannot be collected later), then box scores for the Hockey and NBA tabs while there are requests to spare.
+async function propLineJobs(env, ctx) {
+  const get = (p, ttl) => propLineGet(env, ctx, p, ttl || 0), log = (n) => (e) => console.log(n, e.message);
+  await saveHockeyLines(env, get).catch(log("hockey lines"));
+  if (!env.WINS || Number(await env.WINS.get("pl:low")) * 1000 > Date.now()) return; // low for today
+  await updateGames(env, get, Date.now(), plRoom).catch(log("nba teams"));
+  if (plRoom()) await updateShots(env, get).catch(log("hockey teams"));
+  if (!plRoom()) await env.WINS.put("pl:low", String(PL.reset));
+}
 async function cronJobs(event, env) {
   if (!env.GH_DISPATCH_TOKEN) return;
   const d = new Date(event.scheduledTime), m = d.getUTCMinutes(), h = d.getUTCHours();
@@ -313,7 +326,7 @@ async function cronJobs(event, env) {
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(cronJobs(event, env));
-    ctx.waitUntil(saveHockeyLines(env, (p) => propLineGet(env, ctx, p, 0)).catch((e) => console.log("hockey lines", e.message)).then(() => updateShots(env, (p) => propLineGet(env, ctx, p, 0))).catch((e) => console.log("hockey teams", e.message))); // separate from the CS2 jobs
+    ctx.waitUntil(propLineJobs(env, ctx)); // separate from the CS2 jobs
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
