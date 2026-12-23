@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { handleHockey, gameRow, propRows, boxRow, context, fullName, age } from "../hockey_api.js";
+import { due, saveHockeyLines, savedSummary, savedPage } from "../hockey_lines.js";
 const H = createRequire(import.meta.url)("../hockey.js");
 const KEY = "k", HASH = createHash("sha256").update(KEY).digest("hex"), env = { PROPLINE_API_KEY: "secret-x" }, NOW = Date.parse("2026-12-23T02:00:00Z");
 const req = (qs, key = KEY) => new Request("https://x.test/admin/hockey?" + qs, { headers: key ? { "X-Admin-Key": key } : {} });
@@ -11,7 +12,7 @@ const G = { status: "final", season: "2026-27", season_type: "regular", commence
 
 test("customers are refused before PropLine is called", async () => {
   let n = 0;
-  for (const k of [null, "bad"]) for (const d of ["home", "props&id=1035247", "search&q=abc", "player&id=nhl:8478403", "vs&id=nhl:8478403&opp=ANA", "ctx&id=1035247", "box&id=1032322"]) assert.equal((await handleHockey(req("do=" + d, k), env, HASH, async () => { n++; return {}; })).status, 403);
+  for (const k of [null, "bad"]) for (const d of ["home", "props&id=1035247", "search&q=abc", "player&id=nhl:8478403", "vs&id=nhl:8478403&opp=ANA", "ctx&id=1035247", "box&id=1032322", "saved", "export"]) assert.equal((await handleHockey(req("do=" + d, k), env, HASH, async () => { n++; return {}; })).status, 403);
   assert.equal(n, 0);
 });
 test("missing key, bad ids and a dead API give clear errors, and never the key", async () => {
@@ -45,7 +46,7 @@ test("windows and hit counts: ties do not count as over or under", () => {
 });
 test("server file is not public and the tab is admin only", () => {
   const root = new URL("../", import.meta.url), a = readFileSync(new URL("app.js", root), "utf8");
-  assert.match(readFileSync(new URL(".assetsignore", root), "utf8"), /^hockey_api\.js$/m); assert.match(a, /tab==='hockey'\)&&!shadowOK\(\)/); assert.match(a, /shadowOK\(\)\?\[.*'hockey'/);
+  assert.match(readFileSync(new URL(".assetsignore", root), "utf8"), /^hockey_api\.js$/m); assert.match(readFileSync(new URL(".assetsignore", root), "utf8"), /^hockey_lines\.js$/m); assert.match(a, /tab==='hockey'\)&&!shadowOK\(\)/); assert.match(a, /shadowOK\(\)\?\[.*'hockey'/);
 });
 
 const SK = (n, toi, sog = 2, fo = 1) => [n, toi, sog, 0, fo], ids = (k) => "nhl:84784" + (10 + k);
@@ -81,4 +82,23 @@ test("opponent shots allowed: soft teams raise shots, tough ones lower them, and
 test("props go to the right team, and cities read well", () => {
   const g = { home: "New York Rangers", away: "New Jersey Devils" }; assert.equal(H.side("New Jersey", g), g.away); assert.equal(H.side("New York Rangers", g), g.home);
   assert.deepEqual(["Toronto Maple Leafs", "St. Louis Blues", "Vegas Golden Knights", "New York Islanders"].map(H.city), ["Toronto", "St. Louis", "Vegas", "New York"]);
+});
+
+const kv = () => { const m = new Map(); return { m, get: async (k) => (m.has(k) ? JSON.parse(m.get(k)) : null), put: async (k, v) => void m.set(k, v), list: async ({ prefix, limit, cursor }) => { const a = [...m.keys()].filter((k) => k.startsWith(prefix)).sort(), i = Number(cursor || 0); return { keys: a.slice(i, i + limit).map((name) => ({ name })), list_complete: i + limit >= a.length, cursor: String(i + limit) }; } }; };
+const T0 = Date.parse("2026-12-26T23:00:00Z"), at = (m) => T0 + m * 6e4;
+const feed = (n, o = {}) => { const c = { ev: 0, odds: [] }; const f = async (p) => { if (p.endsWith("/events")) { c.ev++; return Array.from({ length: n }, (_, i) => ({ id: 1000 + i, commence_time: "2026-12-26T23:00:00Z", home_team: "B", away_team: "A" })); } c.odds.push(p); if (o.fail) throw new Error("error 500"); return { live: !!o.live, commence_time: "2026-12-26T23:00:00Z", bookmakers: o.empty ? [] : [{ key: "prizepicks", markets: [{ key: "player_shots_on_goal", outcomes: [{ name: "Over", description: "X", player_id: "nhl:8478403", point: 2.5, dfs_odds_type: "standard" }] }] }] }; }; f.c = c; return f; };
+test("line saver: a busy night is fully saved and refreshed, inside the request budget", async () => {
+  const WINS = kv(), e = { WINS, PROPLINE_API_KEY: "x" }, get = feed(8); for (let m = -400; m <= 60; m += 10) await saveHockeyLines(e, get, at(m));
+  const s = await savedSummary(WINS); assert.deepEqual([s.n, s.rows, s.err], [8, 8, ""]); assert.equal(get.c.odds.length, 16); assert.ok(get.c.ev <= 4);
+  const pg = await savedPage(WINS, ""); assert.equal(pg.games.length, 8); assert.equal(pg.cursor, ""); for (const g of pg.games) { assert.ok(g.at < T0 && T0 - g.at <= 25 * 6e4); assert.deepEqual(g.rows[0], ["prizepicks", "nhl:8478403", "X", "", "sog", 2.5, "standard", 1, null]); }
+  assert.ok([...WINS.m.keys()].every((k) => k.startsWith("hkl:")));
+});
+test("line saver: no key means no calls; started games, empty boards and errors save nothing and say why", async () => {
+  const g0 = feed(1); assert.equal(await saveHockeyLines({ WINS: kv() }, g0, at(-20)), "off"); assert.equal(g0.c.ev, 0);
+  for (const [o, msg] of [[{ live: true }, ""], [{ empty: true }, "no lines posted for A @ B"], [{ fail: true }, "lines: error 500"]]) { const WINS = kv(); await saveHockeyLines({ WINS, PROPLINE_API_KEY: "x" }, feed(1, o), at(-20)); const s = await savedSummary(WINS); assert.deepEqual([s.n, s.err], [0, msg]); }
+  assert.equal(due({ games: [{ id: "1", start: "2026-12-26T23:00:00Z" }], saved: {} }, at(1)).length, 0);
+});
+test("line saver: a failed save is tried again next run and clears the warning; downloads page past 20 games", async () => {
+  const WINS = kv(), e = { WINS, PROPLINE_API_KEY: "x" }; await saveHockeyLines(e, feed(1, { fail: true }), at(-40)); await saveHockeyLines(e, feed(1), at(-30)); const s = await savedSummary(WINS); assert.deepEqual([s.n, s.err], [1, ""]);
+  for (let i = 0; i < 25; i++) await WINS.put("hkl:g:2026-12-27:" + (100 + i), JSON.stringify({ id: i, rows: [] })); const a = await savedPage(WINS, ""), b = await savedPage(WINS, a.cursor); assert.deepEqual([a.games.length, b.games.length, b.cursor], [20, 6, ""]);
 });

@@ -1,11 +1,12 @@
 // Admin-only Hockey tab: /admin/hockey?do=home|props|ctx|box|search|player|vs. Reads PropLine (PROPLINE_API_KEY) and returns small, tidy JSON.
-// Nothing is saved: lines are read when an admin opens a game. `get` is worker.js propLineGet (edge-cached, so repeat views cost no requests).
+// Pages save nothing; hockey_lines.js saves the lines before each game. `get` is worker.js propLineGet (edge-cached, so repeat views cost no requests).
 import { isAdmin } from "./beta_auth.js";
+import { savedSummary, savedPage } from "./hockey_lines.js";
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const ID = /^nhl:\d{5,9}$/, EV = /^\d{3,12}$/, ABBR = /^[A-Z]{2,4}$/;
 const num = (v) => (v === null || v === undefined || v === "" || isNaN(v) ? null : Number(v));
 const q = (o) => "?" + new URLSearchParams(o).toString(), P = "/sports/hockey_nhl";
-const MARKETS = { player_shots_on_goal: "sog", goalie_saves: "sv", player_points: "pts", player_goals: "g", player_assists: "a", player_blocked_shots: "blk", player_power_play_points: "ppp" };
+export const MARKETS = { player_shots_on_goal: "sog", goalie_saves: "sv", player_points: "pts", player_goals: "g", player_assists: "a", player_blocked_shots: "blk", player_power_play_points: "ppp" };
 export const STAT = { sog: "shots_on_goal", g: "goals", a: "assists", pts: "points_nhl", blk: "blocked_shots", hit: "hits", ppp: "power_play_points", toi: "time_on_ice", sv: "saves", sa: "shots_against", ga: "goals_against" };
 
 // One finished game from the player's side. null for preseason, unfinished games, and games he did not play in.
@@ -82,6 +83,8 @@ export async function handleHockey(request, env, keyHash, get, now = Date.now(),
         .map((e) => ({ id: String(e.id), start: e.commence_time, live: !!e.live || Date.parse(e.commence_time) <= now, home: e.home_team, away: e.away_team, hl: e.home_team_logo_url || "", al: e.away_team_logo_url || "" }));
       return json({ games: games.filter((g) => !g.live).concat(games.filter((g) => g.live)) }); // started games go last
     }
+    if (what === "saved") return json(await savedSummary(env.WINS));
+    if (what === "export") return env.WINS ? json(await savedPage(env.WINS, u.get("cursor"))) : json({ error: "storage is not set up" }, 503);
     if (what === "props") {
       if (!EV.test(id)) return json({ error: "unknown game" }, 400);
       const rows = propRows(await get(P + "/events/" + id + "/odds" + q({ bookmakers: "prizepicks,underdog", markets: Object.keys(MARKETS).join(",") }), 300));

@@ -7,6 +7,7 @@ import { handleAsk, isAskPath } from "./ask_ai.js";
 import { handleWins, isWinsPath } from "./wins_api.js";
 import { handleTennis } from "./tennis_api.js";
 import { handleHockey } from "./hockey_api.js";
+import { saveHockeyLines } from "./hockey_lines.js";
 import { handleSlip, isSlipPath } from "./slip_ai.js";
 
 const KEY_HASH = "07ba3c41d62c5e42aee4040361070343a7454bafdc5ed8490c3b5c1ae2271a4d";
@@ -162,14 +163,14 @@ async function citoGet(env, ctx, path, ttl) {
 // PropLine (admin Hockey tab). Kept at the edge for `ttl` seconds so repeat views do not use up the daily requests.
 async function propLineGet(env, ctx, path, ttl) {
   const cache = caches.default, key = new Request("https://propline-cache.internal" + path);
-  const hit = await cache.match(key);
+  const hit = ttl ? await cache.match(key) : null; // ttl 0: always fresh
   if (hit) return hit.json();
   const ask = () => fetch("https://api.prop-line.com/v1" + path, { headers: { "X-API-Key": env.PROPLINE_API_KEY, accept: "application/json" } });
   let r = await ask();
   if ((r.status === 429 || r.status === 503) && Number(r.headers.get("retry-after")) <= 3) { await new Promise((f) => setTimeout(f, 1500)); r = await ask(); } // too many at once, not the daily limit
   if (!r.ok) throw new Error(r.status === 401 ? "it rejected the key" : r.status === 429 ? "daily limit reached" : "error " + r.status);
   const b = await r.json();
-  ctx.waitUntil(cache.put(key, new Response(JSON.stringify(b), { headers: { "content-type": "application/json", "Cache-Control": "public, max-age=" + ttl } })));
+  if (ttl) ctx.waitUntil(cache.put(key, new Response(JSON.stringify(b), { headers: { "content-type": "application/json", "Cache-Control": "public, max-age=" + ttl } })));
   return b;
 }
 const TK_SKIP = new Set(["team", "esports", "esport", "gaming", "club", "clan", "gg"]);
@@ -308,7 +309,10 @@ async function cronJobs(event, env) {
 }
 
 export default {
-  async scheduled(event, env, ctx) { ctx.waitUntil(cronJobs(event, env)); },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(cronJobs(event, env));
+    ctx.waitUntil(saveHockeyLines(env, (p) => propLineGet(env, ctx, p, 0)).catch((e) => console.log("hockey lines", e.message))); // separate from the CS2 jobs
+  },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     // Beta login (beta_auth.js). Off / fail-open unless the BETA KV binding + SESSION_SECRET exist and the owner turned the gate on.
