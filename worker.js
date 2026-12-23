@@ -8,6 +8,7 @@ import { handleWins, isWinsPath } from "./wins_api.js";
 import { handleTennis } from "./tennis_api.js";
 import { handleHockey } from "./hockey_api.js";
 import { saveHockeyLines } from "./hockey_lines.js";
+import { updateShots } from "./hockey_teams.js";
 import { handleSlip, isSlipPath } from "./slip_ai.js";
 
 const KEY_HASH = "07ba3c41d62c5e42aee4040361070343a7454bafdc5ed8490c3b5c1ae2271a4d";
@@ -311,7 +312,7 @@ async function cronJobs(event, env) {
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(cronJobs(event, env));
-    ctx.waitUntil(saveHockeyLines(env, (p) => propLineGet(env, ctx, p, 0)).catch((e) => console.log("hockey lines", e.message))); // separate from the CS2 jobs
+    ctx.waitUntil(saveHockeyLines(env, (p) => propLineGet(env, ctx, p, 0)).catch((e) => console.log("hockey lines", e.message)).then(() => updateShots(env, (p) => propLineGet(env, ctx, p, 0))).catch((e) => console.log("hockey teams", e.message))); // separate from the CS2 jobs
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);

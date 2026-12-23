@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { handleHockey, gameRow, propRows, boxRow, context, fullName, age } from "../hockey_api.js";
 import { due, saveHockeyLines, savedSummary, savedPage } from "../hockey_lines.js";
+import { updateShots, teamRanks, readShots } from "../hockey_teams.js";
 const H = createRequire(import.meta.url)("../hockey.js");
 const KEY = "k", HASH = createHash("sha256").update(KEY).digest("hex"), env = { PROPLINE_API_KEY: "secret-x" }, NOW = Date.parse("2026-12-23T02:00:00Z");
 const req = (qs, key = KEY) => new Request("https://x.test/admin/hockey?" + qs, { headers: key ? { "X-Admin-Key": key } : {} });
@@ -46,7 +47,7 @@ test("windows and hit counts: ties do not count as over or under", () => {
 });
 test("server file is not public and the tab is admin only", () => {
   const root = new URL("../", import.meta.url), a = readFileSync(new URL("app.js", root), "utf8");
-  assert.match(readFileSync(new URL(".assetsignore", root), "utf8"), /^hockey_api\.js$/m); assert.match(readFileSync(new URL(".assetsignore", root), "utf8"), /^hockey_lines\.js$/m); assert.match(a, /tab==='hockey'\)&&!shadowOK\(\)/); assert.match(a, /shadowOK\(\)\?\[.*'hockey'/);
+  assert.match(readFileSync(new URL(".assetsignore", root), "utf8"), /^hockey_api\.js$/m); assert.match(readFileSync(new URL(".assetsignore", root), "utf8"), /^hockey_lines\.js$/m); assert.match(readFileSync(new URL(".assetsignore", root), "utf8"), /^hockey_teams\.js$/m); assert.match(a, /tab==='hockey'\)&&!shadowOK\(\)/); assert.match(a, /shadowOK\(\)\?\[.*'hockey'/);
 });
 
 const SK = (n, toi, sog = 2, fo = 1) => [n, toi, sog, 0, fo], ids = (k) => "nhl:84784" + (10 + k);
@@ -67,7 +68,7 @@ test("a confirmed lineup beats the injury report, and a tap beats both", () => {
 test("box scores: goalies and players who did not dress are left out; unfinished games are refused", () => {
   const st = (id, t, v) => ({ player_id: id, player_name: "N", team_abbr: "ANA", stat_type: t, stat_value: v });
   const d = { id: 5, status: "final", commence_time: "x", stats: [st("nhl:8478403", "time_on_ice", 20), st("nhl:8478403", "shots_on_goal", 4), st("nhl:8478404", "time_on_ice", 60), st("nhl:8478404", "saves", 30), st("nhl:8478405", "time_on_ice", 0), st(null, "goals", 1)] };
-  assert.deepEqual(boxRow(d).teams, { ANA: { "nhl:8478403": ["N", 20, 4, 0, 0] } }); assert.equal(boxRow({ ...d, status: "in_progress" }), null);
+  assert.deepEqual(boxRow(d).teams, { ANA: { "nhl:8478403": ["N", 20, 4, 0, 0, 0, 0, 0] } }); assert.equal(boxRow({ ...d, status: "in_progress" }), null);
 });
 test("game context: last 15 finals before this game, day-to-day is not out, thin lineups are not trusted", () => {
   const ev = { id: 9, away_team: "A", home_team: "B", commence_time: "2026-12-26T23:00:00Z" }, sc = Array.from({ length: 20 }, (_, i) => ({ id: i, status: i === 19 ? "in_progress" : "final", home_team: "A", away_team: "C", commence_time: "2026-12-" + String(i + 1).padStart(2, "0") }));
@@ -115,4 +116,21 @@ test("goalies: box scores carry saves and shots faced, and the lineup says who s
   assert.deepEqual(boxRow({ id: 5, status: "final", stats: [st("nhl:1000001", "time_on_ice", 60), st("nhl:1000001", "shots_against", 30), st("nhl:1000001", "saves", 28), st("nhl:1000002", "saves", 0), st("nhl:1000002", "shots_against", 0)] }).gk, { ANA: { "nhl:1000001": [28, 30] } });
   const lu = (status) => ({ games: [{ event_id: 9, teams: [{ team: "A", status, players: [{ player_id: "nhl:1000001", player_name: "Two", position: "G", role: "active" }, { player_id: "nhl:1000002", player_name: "One", position: "G", role: "starter", status }] }] }] }), ev = { id: 9, away_team: "A", home_team: "B", commence_time: "2026-12-26T23:00:00Z" };
   assert.deepEqual(context(ev, [], null, lu("confirmed")).map((t) => t.goalie), [{ id: "nhl:1000002", name: "One", ok: true }, null]); assert.equal(context(ev, [], null, lu("expected"))[0].goalie.ok, false);
+});
+
+test("NHL grades: chances add up, ties are left out, payouts count, goblins and demons get no letter", () => {
+  assert.ok(Math.abs(H.chance("g", 0.5, 0.5) - (1 - Math.exp(-0.5))) < 1e-9); const p = Math.exp(-2), hi = 1 - p * (1 + 2 + 2), lo = p * 3; assert.ok(Math.abs(H.chance("a", 2, 2) - hi / (hi + lo)) < 1e-9);
+  assert.ok(H.chance("sog", 3.5, 2.5) > H.chance("sog", 2.5, 2.5)); const a = H.grade("sog", 4.2, 2.5, "standard", 1, 1), b = H.grade("sog", 1.2, 2.5, "standard", 1, 1); assert.equal(a.pick, "OVER"); assert.match(a.grade, /^A/); assert.equal(b.pick, "UNDER"); assert.match(b.grade, /^A/);
+  assert.match(H.grade("sv", 24, 23.5, "standard", 1, 1).grade, /^[CD]/); assert.equal(H.grade("g", 0.2, 0.5, "standard", 1, 0.55).grade, "F"); assert.equal(H.grade("g", 0.2, 0.5, "standard", 1, 0.55).pick, "UNDER");
+  assert.equal(H.grade("sog", 4, 2.5, "demon", 1, null).grade, ""); { const long = H.grade("g", 0.09, 0.5, "standard", 9.5, null); assert.equal(long.grade, ""); assert.ok(long.o < 0.1); } assert.equal(H.grade("sog", 1, 2.5, "standard", null, null), null);
+});
+test("every graded stat gets a number for a skater", () => { const r = H.project(boxes(15), "ANA", H.dressed({ dressed: null, inj: [] }, boxes(15), "ANA", {}), POS).rows[ids(0)]; for (const k of ["sog", "g", "a", "pts", "blk"]) assert.ok(r[k] > 0, k); });
+test("team rankings: 1st is best, ties share, shots need every team, and each box score is read once", async () => {
+  const N = Array.from({ length: 32 }, (_, i) => i), ab = (i) => "T" + String.fromCharCode(65 + (i % 26)) + (i > 25 ? "Z" : ""), sc = []; let id = 100;
+  for (let d = 1; d <= 9; d++) for (let i = 0; i < 16; i++) { const a = i, b = 16 + ((i + d) % 16); sc.push({ id: id++, status: "final", commence_time: "2026-12-" + String(d + 9).padStart(2, "0") + "T00:00:00Z", home_team: "N" + a, away_team: "N" + b, home_score: a === 0 ? 7 : 3, away_score: 2 }); }
+  const e = { WINS: kv(), PROPLINE_API_KEY: "x" }; let calls = 0, day = Date.parse("2026-12-23T12:00:00Z");
+  const get = async (p) => { calls++; if (p.includes("/scores")) return sc; const g = sc.find((x) => p.includes("/" + x.id + "/")), a = +g.home_team.slice(1), b = +g.away_team.slice(1); return { status: "final", stats: [{ stat_type: "shots_on_goal", player_id: "p", team_abbr: ab(a), stat_value: 20 + a }, { stat_type: "shots_on_goal", player_id: "p", team_abbr: ab(b), stat_value: 20 }] }; };
+  await updateShots(e, get, day); let r = teamRanks(sc, await readShots(e.WINS)); assert.equal(r.N0.gfr, 1); assert.equal(r.N0.sfr, undefined); assert.equal(r.N1.gfr, 2); assert.equal(r.N2.gfr, 2); assert.equal(r.N0.gar, 1);
+  for (let k = 0; k < 60; k++) await updateShots(e, get, day + k * 6e5); r = teamRanks(sc, await readShots(e.WINS)); assert.equal(r.N15.sfr, 1); assert.equal(r.N15.sf, 35); assert.ok(calls <= 144 + 6, calls); assert.ok(r.N16.gaf > 1 && r.N0.gaf < 1);
+  assert.equal(await updateShots({ WINS: kv() }, get, day), "off");
 });

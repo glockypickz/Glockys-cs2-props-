@@ -2,6 +2,7 @@
 // Pages save nothing; hockey_lines.js saves the lines before each game. `get` is worker.js propLineGet (edge-cached, so repeat views cost no requests).
 import { isAdmin } from "./beta_auth.js";
 import { savedSummary, savedPage } from "./hockey_lines.js";
+import { teamRanks, readShots, scoresPath } from "./hockey_teams.js";
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const ID = /^nhl:\d{5,9}$/, EV = /^\d{3,12}$/, ABBR = /^[A-Z]{2,4}$/;
 const num = (v) => (v === null || v === undefined || v === "" || isNaN(v) ? null : Number(v));
@@ -37,13 +38,13 @@ export function propRows(d) {
 // One finished game, skaters only: {id, date, teams: {ANA: {"nhl:1": [name, minutes, shots, power play points, faceoffs taken]}}}
 export function boxRow(d) {
   if (!d || d.status !== "final") return null;
-  const by = {}, F = { time_on_ice: 1, shots_on_goal: 2, power_play_points: 3, faceoffs_taken: 4 }, goalie = new Set(), teams = {}, gk = {}, G = {};
+  const by = {}, F = { time_on_ice: 1, shots_on_goal: 2, power_play_points: 3, faceoffs_taken: 4, goals: 5, assists: 6, blocked_shots: 7 }, goalie = new Set(), teams = {}, gk = {}, G = {};
   for (const x of d.stats || []) {
     if (!ID.test(x.player_id || "") || !ABBR.test(x.team_abbr || "")) continue;
     if (x.stat_type === "saves") goalie.add(x.player_id);
     if (x.stat_type === "saves" || x.stat_type === "shots_against") (G[x.player_id] ||= { t: x.team_abbr, saves: 0, shots_against: 0 })[x.stat_type] = num(x.stat_value) || 0;
     const f = F[x.stat_type]; if (!f) continue;
-    const r = (by[x.player_id] ||= { t: x.team_abbr, v: [x.player_name || "", 0, 0, 0, 0] }); r.v[f] = num(x.stat_value) || 0;
+    const r = (by[x.player_id] ||= { t: x.team_abbr, v: [x.player_name || "", 0, 0, 0, 0, 0, 0, 0] }); r.v[f] = num(x.stat_value) || 0;
   }
   for (const id in by) if (!goalie.has(id) && by[id].v[1] > 0) (teams[by[id].t] ||= {})[id] = by[id].v;
   for (const id of goalie) if (G[id].shots_against > 0) (gk[G[id].t] ||= {})[id] = [G[id].saves, G[id].shots_against];
@@ -97,8 +98,8 @@ export async function handleHockey(request, env, keyHash, get, now = Date.now(),
     if (what === "ctx") {
       if (!EV.test(id)) return json({ error: "unknown game" }, 400);
       const ev = (await get(P + "/events", 600)).find((e) => String(e.id) === id); if (!ev) return json({ error: "This game is no longer listed." }, 404);
-      const iso = (t) => new Date(t).toISOString().slice(0, 10), [sc, inj, lu] = await Promise.all([get(P + "/scores" + q({ date_from: iso(now - 29 * 864e5), date_to: iso(now) }), 3600), get(P + "/injuries", 600), get(P + "/lineups", 180).catch(() => null)]);
-      return json({ id, teams: context(ev, sc, inj, lu) });
+      const [sc, inj, lu, shots] = await Promise.all([get(scoresPath(now), 3600), get(P + "/injuries", 600), get(P + "/lineups", 180).catch(() => null), readShots(env.WINS)]), rk = teamRanks(sc, shots);
+      return json({ id, teams: context(ev, sc, inj, lu).map((t) => ({ ...t, rk: rk[t.name] || null })) });
     }
     if (what === "box") { // a finished game never changes, so it is kept for a month
       if (!EV.test(id)) return json({ error: "unknown game" }, 400);
