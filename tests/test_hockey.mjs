@@ -102,3 +102,17 @@ test("line saver: a failed save is tried again next run and clears the warning; 
   const WINS = kv(), e = { WINS, PROPLINE_API_KEY: "x" }; await saveHockeyLines(e, feed(1, { fail: true }), at(-40)); await saveHockeyLines(e, feed(1), at(-30)); const s = await savedSummary(WINS); assert.deepEqual([s.n, s.err], [1, ""]);
   for (let i = 0; i < 25; i++) await WINS.put("hkl:g:2026-12-27:" + (100 + i), JSON.stringify({ id: i, rows: [] })); const a = await savedPage(WINS, ""), b = await savedPage(WINS, a.cursor); assert.deepEqual([a.games.length, b.games.length, b.cursor], [20, 6, ""]);
 });
+
+test("goalie saves: more shots mean more saves, a good save rate helps a little, thin data gives nothing", () => {
+  const g = (n, forr, ag, sv) => Array.from({ length: n }, () => ({ teams: { ANA: { a: ["x", 20, forr, 0, 0] }, CAR: { b: ["y", 20, ag, 0, 0] } }, gk: { ANA: { G: [sv, 28] } } }));
+  const o = (n, forr) => Array.from({ length: n }, () => ({ teams: { VGK: { a: ["x", 20, forr, 0, 0] }, CAR: { b: ["y", 20, 27, 0, 0] } } })), S = (a, b, id = "G") => H.saves(a, "ANA", b, "VGK", id);
+  const mid = S(g(15, 27, 27, 25), o(15, 27)); assert.ok(mid.sv > 23 && mid.sv < 25, mid.sv); assert.ok(S(g(15, 27, 33, 25), o(15, 27)).sv > mid.sv + 2); assert.ok(S(g(15, 27, 27, 25), o(15, 33)).sv > mid.sv + 2);
+  const hot = S(g(15, 27, 27, 27), o(15, 27)).sv - mid.sv; assert.ok(hot > 0.3 && hot < 1.5, hot); assert.equal(S(g(5, 27, 27, 25), o(15, 27)), null); assert.ok(S(g(15, 27, 27, 25), o(15, 27), "new").rate === 0.892);
+  assert.ok(Math.abs(H.over(24, 24) - 0.5) < 1e-6); assert.ok(Math.abs(H.over(30.8, 24) - 0.8413) < 0.001); assert.ok(Math.abs(H.over(24, 30.8) - 0.1587) < 0.001);
+});
+test("goalies: box scores carry saves and shots faced, and the lineup says who starts", () => {
+  const st = (id, t, v) => ({ player_id: id, player_name: "N", team_abbr: "ANA", stat_type: t, stat_value: v });
+  assert.deepEqual(boxRow({ id: 5, status: "final", stats: [st("nhl:1000001", "time_on_ice", 60), st("nhl:1000001", "shots_against", 30), st("nhl:1000001", "saves", 28), st("nhl:1000002", "saves", 0), st("nhl:1000002", "shots_against", 0)] }).gk, { ANA: { "nhl:1000001": [28, 30] } });
+  const lu = (status) => ({ games: [{ event_id: 9, teams: [{ team: "A", status, players: [{ player_id: "nhl:1000001", player_name: "Two", position: "G", role: "active" }, { player_id: "nhl:1000002", player_name: "One", position: "G", role: "starter", status }] }] }] }), ev = { id: 9, away_team: "A", home_team: "B", commence_time: "2026-12-26T23:00:00Z" };
+  assert.deepEqual(context(ev, [], null, lu("confirmed")).map((t) => t.goalie), [{ id: "nhl:1000002", name: "One", ok: true }, null]); assert.equal(context(ev, [], null, lu("expected"))[0].goalie.ok, false);
+});

@@ -37,15 +37,17 @@ export function propRows(d) {
 // One finished game, skaters only: {id, date, teams: {ANA: {"nhl:1": [name, minutes, shots, power play points, faceoffs taken]}}}
 export function boxRow(d) {
   if (!d || d.status !== "final") return null;
-  const by = {}, F = { time_on_ice: 1, shots_on_goal: 2, power_play_points: 3, faceoffs_taken: 4 }, goalie = new Set(), teams = {};
+  const by = {}, F = { time_on_ice: 1, shots_on_goal: 2, power_play_points: 3, faceoffs_taken: 4 }, goalie = new Set(), teams = {}, gk = {}, G = {};
   for (const x of d.stats || []) {
     if (!ID.test(x.player_id || "") || !ABBR.test(x.team_abbr || "")) continue;
     if (x.stat_type === "saves") goalie.add(x.player_id);
+    if (x.stat_type === "saves" || x.stat_type === "shots_against") (G[x.player_id] ||= { t: x.team_abbr, saves: 0, shots_against: 0 })[x.stat_type] = num(x.stat_value) || 0;
     const f = F[x.stat_type]; if (!f) continue;
     const r = (by[x.player_id] ||= { t: x.team_abbr, v: [x.player_name || "", 0, 0, 0, 0] }); r.v[f] = num(x.stat_value) || 0;
   }
   for (const id in by) if (!goalie.has(id) && by[id].v[1] > 0) (teams[by[id].t] ||= {})[id] = by[id].v;
-  return { id: String(d.id), date: d.commence_time, teams };
+  for (const id of goalie) if (G[id].shots_against > 0) (gk[G[id].t] ||= {})[id] = [G[id].saves, G[id].shots_against];
+  return { id: String(d.id), date: d.commence_time, teams, gk };
 }
 // Who is hurt, who is dressed, and each team's last 15 finished games before this one.
 export function context(ev, scores, inj, lu) {
@@ -53,7 +55,8 @@ export function context(ev, scores, inj, lu) {
   return [ev.away_team, ev.home_team].map((name) => {
     const past = (scores || []).filter((g) => g.status === "final" && (g.home_team === name || g.away_team === name) && g.commence_time < ev.commence_time).sort((a, b) => (a.commence_time < b.commence_time ? -1 : 1));
     const L = line && (line.teams || []).find((t) => t.team === name), act = L && L.status === "confirmed" ? L.players.filter((p) => ID.test(p.player_id || "") && p.role !== "inactive").map((p) => p.player_id) : [];
-    return { name, games: past.slice(-15).map((g) => String(g.id)), dressed: act.length >= 15 ? act : null, pos: Object.fromEntries(((L && L.players) || []).filter((p) => p.player_id && p.position).map((p) => [p.player_id, p.position])),
+    const gs = ((L && L.players) || []).find((p) => p.position === "G" && p.role === "starter" && ID.test(p.player_id || ""));
+    return { name, goalie: gs ? { id: gs.player_id, name: gs.player_name || "", ok: (gs.status || L.status) === "confirmed" } : null, games: past.slice(-15).map((g) => String(g.id)), dressed: act.length >= 15 ? act : null, pos: Object.fromEntries(((L && L.players) || []).filter((p) => p.player_id && p.position).map((p) => [p.player_id, p.position])),
       inj: ((inj && inj.players) || []).filter((p) => p.team === name).map((p) => ({ id: ID.test(p.player_id || "") ? p.player_id : "", name: p.player_name, pos: p.position || "", status: p.status || "", type: p.injury_type || "", back: p.expected_return || "", at: p.source_updated_at || "",
         out: !["day_to_day", "questionable", "probable", "game_time_decision"].includes(p.status_code) && !/day-to-day|questionable|probable/i.test(p.status || ""), soon: !!p.expected_return && p.expected_return <= day })) };
   });
