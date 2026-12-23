@@ -3,8 +3,9 @@
 import { isAdmin } from "./beta_auth.js";
 import { age } from "./hockey_api.js";
 import { savedSummary, savedPage } from "./hockey_lines.js";
-import { pastScores } from "./past_scores.js";
-import { readGame, group, TEAMS } from "./nba_teams.js";
+import { oddsPath } from "./prop_store.js";
+import { pastScores, pastGames } from "./past_scores.js";
+import { readGame, teamGames, COL, group, TEAMS } from "./nba_teams.js";
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const ID = /^nba:\d{2,12}$/, EV = /^\d{3,12}$/, P = "/sports/basketball_nba";
 const num = (v) => (v === null || v === undefined || v === "" || isNaN(v) ? null : Number(v));
@@ -72,9 +73,9 @@ export async function handleNba(request, env, keyHash, get, now = Date.now(), pe
     if (what === "export") return env.WINS ? json(await savedPage(env.WINS, u.get("cursor"), "nba")) : json({ error: "storage is not set up" }, 503);
     if (what === "props") {
       if (!EV.test(id)) return json({ error: "unknown game" }, 400);
-      const rows = propRows(await get(P + "/events/" + id + "/odds" + q({ bookmakers: "prizepicks,underdog", markets: Object.keys(MARKETS).join(",") }), 300)), pics = {};
+      const at = {}, rows = propRows(await get(oddsPath(P, id, MARKETS), 300, at, u.get("fresh") === "1")), pics = {};
       rows.forEach((r) => { if (r.id && !(r.id in pics)) pics[r.id] = pic(r.id); });
-      return json({ id, rows, pics });
+      return json({ id, rows, pics, at: at.at || now });
     }
     if (what === "sim") {
       if (!EV.test(id)) return json({ error: "unknown game" }, 400);
@@ -95,11 +96,20 @@ export async function handleNba(request, env, keyHash, get, now = Date.now(), pe
     }
     if (what === "search") {
       const s = String(u.get("q") || "").trim().slice(0, 40); if (s.length < 3) return json({ players: [] });
-      const b = await get(P + "/players" + q({ search: s.toLowerCase(), limit: 12 }), 21600);
-      return json({ players: (b.players || []).filter((p) => ID.test(p.player_id)).map((p) => ({ id: p.player_id, name: p.name || "", team: p.team_abbr || "", pic: pic(p.player_id) })) });
+      const plain = (x) => String(x || "").normalize("NFD").replace(/[^a-zA-Z ]/g, "").toLowerCase(), k = plain(s), b = (await get(P + "/players/ids", 86400)) || {};
+      return json({ players: (b.players || []).filter((p) => ID.test(p.player_id) && plain(p.name).includes(k)).slice(0, 12).map((p) => ({ id: p.player_id, name: p.name || "", team: p.team_abbr || "", pic: pic(p.player_id) })) });
     }
     if (what === "player") {
       if (!ID.test(id)) return json({ error: "unknown player" }, 400);
+      if (u.get("full") !== "1") { // his games from the saved box scores: no request
+        const p = (((await get(P + "/players/ids", 86400).catch(() => null)) || {}).players || []).find((x) => x.player_id === id), T = p ? await teamGames(env.WINS, p.team_abbr) : {}, mine = Object.keys(T).filter((g) => T[g][2][id]);
+        if (mine.length) {
+          const sc = Object.fromEntries((await pastGames(get, P, now).catch(() => [])).map((g) => [String(g.id), g])), x = info(id), full = Object.fromEntries(Object.entries(ABBR).map(([n, a]) => [a, n]));
+          const games = mine.map((g) => { const [date, opp, rows] = T[g], s = Object.fromEntries(COL.map((c, i) => [c, rows[id][i]])), e = sc[g] || {}; s.twos_attempted = s.field_goals_attempted - s.threes_attempted; s.twos_made = s.field_goals_made - s.threes;
+            return gameRow({ status: "final", season_type: "regular", season: "now", commence_time: date, is_home: e.home_team ? ABBR[e.home_team] === p.team_abbr : null, home_score: e.home_score, away_score: e.away_score, team_abbr: p.team_abbr, opponent: full[opp] || opp, opponent_abbr: opp, stats: s }); }).filter(Boolean).sort((a, b) => (a.date < b.date ? 1 : -1));
+          if (games.length) return json({ id, short: true, name: p.name, team: p.team_abbr, age: x ? age(x[1], now) : null, ioc: (x && x[5]) || "", pos: (x && x[6]) || "", pic: pic(id), games });
+        }
+      }
       const d = await get(P + "/players/" + id + "/games" + q({ limit: 100 }), 1800), x = info(id), named = d.player_name && d.player_name !== id ? d.player_name : "";
       return json({ id, name: named || String(u.get("n") || "").slice(0, 60) || (x && x[7]) || "Player", team: ((d.games || [])[0] || {}).team_abbr || "", age: x ? age(x[1], now) : null, ioc: (x && x[5]) || "", pos: (x && x[6]) || "", pic: pic(id), games: (d.games || []).map(gameRow).filter(Boolean) });
     }

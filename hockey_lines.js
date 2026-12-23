@@ -3,6 +3,7 @@
 // NBA uses the same layout under nbl: instead of hkl:.
 // hkl:state = {at, games: [{id, start, home, away}], saved: {id: time}, n, rows, last, err}; hkl:g:<day>:<id> = {id, start, home, away, at, rows: [[book, player id, player, team, stat, line, kind, over, under]]}
 import * as NHL from "./hockey_api.js";
+import { oddsPath } from "./prop_store.js";
 import * as NBA from "./nba_api.js";
 const MIN = 6e4, CF = { nhl: { P: "/sports/hockey_nhl", K: "hkl:", api: () => NHL }, nba: { P: "/sports/basketball_nba", K: "nbl:", api: () => NBA } }; // api is read late: the two files import each other
 export const pack = (r) => [r.book, r.id, r.player, r.team, r.stat, r.line, r.kind, r.over, r.under];
@@ -28,7 +29,7 @@ async function saveLines(sport, env, get, now = Date.now()) {
   }
   for (const g of due(st, now)) {
     try {
-      const d = await get(P + "/events/" + g.id + "/odds?" + new URLSearchParams({ bookmakers: "prizepicks,underdog", markets: Object.keys(MARKETS).join(",") }));
+      const d = await get(oddsPath(P, g.id, MARKETS));
       if (d.live || Date.parse(d.commence_time) <= now) continue; // never keep an in-game line
       const rows = propRows(d).map(pack); if (!rows.length) { err = "no lines posted for " + g.away + " @ " + g.home; continue; }
       const day = new Date(Date.parse(g.start) - 6 * 36e5).toISOString().slice(0, 10), key = G + day + ":" + g.id, old = st.saved[g.id] ? await KV.get(key, "json") : null;

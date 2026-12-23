@@ -2,6 +2,7 @@
 // Pages save nothing; hockey_lines.js saves the lines before each game. `get` is worker.js propLineGet (edge-cached, so repeat views cost no requests).
 import { isAdmin } from "./beta_auth.js";
 import { savedSummary, savedPage } from "./hockey_lines.js";
+import { oddsPath } from "./prop_store.js";
 import { pastScores } from "./past_scores.js";
 import { teamRanks, readShots, scoresPath } from "./hockey_teams.js";
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
@@ -92,9 +93,9 @@ export async function handleHockey(request, env, keyHash, get, now = Date.now(),
     if (what === "export") return env.WINS ? json(await savedPage(env.WINS, u.get("cursor"))) : json({ error: "storage is not set up" }, 503);
     if (what === "props") {
       if (!EV.test(id)) return json({ error: "unknown game" }, 400);
-      const rows = propRows(await get(P + "/events/" + id + "/odds" + q({ bookmakers: "prizepicks,underdog", markets: Object.keys(MARKETS).join(",") }), 300));
+      const at = {}, rows = propRows(await get(oddsPath(P, id, MARKETS), 300, at, u.get("fresh") === "1"));
       const pics = {}; rows.forEach((r) => { if (r.id && !(r.id in pics)) pics[r.id] = pic(r.id); });
-      return json({ id, rows, pics });
+      return json({ id, rows, pics, at: at.at || now });
     }
     if (what === "sim") {
       if (!EV.test(id)) return json({ error: "unknown game" }, 400);
@@ -109,7 +110,8 @@ export async function handleHockey(request, env, keyHash, get, now = Date.now(),
     }
     if (what === "box") { // a finished game never changes, so it is kept for a month
       if (!EV.test(id)) return json({ error: "unknown game" }, 400);
-      const b = boxRow(await get(P + "/events/" + id + "/stats", 2592000)); if (!b) return json({ error: "game not finished" }, 404);
+      const kept = env.WINS && (await env.WINS.get("hkb:" + id, "json").catch(() => null)), b = kept || boxRow(await get(P + "/events/" + id + "/stats", 2592000)); if (!b) return json({ error: "game not finished" }, 404);
+      if (!kept && env.WINS) await env.WINS.put("hkb:" + id, JSON.stringify(b), { expirationTtl: 50 * 86400 }).catch(() => {});
       b.pos = {}; for (const t in b.teams) for (const p in b.teams[t]) { const x = info(p); if (x && x[6]) b.pos[p] = x[6]; }
       return json(b);
     }

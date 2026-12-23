@@ -8,6 +8,7 @@ import { handleWins, isWinsPath } from "./wins_api.js";
 import { handleTennis } from "./tennis_api.js";
 import { handleHockey } from "./hockey_api.js";
 import { handleNba } from "./nba_api.js";
+import { storedGet, savingGet, refreshBoards } from "./prop_store.js";
 import { updateGames } from "./nba_teams.js";
 import { saveHockeyLines, saveNbaLines } from "./hockey_lines.js";
 import { updateShots } from "./hockey_teams.js";
@@ -304,14 +305,18 @@ async function dispatch(env, wf) {
     body: JSON.stringify({ ref: "main" }) });
   if (!r.ok) console.log("dispatch", wf, r.status, (await r.text()).slice(0, 200));
 }
-// Hockey and NBA lines first (they cannot be collected later), then box scores for the Hockey and NBA tabs while there are requests to spare.
+// Lines before each game first (they cannot be collected later), then fresh copies of the boards for the pages, then past box scores while there are requests to spare.
 async function propLineJobs(env, ctx) {
-  const get = (p, ttl) => propLineGet(env, ctx, p, ttl || 0), log = (n) => (e) => console.log(n, e.message);
+  const live = (p, ttl) => propLineGet(env, ctx, p, ttl || 0), get = savingGet(env, live), log = (n) => (e) => console.log(n, e.message), until = async (k) => Number(await env.WINS.get(k)) * 1000 > Date.now();
   await saveHockeyLines(env, get).catch(log("hockey lines"));
   await saveNbaLines(env, get).catch(log("nba lines"));
-  if (!env.WINS || Number(await env.WINS.get("pl:low")) * 1000 > Date.now()) return; // low for today
-  await updateGames(env, get, Date.now(), plRoom).catch(log("nba teams"));
-  if (plRoom()) await updateShots(env, get).catch(log("hockey teams"));
+  if (!env.WINS || (await until("pl:out"))) return; // the last requests of the day belong to the line saver
+  const some = () => PL.left === null || Date.now() > PL.reset * 1000 || PL.left > 40;
+  await refreshBoards(env, get, Date.now(), some).catch(log("boards"));
+  if (!some()) return void (await env.WINS.put("pl:out", String(PL.reset)));
+  if (await until("pl:low")) return;
+  const nb = await updateGames(env, live, Date.now(), plRoom).catch(log("nba teams"));
+  if (plRoom() && !(nb && nb.todo && nb.todo.length) && new Date().getUTCMinutes() % 30 < 10) await updateShots(env, live).catch(log("hockey teams")); // one catch-up at a time, hockey twice an hour: storage writes are limited too
   if (!plRoom()) await env.WINS.put("pl:low", String(PL.reset));
 }
 async function cronJobs(event, env) {
@@ -343,9 +348,9 @@ export default {
     if (url.pathname.startsWith("/push/")) return handlePush(request, env, url, KEY_HASH);
     if (url.pathname.startsWith("/support/")) return handleSupport(request, env, url, KEY_HASH, ctx);
     if (isAskPath(url.pathname)) return handleAsk(request, env, url, KEY_HASH);
-    if (url.pathname === "/admin/nba") return handleNba(request, env, KEY_HASH, (p, ttl) => propLineGet(env, ctx, p, ttl), Date.now(),
+    if (url.pathname === "/admin/nba") return handleNba(request, env, KEY_HASH, storedGet(env, (p, ttl) => propLineGet(env, ctx, p, ttl)), Date.now(),
       () => env.ASSETS.fetch(new Request(url.origin + "/nba_players.json")).then(async (r) => (r.ok ? (await r.json()).players || {} : {})));
-    if (url.pathname === "/admin/hockey") return handleHockey(request, env, KEY_HASH, (p, ttl) => propLineGet(env, ctx, p, ttl), Date.now(),
+    if (url.pathname === "/admin/hockey") return handleHockey(request, env, KEY_HASH, storedGet(env, (p, ttl) => propLineGet(env, ctx, p, ttl)), Date.now(),
       () => env.ASSETS.fetch(new Request(url.origin + "/hockey_players.json")).then(async (r) => (r.ok ? (await r.json()).players || {} : {})));
     if (url.pathname === "/admin/tennis") return handleTennis(request, env, KEY_HASH, (p, ttl) => citoGet(env, ctx, p, ttl), Date.now(), () => tennisPhotos(env, url),
       () => env.ASSETS.fetch(new Request(url.origin + "/tennis_picks.json")).then((r) => (r.ok ? r.json() : null)));

@@ -1,5 +1,6 @@
 // NHL team averages and rankings (1 = best of 32) from each team's last 15 games. Goals come from the scores list. Shots need box scores, so the
 // 10-minute timer reads a few finished games at a time and keeps only each team's shot total in private KV: hkt:shots = {at, todo: [[id, date]], g: {id: [date, {ABBR: shots}]}, bad: {id: tries}}
+import { boxRow } from "./hockey_api.js";
 const P = "/sports/hockey_nhl", KEY = "hkt:shots", DAY = 864e5, iso = (t) => new Date(t).toISOString().slice(0, 10);
 export const scoresPath = (now) => P + "/scores?" + new URLSearchParams({ date_from: iso(now - 29 * DAY), date_to: iso(now) });
 export async function updateShots(env, get, now = Date.now()) {
@@ -8,7 +9,7 @@ export async function updateShots(env, get, now = Date.now()) {
   if (!s.todo.length && now - s.at < 3 * 36e5) return s;
   if (!s.todo.length) {
     const sc = await get(scoresPath(now)); if (!Array.isArray(sc)) return s;
-    s.todo = sc.filter((g) => g.status === "final" && /^\d{3,12}$/.test(String(g.id)) && !s.g[g.id] && !(s.bad[g.id] >= 3)).sort((a, b) => (a.commence_time < b.commence_time ? 1 : -1)).map((g) => [String(g.id), g.commence_time]);
+    s.todo = sc.filter((g) => g.status === "final" && /^\d{3,12}$/.test(String(g.id)) && !(s.g[g.id] && s.g[g.id][2]) && !(s.bad[g.id] >= 3)).sort((a, b) => (a.commence_time < b.commence_time ? 1 : -1)).map((g) => [String(g.id), g.commence_time]);
     s.at = now; for (const o of [s.g]) for (const id in o) if (Date.parse(o[id][0]) < now - 45 * DAY) delete o[id];
   }
   for (const [id, date] of s.todo.splice(0, 4)) {
@@ -16,7 +17,8 @@ export async function updateShots(env, get, now = Date.now()) {
       const d = await get(P + "/events/" + id + "/stats"), t = {};
       for (const x of d.stats || []) if (x.stat_type === "shots_on_goal" && x.player_id && /^[A-Z]{2,4}$/.test(x.team_abbr || "")) t[x.team_abbr] = (t[x.team_abbr] || 0) + (Number(x.stat_value) || 0);
       if (d.status !== "final" || Object.keys(t).length !== 2) throw new Error("no box score");
-      s.g[id] = [date, t]; delete s.bad[id];
+      const b = boxRow(d); if (b) await KV.put("hkb:" + id, JSON.stringify(b), { expirationTtl: 50 * 86400 }); // so opening a game reads no box scores from PropLine
+      s.g[id] = [date, t, 1]; delete s.bad[id];
     } catch (e) { s.bad[id] = (s.bad[id] || 0) + 1; }
   }
   await KV.put(KEY, JSON.stringify(s)); return s;

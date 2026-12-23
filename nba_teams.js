@@ -57,10 +57,12 @@ export async function updateGames(env, get, now = Date.now(), room = () => true)
   }
   const old = (d) => Date.parse(d) < now - KEEP, touched = Object.keys(S);
   if (touched.length) {
+    const all = !s.todo.length || s.todo.length % 3 === 0; // the ranking summaries are rewritten every third run or so: Cloudflare limits storage writes a day
+    if (all) for (let i = 0; i < 6; i++) if (!S[i]) { await load(i); touched.push(String(i)); }
     const pos = Object.fromEntries((((await get(P + "/players/ids", 86400).catch(() => null)) || {}).players || []).map((p) => [p.player_id, p.position]));
     for (const i of touched) {
       for (const ab in S[i]) for (const id in S[i][ab]) if (old(S[i][ab][id][0])) delete S[i][ab][id];
-      await KV.put("nbt:g:" + i, JSON.stringify(S[i])); await KV.put("nbt:p:" + i, JSON.stringify(part(S[i], pos)));
+      await KV.put("nbt:g:" + i, JSON.stringify(S[i])); if (all) await KV.put("nbt:p:" + i, JSON.stringify(part(S[i], pos)));
     }
   }
   for (const id in s.done) if (old(s.done[id])) delete s.done[id];
@@ -87,6 +89,7 @@ export function table(parts) {
   if (teams.length === 30) for (const s of ["def", "off"]) for (const q of "AGFC") for (const x of teams) (T[x][s + "R"] ||= {})[q] = T[x][s][q].map((_, i) => 1 + teams.filter((y) => T[y][s][q][i] > T[x][s][q][i] + 1e-9).length); // ties share the better rank
   return { teams: T, lg, avg, n: teams.length };
 }
+export async function teamGames(KV, ab) { return KV && TEAMS.includes(ab) ? ((await KV.get("nbt:g:" + shard(ab), "json")) || {})[ab] || {} : {}; }
 // everything one game needs: both teams' own games plus the league table
 export async function readGame(KV, abs) {
   if (!KV) return null;

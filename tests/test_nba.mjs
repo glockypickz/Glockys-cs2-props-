@@ -105,3 +105,24 @@ test("roles: ranked by shots, traded players left out, and with/without splits n
   assert.deepEqual(["star", "two", "three", "four"].map((i) => R[i].type), ["Playmaker", "Big man", "Shooter", ""]); assert.ok(R.star.share > 0.2 && R.star.share < 0.3); assert.equal(R.star.m5, 36);
   const s = N.split(R, "star", "two"); assert.deepEqual([s[0].n, s[1].n, s[0].v[1], s[1].v[1]], [8, 4, 18, 24]); assert.equal(N.split(R, "star", "three"), null);
 });
+
+test("saved boards: pages read the copy, Refresh asks PropLine, started games keep their last lines", async () => {
+  const PS = await import("../prop_store.js"), now = Date.parse("2026-12-24T18:00:00Z"), kv = {}, asked = [];
+  const env = { PROPLINE_API_KEY: "x", WINS: { get: async (k, t) => (k in kv ? (t === "json" ? JSON.parse(kv[k]) : kv[k]) : null), put: async (k, v) => void (kv[k] = v) } };
+  let line = 20.5, start = "2026-12-24T23:00:00Z";
+  const live = async (p) => { asked.push(p); if (/broken/.test(p)) throw new Error("error 500"); return { live: false, commence_time: start, junk: "x", bookmakers: [{ key: "prizepicks", markets: [{ key: "player_points", outcomes: [{ name: "Over", point: line, description: "A", player_id: "nba:1", extra: 1 }] }] }] }; };
+  const P = "/sports/basketball_nba", path = PS.oddsPath(P, "77", { player_points: 1 }), page = PS.storedGet(env, live, now), pt = (d) => d.bookmakers[0].markets[0].outcomes[0].point;
+  await page(path, 300); line = 21.5; const info = {}; assert.equal(pt(await page(path, 300, info)), 20.5); assert.equal(info.at, now); assert.equal(asked.length, 1);
+  assert.equal(pt(await page(path, 300, {}, true)), 21.5); assert.equal(pt(await page(path, 300)), 21.5); assert.equal(asked.length, 2); assert.ok(!/junk|extra/.test(Object.values(kv).join()));
+  line = 9.5; await PS.savingGet(env, live, Date.parse("2026-12-24T23:05:00Z"))(path); assert.equal(pt(await page(path, 300)), 21.5);
+  const g = [{ id: "1", start: "2026-12-24T19:30:00Z" }, { id: "2", start: "2026-12-24T18:40:00Z" }, { id: "3", start: "2026-12-25T06:30:00Z" }, { id: "4", start: "2026-12-24T17:00:00Z" }, { id: "5", start: "2026-12-26T18:00:00Z" }];
+  assert.deepEqual(PS.due("nba", g, {}, now).map((x) => x[0]), ["inj", "lu", "1", "3"]);
+  assert.deepEqual(PS.due("nba", g, { nbainj: now - 20 * 6e4, nbalu: now - 31 * 6e4, nba1: now - 60 * 6e4, nba3: now - 3 * 36e5 }, now).map((x) => x[0]), ["lu", "1"]);
+  kv["nbl:state"] = JSON.stringify({ games: g }); const n = asked.length; assert.equal(await PS.refreshBoards(env, PS.savingGet(env, live, now), now), 4); assert.equal(asked.length, n + 4); assert.equal(await PS.refreshBoards(env, PS.savingGet(env, live, now), now), 0);
+  assert.equal(await PS.refreshBoards(env, live, now + 9 * 36e5, () => false), 0);
+});
+test("a busy day of saved boards stays far under the request limit", async () => {
+  const PS = await import("../prop_store.js"), day = Date.parse("2026-12-26T00:00:00Z"), mk = (n, d) => Array.from({ length: n }, (_, i) => ({ id: d + "0" + i, start: new Date(day + d * 864e5 + (i % 4) * 45 * 6e4).toISOString() }));
+  let total = 0; for (const [sport, n] of [["nba", 12], ["nhl", 10]]) { const t = {}, G = mk(n, 0).concat(mk(n, 1), mk(n, 2)); for (let m = 0; m < 1440; m += 10) for (const [k] of PS.due(sport, G, t, day + m * 6e4).slice(0, 6)) { t[sport + k] = day + m * 6e4; total++; } }
+  console.log("busy day requests", total); assert.ok(total < 330, String(total));
+});
