@@ -9,7 +9,7 @@ import { handleTennis } from "./tennis_api.js";
 import { handleHockey } from "./hockey_api.js";
 import { handleNba } from "./nba_api.js";
 import { updateGames } from "./nba_teams.js";
-import { saveHockeyLines } from "./hockey_lines.js";
+import { saveHockeyLines, saveNbaLines } from "./hockey_lines.js";
 import { updateShots } from "./hockey_teams.js";
 import { handleSlip, isSlipPath } from "./slip_ai.js";
 
@@ -304,10 +304,11 @@ async function dispatch(env, wf) {
     body: JSON.stringify({ ref: "main" }) });
   if (!r.ok) console.log("dispatch", wf, r.status, (await r.text()).slice(0, 200));
 }
-// Hockey lines first (they cannot be collected later), then box scores for the Hockey and NBA tabs while there are requests to spare.
+// Hockey and NBA lines first (they cannot be collected later), then box scores for the Hockey and NBA tabs while there are requests to spare.
 async function propLineJobs(env, ctx) {
   const get = (p, ttl) => propLineGet(env, ctx, p, ttl || 0), log = (n) => (e) => console.log(n, e.message);
   await saveHockeyLines(env, get).catch(log("hockey lines"));
+  await saveNbaLines(env, get).catch(log("nba lines"));
   if (!env.WINS || Number(await env.WINS.get("pl:low")) * 1000 > Date.now()) return; // low for today
   await updateGames(env, get, Date.now(), plRoom).catch(log("nba teams"));
   if (plRoom()) await updateShots(env, get).catch(log("hockey teams"));

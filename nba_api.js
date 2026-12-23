@@ -1,7 +1,8 @@
 // Admin-only NBA tab: /admin/nba?do=home|props|ctx|search|player. Reads PropLine (PROPLINE_API_KEY, the same key as Hockey) and returns small, tidy JSON.
-// Pages save nothing; nba_teams.js collects box scores in the background. Never touches CS2. `get` is worker.js propLineGet (edge-cached, so repeat views cost no requests).
+// Pages save nothing; hockey_lines.js saves the lines before each game and nba_teams.js collects box scores in the background. Never touches CS2. `get` is worker.js propLineGet (edge-cached, so repeat views cost no requests).
 import { isAdmin } from "./beta_auth.js";
 import { age } from "./hockey_api.js";
+import { savedSummary, savedPage } from "./hockey_lines.js";
 import { pastScores } from "./past_scores.js";
 import { readGame, group, TEAMS } from "./nba_teams.js";
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
@@ -67,6 +68,8 @@ export async function handleNba(request, env, keyHash, get, now = Date.now(), pe
         .sort((a, b) => Date.parse(a.commence_time) - Date.parse(b.commence_time)).slice(0, 40).map((e) => ({ id: String(e.id), start: e.commence_time, live: !!e.live || Date.parse(e.commence_time) <= now, home: e.home_team, away: e.away_team }));
       return json({ games });
     }
+    if (what === "saved") return json(await savedSummary(env.WINS, "nba"));
+    if (what === "export") return env.WINS ? json(await savedPage(env.WINS, u.get("cursor"), "nba")) : json({ error: "storage is not set up" }, 503);
     if (what === "props") {
       if (!EV.test(id)) return json({ error: "unknown game" }, 400);
       const rows = propRows(await get(P + "/events/" + id + "/odds" + q({ bookmakers: "prizepicks,underdog", markets: Object.keys(MARKETS).join(",") }), 300)), pics = {};

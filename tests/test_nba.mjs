@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { saveNbaLines, saveHockeyLines, savedSummary, savedPage } from "../hockey_lines.js";
 import * as NT from "../nba_teams.js";
 import { handleNba, gameRow, propRows, context } from "../nba_api.js";
 const N = createRequire(import.meta.url)("../nba.js");
@@ -84,4 +85,16 @@ test("simulator: the better team wins more, chances add to 100%, no ties, same s
 test("simulator scores: finished regular games only, each once", async () => {
   const x = (id, o = {}) => ({ id, status: "final", season_type: "regular", home_team: "H", away_team: "A", home_score: 100, away_score: 90, ...o }), ev = { id: 1007514, home_team: "H", away_team: "A" };
   const r = await (await handleNba(req("do=sim&id=1007514"), env, HASH, async (p) => (/events/.test(p) ? [ev] : [x(1), x(1), x(2, { status: "in_progress" }), x(3, { season_type: "preseason" })]), NOW)).json(); assert.deepEqual(r.games, [["H", "A", 100, 90]]);
+});
+
+test("line saver: NBA lines save before the game, apart from hockey, and never once it has started", async () => {
+  const m = new Map(), WINS = { get: async (k) => (m.has(k) ? JSON.parse(m.get(k)) : null), put: async (k, v) => void m.set(k, v), list: async ({ prefix }) => ({ keys: [...m.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) }, e = { WINS, PROPLINE_API_KEY: "x" };
+  const start = "2026-12-24T00:30:00Z", T = Date.parse(start), asked = []; let live = false;
+  const get = async (p) => { asked.push(p); return p.endsWith("/events") ? [{ id: 777, commence_time: start, home_team: "B", away_team: "A" }] : { live, commence_time: start, bookmakers: [{ key: "prizepicks", markets: [{ key: "player_points", outcomes: ["Over", "Under"].map((name) => ({ name, point: 24.5, description: "X", player_id: "nba:12", dfs_odds_type: "standard" })) }] }] }; };
+  for (let i = -120; i <= 60; i += 10) await saveNbaLines(e, get, T + i * 6e4);
+  assert.ok(asked.every((p) => p.startsWith("/sports/basketball_nba/"))); assert.equal(asked.filter((p) => /odds/.test(p)).length, 2); assert.ok(asked.some((p) => /player_field_goals_attempted/.test(p)));
+  assert.ok([...m.keys()].every((k) => k.startsWith("nbl:"))); const s = await savedSummary(WINS, "nba"); assert.deepEqual([s.n, s.rows, s.err], [1, 1, ""]); assert.equal((await savedSummary(WINS)).on, false);
+  const g = (await savedPage(WINS, "", "nba")).games[0]; assert.deepEqual(g.rows[0], ["prizepicks", "nba:12", "X", "", "pts", 24.5, "standard", 1, 1]); assert.ok(g.at < T); assert.equal((await savedPage(WINS, "")).games.length, 0);
+  const r = await (await handleNba(req("do=saved"), e, HASH, get)).json(); assert.equal(r.n, 1); assert.equal((await handleNba(req("do=export", "bad"), e, HASH, get)).status === 200, false);
+  m.clear(); live = true; await saveNbaLines(e, get, T - 20 * 6e4); assert.equal((await savedSummary(WINS, "nba")).n, 0); assert.equal(await saveNbaLines({ WINS }, get, T), "off");
 });
