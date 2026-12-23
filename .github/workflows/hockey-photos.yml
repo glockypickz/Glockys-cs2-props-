@@ -20,11 +20,12 @@ jobs:
         with:
           python-version: "3.12"
       - run: python hockey_photos.py
+      - run: python hockey_photos.py nba
       - name: Commit photo list
         run: |
           git config user.name "actions-user"
           git config user.email "actions@github.com"
-          git add hockey_players.json
+          git add hockey_players.json nba_players.json
           git diff --staged --quiet && exit 0
           git commit -m "Update hockey photos"
           for attempt in 1 2 3 4; do

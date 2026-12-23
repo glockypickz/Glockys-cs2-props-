@@ -47,7 +47,7 @@ test("windows and hit counts: ties do not count as over or under", () => {
 });
 test("server file is not public and the tab is admin only", () => {
   const root = new URL("../", import.meta.url), a = readFileSync(new URL("app.js", root), "utf8");
-  assert.match(readFileSync(new URL(".assetsignore", root), "utf8"), /^hockey_api\.js$/m); assert.match(readFileSync(new URL(".assetsignore", root), "utf8"), /^hockey_lines\.js$/m); assert.match(readFileSync(new URL(".assetsignore", root), "utf8"), /^hockey_teams\.js$/m); assert.match(a, /tab==='hockey'\)&&!shadowOK\(\)/); assert.match(a, /shadowOK\(\)\?\[.*'hockey'/);
+  assert.match(readFileSync(new URL(".assetsignore", root), "utf8"), /^hockey_api\.js$/m); assert.match(readFileSync(new URL(".assetsignore", root), "utf8"), /^hockey_lines\.js$/m); assert.match(readFileSync(new URL(".assetsignore", root), "utf8"), /^hockey_teams\.js$/m); assert.match(a, /tab==='hockey'\|\|tab==='nba'\)&&!shadowOK\(\)/); assert.match(a, /shadowOK\(\)\?\[.*'hockey'/);
 });
 
 const SK = (n, toi, sog = 2, fo = 1) => [n, toi, sog, 0, fo], ids = (k) => "nhl:84784" + (10 + k);

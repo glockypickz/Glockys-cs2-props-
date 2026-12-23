@@ -209,7 +209,7 @@ body:has(.nav-more) #aibtn,body:has(.nav-more) .gp-sup-btn{visibility:hidden}
 .hk-h{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
 .hk-hb{background:var(--card2);border-radius:12px;padding:10px 4px;text-align:center}.hk-hb span,.hk-hb small{display:block;font-size:12px;color:var(--muted)}.hk-hb b{font-size:20px;color:#fff}
 .hk-hb.g{background:rgba(0,255,102,.1)}.hk-hb.g b{color:var(--green)}.hk-hb.r{background:rgba(255,102,128,.1)}.hk-hb.r b{color:var(--red)}.hk-n{grid-template-columns:1fr 1fr}
-.hk-plot{height:150px}#hockey-root .tn-tile{border:0;background:var(--card2);border-radius:14px}#hockey-root .tn-tile b{font-size:25px;font-weight:900;color:#fff}
+.hk-plot{height:150px}:is(#hockey-root,#nba-root) .tn-tile{border:0;background:var(--card2);border-radius:14px}:is(#hockey-root,#nba-root) .tn-tile b{font-size:25px;font-weight:900;color:#fff}
 .hk-inj{display:grid;gap:8px;margin:10px 0}.hk-inj button{display:flex;align-items:center;justify-content:space-between;gap:10px;font:inherit;text-align:left;color:#fff;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px;cursor:pointer}
 .hk-inj small{display:block;color:var(--muted);font-size:12px;margin-top:2px}.hk-inj em{flex:none;font-style:normal;font-weight:800;font-size:13px;padding:6px 11px;border-radius:9px}.hk-inj .out em{background:rgba(255,102,128,.16);color:var(--red)}.hk-inj .in em{background:rgba(0,255,102,.16);color:var(--green)}
 #hk-ice .hk-th{display:flex;align-items:center;gap:10px;margin:22px -16px 10px;padding:9px 16px;font-size:17px;color:#fff;background:linear-gradient(90deg,var(--td),transparent);border-left:4px solid var(--tc)}#hk-ice td small{display:block}
@@ -218,14 +218,14 @@ body:has(.nav-more) #aibtn,body:has(.nav-more) .gp-sup-btn{visibility:hidden}
 .hk-card .tn-facts{grid-template-columns:auto .8fr 1.3fr 1fr 1.2fr}.hk-card .tn-facts>div>span:last-child:not(.tn-av):not(.tn-flag){white-space:nowrap;font-size:10px;padding:3px 6px;letter-spacing:.02em}
 .hk-sv{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:22px}.hk-sv button{flex:none}
 /* Hockey in 3D: each block is a front face sitting on a thicker, darker side face. Tapping pushes the face down. */
-#hockey-root .hk-3{--dp:10px;position:relative;padding:0 0 var(--dp);border:0;border-radius:22px;overflow:visible;box-shadow:0 16px 26px -8px rgba(0,0,0,.95),0 0 34px -14px var(--gl,var(--a));transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out,box-shadow .18s}
-#hockey-root .hk-g.hk-3,#hockey-root .hk-hero{background:linear-gradient(90deg,color-mix(in srgb,var(--a) 62%,#000),color-mix(in srgb,var(--a) 24%,#000) 48%,color-mix(in srgb,var(--h) 24%,#000) 52%,color-mix(in srgb,var(--h) 62%,#000))}
-#hockey-root .hk-g.hk-3:hover{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-3px)}
+:is(#hockey-root,#nba-root) .hk-3{--dp:10px;position:relative;padding:0 0 var(--dp);border:0;border-radius:22px;overflow:visible;box-shadow:0 16px 26px -8px rgba(0,0,0,.95),0 0 34px -14px var(--gl,var(--a));transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out,box-shadow .18s}
+:is(#hockey-root,#nba-root) .hk-g.hk-3,:is(#hockey-root,#nba-root) .hk-hero{background:linear-gradient(90deg,color-mix(in srgb,var(--a) 62%,#000),color-mix(in srgb,var(--a) 24%,#000) 48%,color-mix(in srgb,var(--h) 24%,#000) 52%,color-mix(in srgb,var(--h) 62%,#000))}
+:is(#hockey-root,#nba-root) .hk-g.hk-3:hover{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-3px)}
 .hk-3 .hk-rk{border-radius:22px;overflow:hidden;box-shadow:inset 0 2px 0 rgba(255,255,255,.32),inset 0 -2px 0 rgba(0,0,0,.5),inset 0 26px 34px -26px rgba(255,255,255,.5);transition:transform .1s}
 .hk-3 .hk-rk:before,.hk-3 .hk-rk:after{display:none}
 .hk-g.hk-3:active .hk-rk,.hk-p.hk-3:active .hk-pf{transform:translateY(calc(var(--dp) - 3px))}
 .hk-hero .hk-rk{border-radius:22px 22px 0 0}.hk-hero .hk-al{background:var(--card);border-radius:0 0 22px 22px;overflow:hidden}.hk-hero:not(:has(.hk-al)) .hk-rk{border-radius:22px}
-#hockey-root .hk-hero{margin-top:14px;--dp:12px}
+:is(#hockey-root,#nba-root) .hk-hero{margin-top:14px;--dp:12px}
 .hk-sd .hk-lg.lg{width:76px;height:76px}.hk-sd .hk-lg.xl{width:104px;height:104px}
 .hk-sd .hk-lg img{filter:drop-shadow(0 1px 0 rgba(255,255,255,.35)) drop-shadow(0 9px 7px rgba(0,0,0,.75))}
 .hk-sd b{text-shadow:0 1px 0 #b9c2bd,0 2px 0 #8d9791,0 3px 0 #59615c,0 7px 9px rgba(0,0,0,.75)}
@@ -235,22 +235,22 @@ body:has(.nav-more) #aibtn,body:has(.nav-more) .gp-sup-btn{visibility:hidden}
 .hk-md:after{content:"";position:absolute;z-index:-1;inset:0;border-radius:50%;background:radial-gradient(ellipse at 50% 32%,#3f4642,#181c1a 68%);box-shadow:inset 0 2px 1px rgba(255,255,255,.38),0 2px 0 #000}
 .hk-md b{font-size:20px;text-shadow:0 2px 2px #000}
 /* prop blocks */
-#hockey-root .hk-p.hk-3{--dp:8px;--gl:var(--tc);display:block;border-radius:18px;background:linear-gradient(90deg,color-mix(in srgb,var(--tc) 72%,#000),color-mix(in srgb,var(--tc) 28%,#000))}
+:is(#hockey-root,#nba-root) .hk-p.hk-3{--dp:8px;--gl:var(--tc);display:block;border-radius:18px;background:linear-gradient(90deg,color-mix(in srgb,var(--tc) 72%,#000),color-mix(in srgb,var(--tc) 28%,#000))}
 .hk-p.hk-3:before{display:none}.hk-ps{gap:14px}
 .hk-pf{display:grid;gap:12px;padding:15px 15px 14px;border-radius:18px;background:radial-gradient(circle at 0 0,color-mix(in srgb,var(--tc) 30%,#0d1310),#0d1310 62%);box-shadow:inset 0 2px 0 rgba(255,255,255,.2),inset 0 -1px 0 rgba(0,0,0,.6);transition:transform .1s}
 .hk-p .tn-av{box-shadow:0 5px 9px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.4)}
 .hk-pl b{text-shadow:0 1px 0 #aab4af,0 2px 0 #66706b,0 5px 7px rgba(0,0,0,.7)}
 .hk-mt{height:12px;background:#050806;box-shadow:inset 0 3px 4px rgba(0,0,0,.95),0 1px 0 rgba(255,255,255,.1)}.hk-mt i{background:linear-gradient(color-mix(in srgb,var(--tc) 55%,#fff),var(--tc) 45%,color-mix(in srgb,var(--tc) 60%,#000))}.hk-mt u{top:-3px;bottom:-3px;width:4px;box-shadow:0 0 0 2px #0d1310,0 3px 5px #000}
 /* raised buttons and tiles */
-#hockey-root .hk-seg,#hockey-root .hk-bk{background:#050806;box-shadow:inset 0 3px 7px rgba(0,0,0,.95),0 1px 0 rgba(255,255,255,.1);border-color:#000}
+:is(#hockey-root,#nba-root) .hk-seg,:is(#hockey-root,#nba-root) .hk-bk{background:#050806;box-shadow:inset 0 3px 7px rgba(0,0,0,.95),0 1px 0 rgba(255,255,255,.1);border-color:#000}
 .hk-seg .on{background:linear-gradient(#5cff9d,#00e65c);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 4px 0 #04803a,0 8px 12px rgba(0,0,0,.7);transform:translateY(-3px)}.hk-bk .on{background:linear-gradient(#2c3531,#18201c);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 3px 0 #060a08,0 7px 10px rgba(0,0,0,.7);transform:translateY(-2px)}
-#hockey-root .tn-tile,.hk-hb{background:linear-gradient(#1d2622,#121916);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 5px 0 #060a08,0 10px 14px rgba(0,0,0,.6)}#hockey-root .tn-tiles{gap:14px 10px;padding-bottom:6px}.hk-h{margin-bottom:22px}
+:is(#hockey-root,#nba-root) .tn-tile,.hk-hb{background:linear-gradient(#1d2622,#121916);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 5px 0 #060a08,0 10px 14px rgba(0,0,0,.6)}:is(#hockey-root,#nba-root) .tn-tiles{gap:14px 10px;padding-bottom:6px}.hk-h{margin-bottom:22px}
 .hk-hb.g{background:linear-gradient(#0f5a32,#0a3a21);box-shadow:inset 0 1px 0 rgba(180,255,210,.45),0 5px 0 #04200f,0 10px 14px rgba(0,0,0,.6)}.hk-hb.r{background:linear-gradient(#5a1f2c,#38121b);box-shadow:inset 0 1px 0 rgba(255,190,205,.4),0 5px 0 #1f080e,0 10px 14px rgba(0,0,0,.6)}.hk-hb.g span,.hk-hb.r span{color:var(--silver)}
 .hk-inj button{border:0;background:linear-gradient(#1d2622,#121916);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 5px 0 #060a08,0 10px 14px rgba(0,0,0,.55);transition:transform .1s,box-shadow .1s}.hk-inj{gap:13px;margin-bottom:18px}.hk-inj button:active{transform:translateY(4px);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 1px 0 #060a08}
-#hockey-root .hk-g.sm{border:0;background:linear-gradient(90deg,color-mix(in srgb,var(--a) 34%,#121916),#121916 50%,color-mix(in srgb,var(--h) 34%,#121916));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 5px 0 #050806,0 9px 12px rgba(0,0,0,.6);transition:transform .1s}.hk-on{gap:13px 10px}#hockey-root .hk-g.sm:active{transform:translateY(4px)}
+:is(#hockey-root,#nba-root) .hk-g.sm{border:0;background:linear-gradient(90deg,color-mix(in srgb,var(--a) 34%,#121916),#121916 50%,color-mix(in srgb,var(--h) 34%,#121916));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 5px 0 #050806,0 9px 12px rgba(0,0,0,.6);transition:transform .1s}.hk-on{gap:13px 10px}:is(#hockey-root,#nba-root) .hk-g.sm:active{transform:translateY(4px)}
 /* player card */
 .hk-stage{margin-top:14px}.hk-stage .hk-card{margin:0 0 14px;border-width:1px;box-shadow:inset 0 2px 0 rgba(255,255,255,.3),0 11px 0 color-mix(in srgb,var(--tc) 38%,#000),0 26px 32px -4px rgba(0,0,0,.9),0 0 46px -12px var(--tc);transform:perspective(1000px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out}
-#hockey-root .hk-card .tn-name{text-shadow:0 1px 0 #c3cbc7,0 2px 0 #98a29d,0 3px 0 #6b746f,0 4px 0 #474e4a,0 10px 14px rgba(0,0,0,.8)}
+:is(#hockey-root,#nba-root) .hk-card .tn-name{text-shadow:0 1px 0 #c3cbc7,0 2px 0 #98a29d,0 3px 0 #6b746f,0 4px 0 #474e4a,0 10px 14px rgba(0,0,0,.8)}
 .hk-card .tn-av.xl{box-shadow:0 10px 16px rgba(0,0,0,.75),inset 0 2px 0 rgba(255,255,255,.4),0 0 24px color-mix(in srgb,var(--tc) 50%,transparent)}
 .hk-card .hk-sh{position:absolute;inset:0;pointer-events:none;background:linear-gradient(112deg,transparent 32%,rgba(255,255,255,.13) 46%,rgba(255,255,255,.03) 52%,transparent 62%) calc(var(--mx,50%)) 0/220% 100%}
 .hk-plot .pd-bc i{border-radius:5px 5px 2px 2px;box-shadow:inset 3px 0 0 rgba(255,255,255,.22),inset -4px 0 0 rgba(0,0,0,.35),inset 0 3px 0 rgba(255,255,255,.4),0 5px 9px rgba(0,0,0,.5)}
@@ -259,12 +259,12 @@ body:has(.nav-more) #aibtn,body:has(.nav-more) .gp-sup-btn{visibility:hidden}
 @keyframes hkin{from{opacity:0;transform:perspective(900px) rotateX(-38deg) translateY(34px)}}
 .hk-in .hk-3,.hk-in .hk-card{animation:hkin .5s cubic-bezier(.2,.8,.3,1.15) backwards;transform-origin:50% 100%}.hk-in .hk-3:nth-child(2){animation-delay:.06s}.hk-in .hk-3:nth-child(3){animation-delay:.12s}.hk-in .hk-3:nth-child(n+4){animation-delay:.18s}
 @media(max-width:360px){.hk-md{width:76px;height:54px}.hk-md:before{top:27px;height:40px}.hk-md b{font-size:16px}.hk-sd .hk-lg.lg{width:60px;height:60px}.hk-sd .hk-lg.xl{width:78px;height:78px}}
-@media(prefers-reduced-motion:reduce){.hk-in .hk-3,.hk-in .hk-card{animation:none}#hockey-root .hk-3,.hk-stage .hk-card{transform:none;transition:none}}
-#hockey-root{overflow-x:clip;margin-inline:-14px;padding-inline:14px}#hockey-root .hk-hero{transform:perspective(2600px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}.hk-stage .hk-card{margin-bottom:28px}
-#hk-main.hk-in .hk-hero{animation-name:hkhero}@keyframes hkhero{from{opacity:0;transform:perspective(2600px) rotateX(-30deg) translateY(24px)}}
+@media(prefers-reduced-motion:reduce){.hk-in .hk-3,.hk-in .hk-card{animation:none}:is(#hockey-root,#nba-root) .hk-3,.hk-stage .hk-card{transform:none;transition:none}}
+:is(#hockey-root,#nba-root){overflow-x:clip;margin-inline:-14px;padding-inline:14px}:is(#hockey-root,#nba-root) .hk-hero{transform:perspective(2600px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}.hk-stage .hk-card{margin-bottom:28px}
+:is(#hk-main,#nb-main).hk-in .hk-hero{animation-name:hkhero}@keyframes hkhero{from{opacity:0;transform:perspective(2600px) rotateX(-30deg) translateY(24px)}}
 .hk-ln{padding:5px 11px;border-radius:9px;font-weight:800;font-size:14px;background:linear-gradient(#2c3531,#18201c);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 3px 0 #060a08;color:var(--silver)}.hk-ln.g{background:linear-gradient(#5cff9d,#00e65c);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 3px 0 #04803a;color:#032311}.hk-ln.r{background:linear-gradient(#ff8ba0,#f0506c);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 3px 0 #7d1c2f;color:#2b050d}
 .hk-st{font-size:13px;color:var(--silver)}.hk-st.r{color:#ff6b84;font-weight:700}.hk-p2{align-items:center}
-#hockey-root .hk-seg{grid-template-columns:repeat(3,1fr)}.card>.hk-th{display:flex;align-items:center;gap:10px;margin:18px 0 10px;font-size:16px}.card>.hk-th:first-child{margin-top:0}
+:is(#hockey-root,#nba-root) .hk-seg{grid-template-columns:repeat(3,1fr)}.card>.hk-th{display:flex;align-items:center;gap:10px;margin:18px 0 10px;font-size:16px}.card>.hk-th:first-child{margin-top:0}
 .hk-gt b{box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 0 rgba(0,0,0,.75),0 8px 10px rgba(0,0,0,.5)}.hk-gt.top b{box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 4px 0 #04803a,0 0 22px rgba(0,255,102,.4)}.hk-p2{min-height:42px}
 .hk-gh{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:12px}.hk-gh h2{margin:0 0 3px}.hk-gh .hk-gt b{min-width:56px;height:56px;font-size:24px;border-radius:15px}
 .hk-why{margin:0 0 12px}.hk-why div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid var(--line)}.hk-why dt{color:var(--silver)}.hk-why dd{margin:0;text-align:right;font-weight:600}
@@ -276,7 +276,7 @@ body:has(.nav-more) #aibtn,body:has(.nav-more) .gp-sup-btn{visibility:hidden}
 .card,.win-card,details.fold,.smk,.gp-push{margin-bottom:24px}
 .card .card,.card details.fold,details.fold .card{box-shadow:var(--hi),0 4px 0 #060d09}
 .card.lnlist{background:none;box-shadow:none}
-#hk-main .hk-card{background:radial-gradient(circle at 80% 0,var(--td),transparent 70%),var(--face)}
+:is(#hk-main,#nb-main) .hk-card{background:radial-gradient(circle at 80% 0,var(--td),transparent 70%),var(--face)}
 h2{text-shadow:0 1px 0 #9aa49f,0 2px 0 #4d5752,0 5px 7px rgba(0,0,0,.7)}
 /* prop cards on Lines */
 .item.lnc,.item.lnc.lv{margin-bottom:22px;transition:transform .14s,box-shadow .14s}
@@ -333,3 +333,14 @@ h2{text-shadow:0 1px 0 #7f8a84,0 4px 7px rgba(0,0,0,.75)}
 .tn-rec div,#tennis-root .tn-tile{border:0;background:var(--key);box-shadow:var(--hi),0 4px 0 #050907,0 8px 12px rgba(0,0,0,.45)}.tn-rec,#tennis-root .tn-tiles{gap:13px 9px;padding-bottom:6px}
 #tennis-root .tn-card{border:0;margin-bottom:30px;box-shadow:inset 0 2px 0 rgba(255,255,255,.3),0 10px 0 #0b6a35,0 24px 30px -4px #000,0 0 44px -14px var(--green)}
 #tennis-root .tn-name{text-shadow:0 1px 0 #c3cbc7,0 2px 0 #98a29d,0 3px 0 #6b746f,0 10px 14px rgba(0,0,0,.8)}
+/* NBA: shares the Hockey blocks; a ball instead of the puck, a court instead of the rink */
+.nb-top{background:radial-gradient(circle at 92% 0,rgba(0,255,102,.2),transparent 50%),radial-gradient(circle at 50% 50%,transparent 46px,rgba(255,138,43,.38) 47px 49px,transparent 50px),linear-gradient(90deg,transparent 49.7%,rgba(255,138,43,.38) 49.7% 50.3%,transparent 50.3%),linear-gradient(#111a15,#0a100d)}
+.nb-md{width:88px;height:88px;margin:0;background:radial-gradient(circle at 36% 28%,#ffa65c,#d9621a 48%,#7a2f06)}.nb-md:before{inset:0;top:0;height:auto;border-radius:50%;background:none;box-shadow:0 14px 14px -4px rgba(0,0,0,.9)}
+.nb-md:after{background:linear-gradient(90deg,transparent 48.5%,rgba(40,14,2,.75) 48.5% 51.5%,transparent 51.5%),radial-gradient(circle at -32% 50%,transparent 49%,rgba(40,14,2,.7) 50% 53%,transparent 54%),radial-gradient(circle at 132% 50%,transparent 49%,rgba(40,14,2,.7) 50% 53%,transparent 54%),radial-gradient(circle at 36% 28%,#ffa65c,#d9621a 48%,#7a2f06);box-shadow:inset 0 2px 2px rgba(255,255,255,.5),inset 0 -8px 12px rgba(0,0,0,.45)}
+.nb-md b,.nb-md small{color:#fff;text-shadow:0 0 5px #2a0d00,0 0 5px #2a0d00,0 2px 3px #000}.nb-md small{font-weight:700}
+#nba-root .hk-seg{grid-template-columns:1fr 1fr}.nb-df{font-style:normal;color:#ffc53d;font-weight:700}.nb-h4{margin:18px 0 4px;font-size:14px;color:#fff}
+.nb-in{display:grid;gap:12px;margin:8px 0 16px}.nb-in div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;border-radius:14px;background:var(--key);box-shadow:var(--hi),0 4px 0 #050907}.nb-in b{color:#fff}.nb-in small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.nb-in em{flex:none;font-style:normal;font-weight:800;font-size:13px;padding:6px 11px;border-radius:9px;background:rgba(0,255,102,.16);color:var(--green)}.nb-in .r{background:rgba(255,102,128,.16);color:var(--red)}.nb-in .a{background:rgba(255,197,61,.16);color:#ffc53d}
+@media(max-width:360px){.nb-md{width:72px;height:72px}}
+@media(min-width:1024px) and (max-width:1320px){nav.top button{padding:9px 11px;gap:6px}}
+#nba-root .hk-p2{min-height:0}

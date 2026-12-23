@@ -7,6 +7,7 @@ import { handleAsk, isAskPath } from "./ask_ai.js";
 import { handleWins, isWinsPath } from "./wins_api.js";
 import { handleTennis } from "./tennis_api.js";
 import { handleHockey } from "./hockey_api.js";
+import { handleNba } from "./nba_api.js";
 import { saveHockeyLines } from "./hockey_lines.js";
 import { updateShots } from "./hockey_teams.js";
 import { handleSlip, isSlipPath } from "./slip_ai.js";
@@ -328,6 +329,8 @@ export default {
     if (url.pathname.startsWith("/push/")) return handlePush(request, env, url, KEY_HASH);
     if (url.pathname.startsWith("/support/")) return handleSupport(request, env, url, KEY_HASH, ctx);
     if (isAskPath(url.pathname)) return handleAsk(request, env, url, KEY_HASH);
+    if (url.pathname === "/admin/nba") return handleNba(request, env, KEY_HASH, (p, ttl) => propLineGet(env, ctx, p, ttl), Date.now(),
+      () => env.ASSETS.fetch(new Request(url.origin + "/nba_players.json")).then(async (r) => (r.ok ? (await r.json()).players || {} : {})));
     if (url.pathname === "/admin/hockey") return handleHockey(request, env, KEY_HASH, (p, ttl) => propLineGet(env, ctx, p, ttl), Date.now(),
       () => env.ASSETS.fetch(new Request(url.origin + "/hockey_players.json")).then(async (r) => (r.ok ? (await r.json()).players || {} : {})));
     if (url.pathname === "/admin/tennis") return handleTennis(request, env, KEY_HASH, (p, ttl) => citoGet(env, ctx, p, ttl), Date.now(), () => tennisPhotos(env, url),

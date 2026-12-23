@@ -1,4 +1,4 @@
-"""Hockey player photos and basics for the admin Hockey tab: Wikidata (matched on the NHL's own player id, never on a name) + Wikimedia
+"""Hockey (or, run with "nba", NBA) player photos and basics for the admin Hockey tab: Wikidata (matched on the NHL's own player id, never on a name) + Wikimedia
 Commons (openly licensed picture, author, licence). Writes hockey_players.json: {"players": {"<nhl id>": [thumb or null, birth date,
 author, licence, file page, country code, position, name]}}. Licences ask for credit: the tab shows it. Nothing to do with CS2."""
 import json, sys, time, urllib.parse
@@ -12,12 +12,15 @@ SPARQL = """SELECT ?id ?en ?mul ?img ?dob ?pos ?sport ?iso WHERE { ?p wdt:P3522 
 POS = [("goal", "Goalie"), ("defen", "Defense"), ("cent", "Center"), ("left w", "Left wing"), ("right w", "Right wing"), ("wing", "Wing"), ("forward", "Forward")]
 
 
-def position(s):
+def position(s, pos=None):
     s = (s or "").lower()
-    return next((v for k, v in POS if k in s), "")
+    return next((v for k, v in pos or POS if k in s), "")
 
 
-def people(rows):
+NBA_POS = [("point", "Guard"), ("shooting", "Guard"), ("guard", "Guard"), ("small f", "Forward"), ("power f", "Forward"), ("forward", "Forward"), ("cent", "Center")]
+
+
+def people(rows, pos=None):
     """nhl id -> {dob, img, pos, iso, name}. Two countries or two positions listed means we do not know which: left blank."""
     out = {}
     for r in rows:
@@ -26,7 +29,7 @@ def people(rows):
             continue
         o = out.setdefault(g("id"), {"dob": g("dob")[:10], "img": "", "pos": set(), "sport": set(), "iso": set(), "name": g("en") or g("mul")})
         o["img"] = o["img"] or urllib.parse.unquote(g("img").rsplit("/", 1)[-1]).replace("_", " ")
-        for k, v in (("pos", position(g("pos"))), ("sport", g("sport")), ("iso", g("iso"))):
+        for k, v in (("pos", position(g("pos"), pos)), ("sport", g("sport")), ("iso", g("iso"))):
             if v:
                 o[k].add(v)
     one = lambda s: next(iter(s)) if len(s) == 1 else ""
@@ -35,8 +38,10 @@ def people(rows):
     return out
 
 
-def main():
-    ppl = people(post("https://query.wikidata.org/sparql", {"query": SPARQL, "format": "json"})["results"]["bindings"])
+def main(sport="hockey"):
+    nba = sport == "nba"
+    query = SPARQL.replace("P3522", "P3647") if nba else SPARQL  # P3647: NBA.com player id
+    ppl = people(post("https://query.wikidata.org/sparql", {"query": query, "format": "json"})["results"]["bindings"], NBA_POS if nba else POS)
     files = sorted({o["img"] for o in ppl.values() if o["img"]}); info = {}
     for i in range(0, len(files), 50):
         q = post("https://commons.wikimedia.org/w/api.php", {"action": "query", "format": "json", "formatversion": 2, "prop": "imageinfo", "iiprop": "url|extmetadata",
@@ -55,9 +60,9 @@ def main():
     print("players %d, with a photo %d" % (len(out), pics))
     if len(out) < 800:
         print("too few, keeping the old list"); return 1
-    json.dump({"source": "Wikidata and Wikimedia Commons", "players": out}, open("hockey_players.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    json.dump({"source": "Wikidata and Wikimedia Commons", "players": out}, open(sport + "_players.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(*sys.argv[1:2]))
