@@ -73,3 +73,12 @@ test("game context: last 15 finals before this game, day-to-day is not out, thin
   const [a, b] = context(ev, sc, { players: [{ team: "A", player_id: "nhl:8478403", status: "Day-To-Day", status_code: "day_to_day" }, { team: "A", player_id: "nhl:8478404", status: "Out", status_code: "out", expected_return: "2026-12-26" }] }, { games: [{ event_id: 9, teams: [{ team: "A", status: "confirmed", players: [{ player_id: "nhl:8478403", role: "active" }] }] }] });
   assert.equal(a.games.length, 15); assert.equal(a.games.at(-1), "18"); assert.deepEqual(a.inj.map((x) => [x.out, x.soon]), [[false, false], [true, true]]); assert.equal(a.dressed, null); assert.deepEqual(b.games, []);
 });
+
+test("opponent shots allowed: soft teams raise shots, tough ones lower them, and thin data changes nothing", () => {
+  const g = (n, per) => Array.from({ length: n }, () => ({ teams: { ANA: {}, CAR: { a: ["x", 20, per, 0, 0] } } }));
+  assert.ok(H.allowed(g(15, 34), "ANA").f > 1.05); assert.ok(H.allowed(g(15, 20), "ANA").f < 0.95); assert.equal(H.allowed(g(15, 34), "ANA").avg, 34); assert.equal(H.allowed(g(5, 34), "ANA"), null);
+});
+test("props go to the right team, and cities read well", () => {
+  const g = { home: "New York Rangers", away: "New Jersey Devils" }; assert.equal(H.side("New Jersey", g), g.away); assert.equal(H.side("New York Rangers", g), g.home);
+  assert.deepEqual(["Toronto Maple Leafs", "St. Louis Blues", "Vegas Golden Knights", "New York Islanders"].map(H.city), ["Toronto", "St. Louis", "Vegas", "New York"]);
+});
