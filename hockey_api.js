@@ -2,6 +2,7 @@
 // Pages save nothing; hockey_lines.js saves the lines before each game. `get` is worker.js propLineGet (edge-cached, so repeat views cost no requests).
 import { isAdmin } from "./beta_auth.js";
 import { savedSummary, savedPage } from "./hockey_lines.js";
+import { pastScores } from "./past_scores.js";
 import { teamRanks, readShots, scoresPath } from "./hockey_teams.js";
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const ID = /^nhl:\d{5,9}$/, EV = /^\d{3,12}$/, ABBR = /^[A-Z]{2,4}$/;
@@ -94,6 +95,11 @@ export async function handleHockey(request, env, keyHash, get, now = Date.now(),
       const rows = propRows(await get(P + "/events/" + id + "/odds" + q({ bookmakers: "prizepicks,underdog", markets: Object.keys(MARKETS).join(",") }), 300));
       const pics = {}; rows.forEach((r) => { if (r.id && !(r.id in pics)) pics[r.id] = pic(r.id); });
       return json({ id, rows, pics });
+    }
+    if (what === "sim") {
+      if (!EV.test(id)) return json({ error: "unknown game" }, 400);
+      const ev = (await get(P + "/events", 600)).find((e) => String(e.id) === id); if (!ev) return json({ error: "This game is no longer listed." }, 404);
+      return json({ id, away: ev.away_team, home: ev.home_team, games: await pastScores(get, P, now) });
     }
     if (what === "ctx") {
       if (!EV.test(id)) return json({ error: "unknown game" }, 400);

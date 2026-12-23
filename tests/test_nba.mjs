@@ -44,7 +44,7 @@ test("games list drops old and far-off games", async () => {
   assert.deepEqual(r.games.map((g) => [g.id, g.live]), [["302", true], ["303", false]]);
 });
 test("server code stays off the public site, the tab is admin only, and all 30 teams have colors", () => {
-  assert.match(readFileSync(new URL("../.assetsignore", import.meta.url), "utf8"), /^nba_api\.js$/m); assert.match(readFileSync(new URL("../.assetsignore", import.meta.url), "utf8"), /^nba_teams\.js$/m); assert.match(readFileSync(new URL("../app.js", import.meta.url), "utf8"), /tab==='nba'\)&&!shadowOK\(\)/);
+  assert.match(readFileSync(new URL("../.assetsignore", import.meta.url), "utf8"), /^nba_api\.js$/m); assert.match(readFileSync(new URL("../.assetsignore", import.meta.url), "utf8"), /^nba_teams\.js$/m); assert.match(readFileSync(new URL("../.assetsignore", import.meta.url), "utf8"), /^past_scores\.js$/m); assert.match(readFileSync(new URL("../app.js", import.meta.url), "utf8"), /tab==='nba'\)&&!shadowOK\(\)/);
   assert.equal(Object.keys(N.TM).length, 30); assert.equal(N.city("Portland Trail Blazers"), "Portland"); assert.equal(N.city("Oklahoma City Thunder"), "Oklahoma City");
 });
 
@@ -71,4 +71,17 @@ test("grades: more minutes, a softer defense or a teammate out raise the project
   assert.ok(Math.abs(base.twa - (base.fga - base.tpa)) < 1e-9); assert.ok(Math.abs(base.pra - base.pts - base.reb - base.ast) < 1e-9);
   assert.equal(N.grade("pts", 30, 20.5, "standard", 1, 1).pick, "OVER"); assert.equal(N.grade("pts", 12, 20.5, "standard", 1, 1).pick, "UNDER"); assert.match(N.grade("pts", 30, 20.5, "standard", 1, 1).grade, /^A/);
   assert.equal(N.grade("pts", 30, 15.5, "goblin", 1, null).grade, ""); assert.equal(N.grade("pts", 12, 20.5, "standard", 1.5, null).grade, ""); assert.equal(N.rk(1), "the most"); assert.equal(N.rk(30), "the fewest");
+});
+
+const SIM = createRequire(import.meta.url)("../sim.js");
+test("simulator: the better team wins more, chances add to 100%, no ties, same seed gives the same answer", () => {
+  const T = ["A", "B", "C", "D"], g = []; for (let r = 0; r < 6; r++) for (const h of T) for (const a of T) if (h !== a) g.push([h, a, h === "A" ? 125 : 110, a === "A" ? 125 : 110]);
+  const m = SIM.means("nba", g, "A", "B"), s = SIM.play("nba", m, 5), z = SIM.play("nba", m, 5), y = SIM.play("nba", SIM.means("nba", g, "B", "A"), 5); assert.ok(m[0] > m[1] + 5); assert.ok(s.win[0] > 0.6 && s.win[0] < 0.95); assert.ok(y.win[1] > s.win[0]);
+  assert.ok(Math.abs(s.win[0] + s.win[1] - 1) < 1e-9); assert.ok(!s.margins.includes(0)); assert.deepEqual(s.win, z.win); assert.ok(Math.abs(s.avg[0] - m[0]) < 1); assert.equal(SIM.means("nba", g.slice(0, 5), "A", "B"), null); assert.equal(SIM.means("nba", g, "A", "Z"), null);
+  const h = SIM.play("nhl", [3, 3.2], 9); assert.ok(!h.margins.includes(0)); assert.ok(h.win[1] > 0.48 && h.win[1] < 0.6);
+  const p = SIM.player({ pts: 24, reb: 9.5, ast: 5 }, 3), q = SIM.player({ pts: 8, reb: 2, ast: 1 }, 3); assert.ok(p.r[0][0] < 24 && p.r[0][2] > 24); assert.ok(p.dd > 0.3 && p.dd < 0.7); assert.ok(q.dd < 0.01);
+});
+test("simulator scores: finished regular games only, each once", async () => {
+  const x = (id, o = {}) => ({ id, status: "final", season_type: "regular", home_team: "H", away_team: "A", home_score: 100, away_score: 90, ...o }), ev = { id: 1007514, home_team: "H", away_team: "A" };
+  const r = await (await handleNba(req("do=sim&id=1007514"), env, HASH, async (p) => (/events/.test(p) ? [ev] : [x(1), x(1), x(2, { status: "in_progress" }), x(3, { season_type: "preseason" })]), NOW)).json(); assert.deepEqual(r.games, [["H", "A", 100, 90]]);
 });
