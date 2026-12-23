@@ -164,7 +164,9 @@ async function propLineGet(env, ctx, path, ttl) {
   const cache = caches.default, key = new Request("https://propline-cache.internal" + path);
   const hit = await cache.match(key);
   if (hit) return hit.json();
-  const r = await fetch("https://api.prop-line.com/v1" + path, { headers: { "X-API-Key": env.PROPLINE_API_KEY, accept: "application/json" } });
+  const ask = () => fetch("https://api.prop-line.com/v1" + path, { headers: { "X-API-Key": env.PROPLINE_API_KEY, accept: "application/json" } });
+  let r = await ask();
+  if ((r.status === 429 || r.status === 503) && Number(r.headers.get("retry-after")) <= 3) { await new Promise((f) => setTimeout(f, 1500)); r = await ask(); } // too many at once, not the daily limit
   if (!r.ok) throw new Error(r.status === 401 ? "it rejected the key" : r.status === 429 ? "daily limit reached" : "error " + r.status);
   const b = await r.json();
   ctx.waitUntil(cache.put(key, new Response(JSON.stringify(b), { headers: { "content-type": "application/json", "Cache-Control": "public, max-age=" + ttl } })));

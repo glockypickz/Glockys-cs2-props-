@@ -1,4 +1,4 @@
-// Admin-only Hockey tab: /admin/hockey?do=home|props|search|player|vs. Reads PropLine (PROPLINE_API_KEY) and returns small, tidy JSON.
+// Admin-only Hockey tab: /admin/hockey?do=home|props|ctx|box|search|player|vs. Reads PropLine (PROPLINE_API_KEY) and returns small, tidy JSON.
 // Nothing is saved: lines are read when an admin opens a game. `get` is worker.js propLineGet (edge-cached, so repeat views cost no requests).
 import { isAdmin } from "./beta_auth.js";
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
@@ -33,6 +33,30 @@ export function propRows(d) {
   }
   return [...out.values()];
 }
+// One finished game, skaters only: {id, date, teams: {ANA: {"nhl:1": [name, minutes, shots, power play points, faceoffs taken]}}}
+export function boxRow(d) {
+  if (!d || d.status !== "final") return null;
+  const by = {}, F = { time_on_ice: 1, shots_on_goal: 2, power_play_points: 3, faceoffs_taken: 4 }, goalie = new Set(), teams = {};
+  for (const x of d.stats || []) {
+    if (!ID.test(x.player_id || "") || !ABBR.test(x.team_abbr || "")) continue;
+    if (x.stat_type === "saves") goalie.add(x.player_id);
+    const f = F[x.stat_type]; if (!f) continue;
+    const r = (by[x.player_id] ||= { t: x.team_abbr, v: [x.player_name || "", 0, 0, 0, 0] }); r.v[f] = num(x.stat_value) || 0;
+  }
+  for (const id in by) if (!goalie.has(id) && by[id].v[1] > 0) (teams[by[id].t] ||= {})[id] = by[id].v;
+  return { id: String(d.id), date: d.commence_time, teams };
+}
+// Who is hurt, who is dressed, and each team's last 15 finished games before this one.
+export function context(ev, scores, inj, lu) {
+  const line = ((lu && lu.games) || []).find((g) => String(g.event_id) === String(ev.id)), day = String(ev.commence_time).slice(0, 10);
+  return [ev.away_team, ev.home_team].map((name) => {
+    const past = (scores || []).filter((g) => g.status === "final" && (g.home_team === name || g.away_team === name) && g.commence_time < ev.commence_time).sort((a, b) => (a.commence_time < b.commence_time ? -1 : 1));
+    const L = line && (line.teams || []).find((t) => t.team === name), act = L && L.status === "confirmed" ? L.players.filter((p) => ID.test(p.player_id || "") && p.role !== "inactive").map((p) => p.player_id) : [];
+    return { name, games: past.slice(-15).map((g) => String(g.id)), dressed: act.length >= 15 ? act : null, pos: Object.fromEntries(((L && L.players) || []).filter((p) => p.player_id && p.position).map((p) => [p.player_id, p.position])),
+      inj: ((inj && inj.players) || []).filter((p) => p.team === name).map((p) => ({ id: ID.test(p.player_id || "") ? p.player_id : "", name: p.player_name, pos: p.position || "", status: p.status || "", type: p.injury_type || "", back: p.expected_return || "", at: p.source_updated_at || "",
+        out: !["day_to_day", "questionable", "probable", "game_time_decision"].includes(p.status_code) && !/day-to-day|questionable|probable/i.test(p.status || ""), soon: !!p.expected_return && p.expected_return <= day })) };
+  });
+}
 const cap = (s) => s.replace(/(^|[\s'-])([a-z])/g, (_, a, b) => a + b.toUpperCase());
 export function fullName(p) { // the league feed shortens some names ("C. McDavid"): use the longest spelling it knows
   const n = String(p.name || "");
@@ -63,6 +87,18 @@ export async function handleHockey(request, env, keyHash, get, now = Date.now(),
       const rows = propRows(await get(P + "/events/" + id + "/odds" + q({ bookmakers: "prizepicks,underdog", markets: Object.keys(MARKETS).join(",") }), 300));
       const pics = {}; rows.forEach((r) => { if (r.id && !(r.id in pics)) pics[r.id] = pic(r.id); });
       return json({ id, rows, pics });
+    }
+    if (what === "ctx") {
+      if (!EV.test(id)) return json({ error: "unknown game" }, 400);
+      const ev = (await get(P + "/events", 600)).find((e) => String(e.id) === id); if (!ev) return json({ error: "This game is no longer listed." }, 404);
+      const iso = (t) => new Date(t).toISOString().slice(0, 10), [sc, inj, lu] = await Promise.all([get(P + "/scores" + q({ date_from: iso(now - 29 * 864e5), date_to: iso(now) }), 3600), get(P + "/injuries", 600), get(P + "/lineups", 180).catch(() => null)]);
+      return json({ id, teams: context(ev, sc, inj, lu) });
+    }
+    if (what === "box") { // a finished game never changes, so it is kept for a month
+      if (!EV.test(id)) return json({ error: "unknown game" }, 400);
+      const b = boxRow(await get(P + "/events/" + id + "/stats", 2592000)); if (!b) return json({ error: "game not finished" }, 404);
+      b.pos = {}; for (const t in b.teams) for (const p in b.teams[t]) { const x = info(p); if (x && x[6]) b.pos[p] = x[6]; }
+      return json(b);
     }
     if (what === "search") {
       const s = String(u.get("q") || "").trim().slice(0, 40);

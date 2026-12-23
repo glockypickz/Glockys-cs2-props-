@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { handleHockey, gameRow, propRows, fullName, age } from "../hockey_api.js";
+import { handleHockey, gameRow, propRows, boxRow, context, fullName, age } from "../hockey_api.js";
 const H = createRequire(import.meta.url)("../hockey.js");
 const KEY = "k", HASH = createHash("sha256").update(KEY).digest("hex"), env = { PROPLINE_API_KEY: "secret-x" }, NOW = Date.parse("2026-12-23T02:00:00Z");
 const req = (qs, key = KEY) => new Request("https://x.test/admin/hockey?" + qs, { headers: key ? { "X-Admin-Key": key } : {} });
@@ -11,13 +11,13 @@ const G = { status: "final", season: "2026-27", season_type: "regular", commence
 
 test("customers are refused before PropLine is called", async () => {
   let n = 0;
-  for (const k of [null, "bad"]) for (const d of ["home", "props&id=1035247", "search&q=abc", "player&id=nhl:8478403", "vs&id=nhl:8478403&opp=ANA"]) assert.equal((await handleHockey(req("do=" + d, k), env, HASH, async () => { n++; return {}; })).status, 403);
+  for (const k of [null, "bad"]) for (const d of ["home", "props&id=1035247", "search&q=abc", "player&id=nhl:8478403", "vs&id=nhl:8478403&opp=ANA", "ctx&id=1035247", "box&id=1032322"]) assert.equal((await handleHockey(req("do=" + d, k), env, HASH, async () => { n++; return {}; })).status, 403);
   assert.equal(n, 0);
 });
 test("missing key, bad ids and a dead API give clear errors, and never the key", async () => {
   const no = async () => { throw new Error("error 500"); };
   assert.equal((await handleHockey(req("do=home"), {}, HASH, no)).status, 503);
-  for (const d of ["player&id=../x", "props&id=a", "vs&id=nhl:8478403&opp=a%26b"]) assert.equal((await handleHockey(req("do=" + d), env, HASH, no)).status, 400);
+  for (const d of ["player&id=../x", "props&id=a", "ctx&id=a", "box&id=../1", "vs&id=nhl:8478403&opp=a%26b"]) assert.equal((await handleHockey(req("do=" + d), env, HASH, no)).status, 400);
   const r = await handleHockey(req("do=home"), env, HASH, no); assert.equal(r.status, 502); assert.ok(!(await r.text()).includes("secret-x"));
 });
 test("a game is read from the player's side; preseason, live and no-ice-time games are left out", () => {
@@ -46,4 +46,30 @@ test("windows and hit counts: ties do not count as over or under", () => {
 test("server file is not public and the tab is admin only", () => {
   const root = new URL("../", import.meta.url), a = readFileSync(new URL("app.js", root), "utf8");
   assert.match(readFileSync(new URL(".assetsignore", root), "utf8"), /^hockey_api\.js$/m); assert.match(a, /tab==='hockey'\)&&!shadowOK\(\)/); assert.match(a, /shadowOK\(\)\?\[.*'hockey'/);
+});
+
+const SK = (n, toi, sog = 2, fo = 1) => [n, toi, sog, 0, fo], ids = (k) => "nhl:84784" + (10 + k);
+const team = (skip = []) => Object.fromEntries(Array.from({ length: 12 }, (_, k) => [ids(k), SK("P" + k, 20 - k, 2, 1)]).filter(([i]) => !skip.includes(i)));
+const boxes = (n, skip) => Array.from({ length: n }, (_, k) => ({ id: String(k), date: "d" + k, teams: { ANA: team(skip), ["X" + k]: {} } }));
+const POS = Object.fromEntries(Object.keys(team()).map((i) => [i, "C"]));
+test("a top player out adds minutes, coming back takes them away, and long absences change nothing", () => {
+  const T = { dressed: null, inj: [{ id: ids(0), out: true }] }, b = boxes(15), base = H.project(b, "ANA", H.dressed({ dressed: null, inj: [] }, b, "ANA", {}), POS).rows, hurt = H.project(b, "ANA", H.dressed(T, b, "ANA", {}), POS).rows;
+  assert.equal(hurt[ids(0)], undefined); for (const i in hurt) assert.ok(hurt[i].toi > base[i].toi, i);
+  const back = H.project(b, "ANA", H.dressed(T, b, "ANA", { [ids(0)]: true }), POS).rows; assert.equal(back[ids(3)].toi, base[ids(3)].toi);
+  const gone = boxes(15, [ids(0)]), r = H.project(gone, "ANA", H.dressed(T, gone, "ANA", {}), POS).rows; assert.equal(r[ids(3)].open, 0);
+});
+test("a confirmed lineup beats the injury report, and a tap beats both", () => {
+  const b = boxes(9), T = { dressed: [ids(0), ids(1)], inj: [{ id: ids(0), out: true }] };
+  assert.deepEqual(Object.keys(H.dressed(T, b, "ANA", {})), [ids(0), ids(1)]); assert.deepEqual(Object.keys(H.dressed(T, b, "ANA", { [ids(1)]: false })), [ids(0)]);
+  assert.equal(H.abbr(b), "ANA"); assert.equal(H.abbr([]), "");
+});
+test("box scores: goalies and players who did not dress are left out; unfinished games are refused", () => {
+  const st = (id, t, v) => ({ player_id: id, player_name: "N", team_abbr: "ANA", stat_type: t, stat_value: v });
+  const d = { id: 5, status: "final", commence_time: "x", stats: [st("nhl:8478403", "time_on_ice", 20), st("nhl:8478403", "shots_on_goal", 4), st("nhl:8478404", "time_on_ice", 60), st("nhl:8478404", "saves", 30), st("nhl:8478405", "time_on_ice", 0), st(null, "goals", 1)] };
+  assert.deepEqual(boxRow(d).teams, { ANA: { "nhl:8478403": ["N", 20, 4, 0, 0] } }); assert.equal(boxRow({ ...d, status: "in_progress" }), null);
+});
+test("game context: last 15 finals before this game, day-to-day is not out, thin lineups are not trusted", () => {
+  const ev = { id: 9, away_team: "A", home_team: "B", commence_time: "2026-12-26T23:00:00Z" }, sc = Array.from({ length: 20 }, (_, i) => ({ id: i, status: i === 19 ? "in_progress" : "final", home_team: "A", away_team: "C", commence_time: "2026-12-" + String(i + 1).padStart(2, "0") }));
+  const [a, b] = context(ev, sc, { players: [{ team: "A", player_id: "nhl:8478403", status: "Day-To-Day", status_code: "day_to_day" }, { team: "A", player_id: "nhl:8478404", status: "Out", status_code: "out", expected_return: "2026-12-26" }] }, { games: [{ event_id: 9, teams: [{ team: "A", status: "confirmed", players: [{ player_id: "nhl:8478403", role: "active" }] }] }] });
+  assert.equal(a.games.length, 15); assert.equal(a.games.at(-1), "18"); assert.deepEqual(a.inj.map((x) => [x.out, x.soon]), [[false, false], [true, true]]); assert.equal(a.dressed, null); assert.deepEqual(b.games, []);
 });
