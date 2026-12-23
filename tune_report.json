@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-22T06:53:24-06:00",
+ "updated": "2026-12-22T20:41:06-06:00",
  "model": "v1f",
  "rule": {
   "window_days": 21,
@@ -14,60 +14,60 @@
  },
  "decision": {
   "window_days": 21,
-  "picks": 6871,
+  "picks": 6887,
   "from": 0.97,
   "to": 0.97,
   "best": 1.0,
   "changed": false,
-  "best_hit": 51.1,
-  "cur_hit": 51.1,
+  "best_hit": 50.9,
+  "cur_hit": 50.9,
   "table": [
    [
     0.9,
-    50.6
+    50.3
    ],
    [
     0.91,
-    50.6
+    50.3
    ],
    [
     0.92,
-    50.6
+    50.4
    ],
    [
     0.93,
-    50.7
+    50.5
    ],
    [
     0.94,
-    50.8
+    50.5
    ],
    [
     0.95,
-    50.8
+    50.6
    ],
    [
     0.96,
-    51.0
+    50.8
    ],
    [
     0.97,
-    51.1
+    50.9
    ],
    [
     0.98,
-    51.0
+    50.8
    ],
    [
     0.99,
-    51.1
+    50.9
    ],
    [
     1.0,
-    51.1
+    50.9
    ]
   ],
-  "why": "best cut 0% would hit 51.1% vs 51.1% now: less than 0.5 points better, no change"
+  "why": "best cut 0% would hit 50.9% vs 50.9% now: less than 0.5 points better, no change"
  },
  "team_strength": {
   "hold_days": 4,
@@ -83,40 +83,346 @@
   "stats": {
    "kills": {
     "train": 3476,
-    "held_out": 206,
+    "held_out": 214,
     "from": 0.0,
     "to": 0.0,
     "best": 0.09,
-    "held_hit_best": 48.5,
-    "held_hit_now": 50.0,
-    "held_hit_off": 50.0,
-    "why": "no clear gain on the last 4 days (fitted 0.09: 48.5%, now 0.00: 50.0%, 206 picks): no change"
+    "held_hit_best": 48.1,
+    "held_hit_now": 48.6,
+    "held_hit_off": 48.6,
+    "why": "no clear gain on the last 4 days (fitted 0.09: 48.1%, now 0.00: 48.6%, 214 picks): no change"
    },
    "hs": {
     "train": 2947,
-    "held_out": 168,
+    "held_out": 176,
     "from": 0.03,
     "to": 0.03,
     "best": 0.15,
-    "held_hit_best": 51.2,
-    "held_hit_now": 56.5,
-    "held_hit_off": 55.4,
-    "why": "no clear gain on the last 4 days (fitted 0.15: 51.2%, now 0.03: 56.5%, 168 picks): no change"
+    "held_hit_best": 50.6,
+    "held_hit_now": 55.7,
+    "held_hit_off": 54.5,
+    "why": "no clear gain on the last 4 days (fitted 0.15: 50.6%, now 0.03: 55.7%, 176 picks): no change"
    }
   },
-  "why": "Kills: no clear gain on the last 4 days (fitted 0.09: 48.5%, now 0.00: 50.0%, 206 picks): no change; Headshots: no clear gain on the last 4 days (fitted 0.15: 51.2%, now 0.03: 56.5%, 168 picks): no change"
+  "why": "Kills: no clear gain on the last 4 days (fitted 0.09: 48.1%, now 0.00: 48.6%, 214 picks): no change; Headshots: no clear gain on the last 4 days (fitted 0.15: 50.6%, now 0.03: 55.7%, 176 picks): no change"
  },
  "yesterday": {
-  "since": "2026-12-21T20:15-06:00",
-  "day": null,
-  "days": [],
+  "since": "2026-12-22T06:53-06:00",
+  "day": "2026-12-22",
+  "days": [
+   "2026-12-22"
+  ],
   "record": {
-   "w": 0,
-   "l": 0,
-   "pct": null
-  }
+   "w": 3,
+   "l": 13,
+   "pct": 18.8
+  },
+  "side": [
+   {
+    "w": 1,
+    "l": 13,
+    "pct": 7.1,
+    "k": "UNDER",
+    "n": 14,
+    "vs_proj": 14.1
+   },
+   {
+    "w": 2,
+    "l": 0,
+    "pct": 100.0,
+    "k": "OVER",
+    "n": 2,
+    "vs_proj": 1.6
+   }
+  ],
+  "stat": [
+   {
+    "w": 1,
+    "l": 7,
+    "pct": 12.5,
+    "k": "Kills \u00b7 Maps 1-2",
+    "n": 8,
+    "vs_proj": 17.3
+   },
+   {
+    "w": 2,
+    "l": 6,
+    "pct": 25.0,
+    "k": "Headshots \u00b7 Maps 1-2",
+    "n": 8,
+    "vs_proj": 7.8
+   }
+  ],
+  "grade": [
+   {
+    "w": 0,
+    "l": 5,
+    "pct": 0.0,
+    "k": "B+",
+    "n": 5,
+    "vs_proj": 10.0
+   },
+   {
+    "w": 1,
+    "l": 2,
+    "pct": 33.3,
+    "k": "B",
+    "n": 3,
+    "vs_proj": 18.7
+   },
+   {
+    "w": 0,
+    "l": 3,
+    "pct": 0.0,
+    "k": "C",
+    "n": 3,
+    "vs_proj": 16.1
+   },
+   {
+    "w": 0,
+    "l": 2,
+    "pct": 0.0,
+    "k": "A+",
+    "n": 2,
+    "vs_proj": 10.6
+   },
+   {
+    "w": 0,
+    "l": 1,
+    "pct": 0.0,
+    "k": "A",
+    "n": 1,
+    "vs_proj": 21.8
+   },
+   {
+    "w": 1,
+    "l": 0,
+    "pct": 100.0,
+    "k": "C+",
+    "n": 1,
+    "vs_proj": 4.3
+   },
+   {
+    "w": 1,
+    "l": 0,
+    "pct": 100.0,
+    "k": "D",
+    "n": 1,
+    "vs_proj": -0.9
+   }
+  ],
+  "ev": [
+   {
+    "w": 3,
+    "l": 13,
+    "pct": 18.8,
+    "k": "Online",
+    "n": 16,
+    "vs_proj": 12.6
+   }
+  ],
+  "length": [
+   {
+    "w": 3,
+    "l": 13,
+    "pct": 18.8,
+    "k": "Long (50+ rounds, overtime likely)",
+    "n": 16,
+    "vs_proj": 12.6
+   }
+  ],
+  "blowout": [
+   {
+    "w": 3,
+    "l": 13,
+    "pct": 18.8,
+    "k": "No blowout map",
+    "n": 16,
+    "vs_proj": 12.6
+   }
+  ],
+  "match": [
+   {
+    "w": 3,
+    "l": 13,
+    "pct": 18.8,
+    "k": "GLITCH vs Nice Try",
+    "n": 16,
+    "vs_proj": 12.6
+   }
+  ],
+  "team": [
+   {
+    "w": 1,
+    "l": 5,
+    "pct": 16.7,
+    "k": "Nice Try",
+    "n": 6,
+    "vs_proj": 14.5
+   },
+   {
+    "w": 2,
+    "l": 8,
+    "pct": 20.0,
+    "k": "GLITCH",
+    "n": 10,
+    "vs_proj": 11.4
+   }
+  ],
+  "misses": [
+   {
+    "player": "szejn",
+    "team": "GLITCH",
+    "opp": "Nice Try",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "B",
+    "line": 30.5,
+    "proj": 28.2,
+    "act": 57.0,
+    "rounds": 60
+   },
+   {
+    "player": "fakerealityy",
+    "team": "Nice Try",
+    "opp": "GLITCH",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "B",
+    "line": 29.5,
+    "proj": 26.4,
+    "act": 55.0,
+    "rounds": 60
+   },
+   {
+    "player": "Ryuzak1",
+    "team": "Nice Try",
+    "opp": "GLITCH",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "B+",
+    "line": 25.5,
+    "proj": 22.3,
+    "act": 46.0,
+    "rounds": 60
+   },
+   {
+    "player": "fakerealityy",
+    "team": "Nice Try",
+    "opp": "GLITCH",
+    "stat": "Headshots",
+    "pick": "UNDER",
+    "grade": "C",
+    "line": 16.5,
+    "proj": 15.8,
+    "act": 36.0,
+    "rounds": 60
+   },
+   {
+    "player": "rud",
+    "team": "GLITCH",
+    "opp": "Nice Try",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "A",
+    "line": 32.5,
+    "proj": 28.2,
+    "act": 50.0,
+    "rounds": 60
+   },
+   {
+    "player": "shaiK",
+    "team": "GLITCH",
+    "opp": "Nice Try",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "C",
+    "line": 28.5,
+    "proj": 27.2,
+    "act": 45.0,
+    "rounds": 60
+   },
+   {
+    "player": "shaiK",
+    "team": "GLITCH",
+    "opp": "Nice Try",
+    "stat": "Headshots",
+    "pick": "UNDER",
+    "grade": "B+",
+    "line": 16.5,
+    "proj": 14.3,
+    "act": 27.0,
+    "rounds": 60
+   },
+   {
+    "player": "Ryuzak1",
+    "team": "Nice Try",
+    "opp": "GLITCH",
+    "stat": "Headshots",
+    "pick": "UNDER",
+    "grade": "C",
+    "line": 14.5,
+    "proj": 13.6,
+    "act": 24.0,
+    "rounds": 60
+   },
+   {
+    "player": "szejn",
+    "team": "GLITCH",
+    "opp": "Nice Try",
+    "stat": "Headshots",
+    "pick": "UNDER",
+    "grade": "A+",
+    "line": 16.5,
+    "proj": 13.1,
+    "act": 26.0,
+    "rounds": 60
+   },
+   {
+    "player": "Brillo",
+    "team": "GLITCH",
+    "opp": "Nice Try",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "A+",
+    "line": 25.5,
+    "proj": 20.8,
+    "act": 29.0,
+    "rounds": 60
+   }
+  ],
+  "notes": [
+   "88% of picks were Unders and they went 1-13.",
+   "Long/overtime series: 16 picks went 3-13, results +12.6 vs projection.",
+   "GLITCH vs Nice Try sank 13 picks (3-13).",
+   "Results came in +12.6 vs the grader's projection on average."
+  ]
  },
  "history": [
+  {
+   "date": "2026-12-22",
+   "at": "2026-12-22T20:41-06:00",
+   "from": 0.97,
+   "to": 0.97,
+   "changed": false,
+   "picks": 6887,
+   "why": "best cut 0% would hit 50.9% vs 50.9% now: less than 0.5 points better, no change",
+   "yesterday": {
+    "w": 3,
+    "l": 13,
+    "pct": 18.8
+   },
+   "manual": false,
+   "ts_from": {
+    "kills": 0.0,
+    "hs": 0.03
+   },
+   "ts_to": {
+    "kills": 0.0,
+    "hs": 0.03
+   },
+   "ts_why": "Kills: no clear gain on the last 4 days (fitted 0.09: 48.1%, now 0.00: 48.6%, 214 picks): no change; Headshots: no clear gain on the last 4 days (fitted 0.15: 50.6%, now 0.03: 55.7%, 176 picks): no change"
+  },
   {
    "date": "2026-12-22",
    "at": "2026-12-22T06:53-06:00",
