@@ -5,7 +5,7 @@ import { age } from "./hockey_api.js";
 import { savedSummary, savedPage } from "./hockey_lines.js";
 import { oddsPath } from "./prop_store.js";
 import { pastScores, pastGames } from "./past_scores.js";
-import { readGame, teamGames, COL, group, TEAMS } from "./nba_teams.js";
+import { readGame, quickLoad, addQuick, teamGames, COL, group, TEAMS } from "./nba_teams.js";
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const ID = /^nba:\d{2,12}$/, EV = /^\d{3,12}$/, P = "/sports/basketball_nba";
 const num = (v) => (v === null || v === undefined || v === "" || isNaN(v) ? null : Number(v));
@@ -87,12 +87,19 @@ export async function handleNba(request, env, keyHash, get, now = Date.now(), pe
       const ev = (await get(P + "/events", 600)).find((e) => String(e.id) === id); if (!ev) return json({ error: "This game is no longer listed." }, 404);
       const [inj, lu] = await Promise.all([get(P + "/injuries", 600), get(P + "/lineups", 180).catch(() => null)]);
       const names = [ev.away_team, ev.home_team], ids = await get(P + "/players/ids", 86400).catch(() => null), roster = ((ids || {}).players || []);
-      const ab = names.map((n) => ABBR[n]).filter((a) => TEAMS.includes(a)), st = ab.length === 2 ? await readGame(env.WINS, ab).catch(() => null) : null, who = {};
+      const ab = names.map((n) => ABBR[n]).filter((a) => TEAMS.includes(a)), st = ab.length === 2 ? await readGame(env.WINS, ab).then((s) => addQuick(env.WINS, s, id, ab, Object.fromEntries(roster.map((p) => [p.player_id, p.position])))).catch(() => null) : null, who = {};
       if (st) for (const a of ab) for (const g of st.games[a]) for (const p in g[3]) who[p] = null;
       for (const p of roster) if (p.player_id in who) who[p.player_id] = [p.name, group(p.position), p.team_abbr || ""];
       const T = st && st.table.teams;
-      return json({ id, start: ev.commence_time, who, lg: st && st.table.lg, avg: st && st.table.avg, full: !!st && st.table.n === 30, done: st ? st.done : 0, todo: st ? st.todo : 0,
+      return json({ id, start: ev.commence_time, who, lg: st && st.table.lg, avg: st && st.table.avg, full: !!st && st.table.n === 30, quick: !!st && !!st.quick, done: st ? st.done : 0, todo: st ? st.todo : 0,
         teams: context(ev, inj, lu).map((t) => { const a = ABBR[t.name] || ""; return { ...t, ab: a, games: (st && st.games[a]) || [], tb: (T && T[a]) || null }; }) });
+    }
+    if (what === "load") { // the owner asked for this game's grades now: about 25 requests
+      if (!EV.test(id)) return json({ error: "unknown game" }, 400);
+      const ev = (await get(P + "/events", 600)).find((e) => String(e.id) === id), k = Number(u.get("k") || 0); if (!ev) return json({ error: "This game is no longer listed." }, 404);
+      const two = [ev.away_team, ev.home_team].map((n) => ABBR[n]).filter((a) => TEAMS.includes(a)); if (two.length !== 2 || ![0, 1, 2].includes(k) || !env.WINS) return json({ error: "No box scores for this game." }, 400);
+      const past = (await pastGames(get, P, now)).map((g) => ({ id: String(g.id), date: g.commence_time, h: ABBR[g.home_team], a: ABBR[g.away_team] }));
+      return json(await quickLoad(env.WINS, get, ev, two, past, k));
     }
     if (what === "search") {
       const s = String(u.get("q") || "").trim().slice(0, 40); if (s.length < 3) return json({ players: [] });

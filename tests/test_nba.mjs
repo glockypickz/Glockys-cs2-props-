@@ -126,3 +126,13 @@ test("a busy day of saved boards stays far under the request limit", async () =>
   let total = 0; for (const [sport, n] of [["nba", 12], ["nhl", 10]]) { const t = {}, G = mk(n, 0).concat(mk(n, 1), mk(n, 2)); for (let m = 0; m < 1440; m += 10) for (const [k] of PS.due(sport, G, t, day + m * 6e4).slice(0, 6)) { t[sport + k] = day + m * 6e4; total++; } }
   console.log("busy day requests", total); assert.ok(total < 330, String(total));
 });
+test("Show grades now: loads only the two teams, 8 a call, and the matchup can be graded without the collector", async () => {
+  const NT = await import("../nba_teams.js"), kv = {}, asked = [], KV = { get: async (k) => (k in kv ? JSON.parse(kv[k]) : null), put: async (k, v) => void (kv[k] = v) };
+  const past = []; for (let i = 0; i < 14; i++) { const d = "2026-12-" + String(1 + i).padStart(2, "0") + "T00:00:00Z"; past.push({ id: "1" + (10 + i), date: d, h: "DAL", a: "UTA" }, { id: "2" + (10 + i), date: d, h: "BOS", a: "GSW" }, { id: "3" + (10 + i), date: d, h: "MIA", a: "CHI" }); }
+  const line = (id, t, s) => Object.entries({ minutes: 34, points: 20, rebounds: 6, assists: 4, threes: 2, threes_attempted: 6, field_goals_made: 8, field_goals_attempted: 16, free_throws_attempted: 4, steals: 1, blocks: 1, turnovers: 2, personal_fouls: 2 }).map(([k, v]) => ({ player_id: id, team_abbr: t, stat_type: k, stat_value: v }));
+  const get = async (p) => { const id = p.match(/events\/(\d+)/)[1], g = past.find((x) => x.id === id); asked.push(id); return { id, status: "final", commence_time: g.date, stats: [g.h, g.a].flatMap((t, k) => Array.from({ length: 9 }, (_, i) => line("nba:" + (NT.TEAMS.indexOf(t) * 100 + i + 1), t)).flat()) }; };
+  const ev = { id: "77", commence_time: "2026-12-24T01:00:00Z" }, two = ["DAL", "GSW"]; let k = 0, r; do { r = await NT.quickLoad(KV, get, ev, two, past, k++); } while (r.more);
+  assert.equal(k, 3); assert.equal(asked.length, 24); assert.ok(asked.every((x) => /^[12]/.test(x))); assert.equal(r.bad, 0); assert.ok(Object.keys(kv).every((x) => x.startsWith("nbt:q:77:")));
+  const pos = {}; for (let t = 0; t < 30; t++) for (let i = 0; i < 9; i++) pos["nba:" + (t * 100 + i + 1)] = ["Guard", "Forward", "Center"][i % 3];
+  const st = await NT.addQuick(KV, await NT.readGame(KV, two), "77", two, pos); assert.deepEqual(two.map((a) => st.games[a].length), [12, 12]); assert.ok(st.quick && st.table.lg && st.table.lg.G.length > 5); assert.ok(st.games.DAL[0][1] < st.games.DAL[11][1]);
+});

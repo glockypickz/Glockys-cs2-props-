@@ -90,6 +90,26 @@ export function table(parts) {
   return { teams: T, lg, avg, n: teams.length };
 }
 export async function teamGames(KV, ab) { return KV && TEAMS.includes(ab) ? ((await KV.get("nbt:g:" + shard(ab), "json")) || {})[ab] || {} : {}; }
+// "Show grades now": box scores for just the two teams of one game, 8 a call, kept apart from the collector's own files so the two never overwrite each other.
+// nbt:q:<event>:<k> = {id: [date, {ABBR: rows}]}
+export async function quickLoad(KV, get, ev, two, past, k) {
+  const st = await readGame(KV, two), have = new Set(two.flatMap((a) => st.games[a].map((g) => g[0]))), want = new Map();
+  for (const a of two) past.filter((g) => (g.h === a || g.a === a) && g.date < ev.commence_time).sort((x, y) => (x.date < y.date ? 1 : -1)).slice(0, 12).forEach((g) => want.set(g.id, g.date));
+  const all = [...want].sort((x, y) => (x[0] < y[0] ? -1 : 1)), mine = all.slice(k * 8, k * 8 + 8), out = {}; let bad = 0; // slices do not depend on what is loaded, so each call is safe to repeat
+  const todo = mine.filter(([id]) => !have.has(id)), one = async () => { while (todo.length) { const [id, date] = todo.shift(); try { const t = boxRows(await get(P + "/events/" + id + "/stats?stat_type=" + COL.join(","))); if (t) out[id] = [date, t]; else bad++; } catch (e) { bad++; if (/limit/.test(e.message)) throw e; } } };
+  await Promise.all([one(), one(), one()]);
+  if (Object.keys(out).length) await KV.put("nbt:q:" + ev.id + ":" + k, JSON.stringify(out), { expirationTtl: 2 * 86400 });
+  return { k, more: all.length > k * 8 + 8, of: all.length, bad };
+}
+export async function addQuick(KV, st, evId, two, pos) {
+  if (!KV || !st || (st.table.lg && two.every((a) => st.games[a].length >= 8))) return st;
+  const q = Object.assign({}, ...(await Promise.all([0, 1, 2].map((k) => KV.get("nbt:q:" + evId + ":" + k, "json").catch(() => null))))), T = {}; let n = 0;
+  for (const id in q) { const [date, t] = q[id], [a, b] = Object.keys(t); for (const [x, y] of [[a, b], [b, a]]) { (T[x] ||= {})[id] = [date, y, t[x]]; if (two.includes(x) && !st.games[x].some((g) => g[0] === id)) { st.games[x].push([id, date, y, t[x]]); n++; } } }
+  for (const a of two) st.games[a].sort((x, y) => (x[1] < y[1] ? -1 : 1));
+  if (n) st.quick = true;
+  if (!st.table.lg) st.table.lg = table([part(T, pos)]).lg; // league pace from these two teams until the full table is ready
+  return st;
+}
 // everything one game needs: both teams' own games plus the league table
 export async function readGame(KV, abs) {
   if (!KV) return null;
