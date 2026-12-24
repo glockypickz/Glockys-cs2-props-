@@ -171,7 +171,7 @@ async function propLineGet(env, ctx, path, ttl) {
   const cache = caches.default, key = new Request("https://propline-cache.internal" + path);
   const hit = ttl ? await cache.match(key) : null; // ttl 0: always fresh
   if (hit) return hit.json();
-  const ask = () => fetch("https://api.prop-line.com/v1" + path, { headers: { "X-API-Key": env.PROPLINE_API_KEY, accept: "application/json" } });
+  const ask = () => fetch("https://api.prop-line.com/v1" + path, { headers: { "X-API-Key": env.PROPLINE_API_KEY, accept: "application/json" }, signal: AbortSignal.timeout(25000) });
   let r = await ask();
   if ((r.status === 429 || r.status === 503) && Number(r.headers.get("retry-after")) <= 3) { await new Promise((f) => setTimeout(f, 1500)); r = await ask(); } // too many at once, not the daily limit
   if (r.headers.get("x-daily-remaining") !== null) { PL.left = Number(r.headers.get("x-daily-remaining")); PL.reset = Number(r.headers.get("x-daily-reset")) || 0; }

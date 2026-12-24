@@ -134,3 +134,9 @@ test("team rankings: 1st is best, ties share, shots need every team, and each bo
   for (let k = 0; k < 60; k++) await updateShots(e, get, day + k * 6e5); r = teamRanks(sc, await readShots(e.WINS)); assert.equal(r.N15.sfr, 1); assert.equal(r.N15.sf, 35); assert.ok(calls <= 144 + 6, calls); assert.ok(r.N16.gaf > 1 && r.N0.gaf < 1);
   assert.equal(await updateShots({ WINS: kv() }, get, day), "off");
 });
+
+test("line saver: a schedule that will not load is retried about every 30 minutes, and the warning clears once it loads", async () => {
+  const WINS = kv(), e = { WINS, PROPLINE_API_KEY: "x" }; let n = 0, down = true; const ok = feed(1), get = async (p) => { if (p.endsWith("/events")) { n++; if (down) throw new Error("error 504"); } return ok(p); };
+  for (let m = -900; m < -780; m += 10) await saveHockeyLines(e, get, at(m)); assert.ok(n >= 3 && n <= 5, String(n)); assert.equal((await savedSummary(WINS)).err, "schedule: error 504");
+  down = false; for (let m = -780; m < -740; m += 10) await saveHockeyLines(e, get, at(m)); assert.equal((await savedSummary(WINS)).err, "");
+});

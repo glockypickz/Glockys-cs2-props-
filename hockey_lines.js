@@ -24,8 +24,8 @@ async function saveLines(sport, env, get, now = Date.now()) {
     try {
       const ev = await get(P + "/events"); if (!Array.isArray(ev)) throw new Error("bad schedule");
       st.games = ev.filter((e) => !e.is_outright && /^\d{3,12}$/.test(String(e.id)) && Date.parse(e.commence_time) > now - 60 * MIN && Date.parse(e.commence_time) < now + 48 * 60 * MIN).map((e) => ({ id: String(e.id), start: e.commence_time, home: e.home_team, away: e.away_team }));
-      st.at = now; for (const k in st.saved) if (now - st.saved[k] > 72 * 60 * MIN) delete st.saved[k];
-    } catch (e) { err = "schedule: " + String(e.message || e).slice(0, 80); }
+      st.at = now; if (/^schedule/.test(st.err)) st.err = ""; for (const k in st.saved) if (now - st.saved[k] > 72 * 60 * MIN) delete st.saved[k];
+    } catch (e) { err = "schedule: " + String(e.message || e).slice(0, 80); st.at = now - 155 * MIN; } // ask again in about 30 minutes, not every run
   }
   for (const g of due(st, now)) {
     try {
