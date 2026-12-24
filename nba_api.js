@@ -3,6 +3,7 @@
 import { isAdmin } from "./beta_auth.js";
 import { age } from "./hockey_api.js";
 import { savedSummary, savedPage } from "./hockey_lines.js";
+import { readResults } from "./sport_results.js";
 import { oddsPath } from "./prop_store.js";
 import { pastScores, pastGames } from "./past_scores.js";
 import { readGame, quickLoad, addQuick, teamGames, COL, group, TEAMS } from "./nba_teams.js";
@@ -56,6 +57,26 @@ export function context(ev, inj, lu) {
       }) };
   });
 }
+// everything one game's grades need; the page and the results saver both use it
+export async function gameContext(get, env, ev) {
+  const [inj, lu] = await Promise.all([get(P + "/injuries", 600), get(P + "/lineups", 180).catch(() => null)]);
+  const names = [ev.away_team, ev.home_team], ids = await get(P + "/players/ids", 86400).catch(() => null), roster = ((ids || {}).players || []);
+  const ab = names.map((n) => ABBR[n]).filter((a) => TEAMS.includes(a)), st = ab.length === 2 ? await readGame(env.WINS, ab).then((s) => addQuick(env.WINS, s, String(ev.id), ab, Object.fromEntries(roster.map((p) => [p.player_id, p.position])))).catch(() => null) : null, who = {};
+  if (st) for (const a of ab) for (const g of st.games[a]) for (const p in g[3]) who[p] = null;
+  for (const p of roster) if (p.player_id in who) who[p.player_id] = [p.name, group(p.position), p.team_abbr || ""];
+  const T = st && st.table.teams;
+  return { id: String(ev.id), start: ev.commence_time, who, lg: st && st.table.lg, avg: st && st.table.avg, full: !!st && st.table.n === 30, quick: !!st && !!st.quick, done: st ? st.done : 0, todo: st ? st.todo : 0,
+    teams: context(ev, inj, lu).map((t) => { const a = ABBR[t.name] || ""; return { ...t, ab: a, games: (st && st.games[a]) || [], tb: (T && T[a]) || null }; }) };
+}
+// Results: what a player did in a finished game, from the saved box scores. null = not read yet
+export async function resultReader(KV) {
+  const done = ((await KV.get("nbt:i", "json")) || { done: {} }).done || {}, seen = {};
+  return async (id, g) => {
+    if (!done[id]) return null;
+    const by = {}; for (const n of [g.a, g.h]) { const a = ABBR[n], T = (seen[a] ||= await teamGames(KV, a)), x = T[id]; if (!x) return null; Object.assign(by, x[2]); }
+    return (pid, stat) => { if (!by[pid]) return null; const s = Object.fromEntries(COL.map((c, i) => [c, by[pid][i]])); s.twos_attempted = s.field_goals_attempted - s.threes_attempted; s.twos_made = s.field_goals_made - s.threes; const r = gameRow({ status: "final", season_type: "regular", stats: s }); return r && typeof r[stat] === "number" ? r[stat] : null; };
+  };
+}
 export async function handleNba(request, env, keyHash, get, now = Date.now(), people = async () => ({})) {
   if (!(await isAdmin(request, env, keyHash))) return json({ error: "admin only" }, 403);
   if (request.method !== "GET") return json({ error: "method not allowed" }, 405);
@@ -70,6 +91,7 @@ export async function handleNba(request, env, keyHash, get, now = Date.now(), pe
       return json({ games });
     }
     if (what === "saved") return json(await savedSummary(env.WINS, "nba"));
+    if (what === "results") return /^(\d{4}-\d\d-\d\d)?$/.test(u.get("day") || "") ? json(await readResults(env.WINS, "nba", u.get("day"))) : json({ error: "unknown day" }, 400);
     if (what === "export") return env.WINS ? json(await savedPage(env.WINS, u.get("cursor"), "nba")) : json({ error: "storage is not set up" }, 503);
     if (what === "props") {
       if (!EV.test(id)) return json({ error: "unknown game" }, 400);
@@ -85,14 +107,7 @@ export async function handleNba(request, env, keyHash, get, now = Date.now(), pe
     if (what === "ctx") {
       if (!EV.test(id)) return json({ error: "unknown game" }, 400);
       const ev = (await get(P + "/events", 600)).find((e) => String(e.id) === id); if (!ev) return json({ error: "This game is no longer listed." }, 404);
-      const [inj, lu] = await Promise.all([get(P + "/injuries", 600), get(P + "/lineups", 180).catch(() => null)]);
-      const names = [ev.away_team, ev.home_team], ids = await get(P + "/players/ids", 86400).catch(() => null), roster = ((ids || {}).players || []);
-      const ab = names.map((n) => ABBR[n]).filter((a) => TEAMS.includes(a)), st = ab.length === 2 ? await readGame(env.WINS, ab).then((s) => addQuick(env.WINS, s, id, ab, Object.fromEntries(roster.map((p) => [p.player_id, p.position])))).catch(() => null) : null, who = {};
-      if (st) for (const a of ab) for (const g of st.games[a]) for (const p in g[3]) who[p] = null;
-      for (const p of roster) if (p.player_id in who) who[p.player_id] = [p.name, group(p.position), p.team_abbr || ""];
-      const T = st && st.table.teams;
-      return json({ id, start: ev.commence_time, who, lg: st && st.table.lg, avg: st && st.table.avg, full: !!st && st.table.n === 30, quick: !!st && !!st.quick, done: st ? st.done : 0, todo: st ? st.todo : 0,
-        teams: context(ev, inj, lu).map((t) => { const a = ABBR[t.name] || ""; return { ...t, ab: a, games: (st && st.games[a]) || [], tb: (T && T[a]) || null }; }) });
+      return json(await gameContext(get, env, ev, now));
     }
     if (what === "load") { // the owner asked for this game's grades now: about 25 requests
       if (!EV.test(id)) return json({ error: "unknown game" }, 400);

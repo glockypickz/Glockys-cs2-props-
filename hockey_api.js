@@ -2,6 +2,7 @@
 // Pages save nothing; hockey_lines.js saves the lines before each game. `get` is worker.js propLineGet (edge-cached, so repeat views cost no requests).
 import { isAdmin } from "./beta_auth.js";
 import { savedSummary, savedPage } from "./hockey_lines.js";
+import { readResults } from "./sport_results.js";
 import { oddsPath } from "./prop_store.js";
 import { pastScores } from "./past_scores.js";
 import { teamRanks, readShots, scoresPath } from "./hockey_teams.js";
@@ -75,6 +76,24 @@ export function age(dob, now) {
   const t = Date.parse(dob || ""); if (!t) return null;
   const a = new Date(t), b = new Date(now); return b.getUTCFullYear() - a.getUTCFullYear() - (b.getUTCMonth() < a.getUTCMonth() || (b.getUTCMonth() === a.getUTCMonth() && b.getUTCDate() < a.getUTCDate()) ? 1 : 0);
 }
+async function teamsFor(get, env, ev, now) {
+  const [sc, inj, lu, shots] = await Promise.all([get(scoresPath(now), 3600), get(P + "/injuries", 600), get(P + "/lineups", 180).catch(() => null), readShots(env.WINS)]), rk = teamRanks(sc, shots);
+  return context(ev, sc, inj, lu).map((t) => ({ ...t, rk: rk[t.name] || null }));
+}
+// The results saver's copy of what the page loads: teams plus their saved box scores. Reads storage only for boxes, so it never spends requests on them.
+export async function gameContext(get, env, ev, now) {
+  const teams = await teamsFor(get, env, ev, now), got = {}, ids = [...new Set(teams.flatMap((t) => t.games))];
+  await Promise.all(ids.map(async (i) => { got[i] = await env.WINS.get("hkb:" + i, "json"); }));
+  return { id: String(ev.id), teams, got };
+}
+// Results: what a player did in a finished game, from the saved box scores. null = not read yet
+export async function resultReader(KV) {
+  return async (id) => {
+    const b = await KV.get("hkb:" + id, "json"); if (!b) return null;
+    const sk = Object.assign({}, ...Object.values(b.teams)), gk = Object.assign({}, ...Object.values(b.gk));
+    return (pid, stat) => { if (stat === "sv") return gk[pid] ? gk[pid][0] : null; const v = sk[pid]; return !v ? null : { sog: v[2], ppp: v[3], g: v[5], a: v[6], pts: v[5] + v[6], blk: v[7] }[stat] ?? null; };
+  };
+}
 export async function handleHockey(request, env, keyHash, get, now = Date.now(), people = async () => ({})) {
   if (!(await isAdmin(request, env, keyHash))) return json({ error: "admin only" }, 403);
   if (request.method !== "GET") return json({ error: "method not allowed" }, 405);
@@ -90,6 +109,7 @@ export async function handleHockey(request, env, keyHash, get, now = Date.now(),
       return json({ games: games.filter((g) => !g.live).concat(games.filter((g) => g.live)) }); // started games go last
     }
     if (what === "saved") return json(await savedSummary(env.WINS));
+    if (what === "results") return /^(\d{4}-\d\d-\d\d)?$/.test(u.get("day") || "") ? json(await readResults(env.WINS, "nhl", u.get("day"))) : json({ error: "unknown day" }, 400);
     if (what === "export") return env.WINS ? json(await savedPage(env.WINS, u.get("cursor"))) : json({ error: "storage is not set up" }, 503);
     if (what === "props") {
       if (!EV.test(id)) return json({ error: "unknown game" }, 400);
@@ -105,8 +125,7 @@ export async function handleHockey(request, env, keyHash, get, now = Date.now(),
     if (what === "ctx") {
       if (!EV.test(id)) return json({ error: "unknown game" }, 400);
       const ev = (await get(P + "/events", 600)).find((e) => String(e.id) === id); if (!ev) return json({ error: "This game is no longer listed." }, 404);
-      const [sc, inj, lu, shots] = await Promise.all([get(scoresPath(now), 3600), get(P + "/injuries", 600), get(P + "/lineups", 180).catch(() => null), readShots(env.WINS)]), rk = teamRanks(sc, shots);
-      return json({ id, teams: context(ev, sc, inj, lu).map((t) => ({ ...t, rk: rk[t.name] || null })) });
+      return json({ id, teams: await teamsFor(get, env, ev, now) });
     }
     if (what === "box") { // a finished game never changes, so it is kept for a month
       if (!EV.test(id)) return json({ error: "unknown game" }, 400);

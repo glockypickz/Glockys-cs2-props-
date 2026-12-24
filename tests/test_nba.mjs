@@ -136,3 +136,30 @@ test("Show grades now: loads only the two teams, 8 a call, and the matchup can b
   const pos = {}; for (let t = 0; t < 30; t++) for (let i = 0; i < 9; i++) pos["nba:" + (t * 100 + i + 1)] = ["Guard", "Forward", "Center"][i % 3];
   const st = await NT.addQuick(KV, await NT.readGame(KV, two), "77", two, pos); assert.deepEqual(two.map((a) => st.games[a].length), [12, 12]); assert.ok(st.quick && st.table.lg && st.table.lg.G.length > 5); assert.ok(st.games.DAL[0][1] < st.games.DAL[11][1]);
 });
+
+test("results: grades lock before the start, settle once from saved box scores, and use only their own storage", async () => {
+  const R = await import("../sport_results.js"), m = new Map(), KV = { get: async (k, t) => (m.has(k) ? JSON.parse(m.get(k)) : null), put: async (k, v) => void m.set(k, v), list: async ({ prefix }) => ({ keys: [...m.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })) }) };
+  const row = (min, pts) => { const r = NT.COL.map(() => 1); r[0] = min; r[1] = pts; r[7] = 14; r[5] = 5; r[6] = 6; return r; }, past = (op, base) => Object.fromEntries(Array.from({ length: 12 }, (_, i) => ["9" + (10 + i), ["2026-12-" + String(1 + i).padStart(2, "0") + "T01:00:00Z", op, Object.fromEntries(Array.from({ length: 9 }, (_, j) => ["nba:" + (base + j), row(32, 20)]))]]));
+  const sh = {}; for (const [a, b, n] of [["DAL", "GSW", 1000], ["GSW", "DAL", 2000]]) (sh[NT.TEAMS.indexOf(a) % 6] ||= {})[a] = past(b, n);
+  const ids = { players: [1000, 2000].flatMap((n) => Array.from({ length: 9 }, (_, j) => ({ player_id: "nba:" + (n + j), name: "P" + (n + j), position: ["Guard", "Forward", "Center"][j % 3], team_abbr: n === 1000 ? "DAL" : "GSW" }))) }, pos = Object.fromEntries(ids.players.map((p) => [p.player_id, p.position]));
+  for (const i in sh) { m.set("nbt:g:" + i, JSON.stringify(sh[i])); m.set("nbt:p:" + i, JSON.stringify(NT.part(sh[i], pos))); } m.set("nbt:i", JSON.stringify({ at: 0, todo: [], done: {}, bad: {} }));
+  const start = "2026-12-26T01:00:00Z", T = Date.parse(start), env = { WINS: KV, PROPLINE_API_KEY: "x" }, get = async (p) => (/ids$/.test(p) ? ids : /injuries$/.test(p) ? { players: [] } : { games: [] });
+  m.set("nbl:state", JSON.stringify({ games: [{ id: "77", start, home: "Golden State Warriors", away: "Dallas Mavericks" }], saved: { 77: T - 2e6 } }));
+  const L = (b, i, line, kind = "standard") => [b, "nba:" + i, "P" + i, "Dallas Mavericks", "pts", line, kind, 1, 1]; m.set("nbl:g:2026-12-25:77", JSON.stringify({ start, rows: [L("prizepicks", 1000, 12.5), L("prizepicks", 1001, 28.5), L("prizepicks", 1002, 12.5), L("prizepicks", 1003, 9.5, "goblin"), L("underdog", 1000, 12.5)] }));
+  assert.equal(await R.gradeGames("nba", env, get, T - 40 * 6e4), 0); assert.equal(await R.gradeGames("nba", env, get, T + 6e4), 0); assert.equal(await R.gradeGames("nba", env, get, T - 20 * 6e4), 1); assert.equal(await R.gradeGames("nba", env, get, T - 10 * 6e4), 0);
+  const f = JSON.parse(m.get("nbr:g:2026-12-25:77")); assert.deepEqual(f.rows.map((r) => [r[1], r[6]]), [["nba:1000", "O"], ["nba:1001", "U"], ["nba:1002", "O"], ["nba:1000", "O"]]);
+  assert.equal(await R.settleGames("nba", env, T + 200 * 6e4), 0); assert.equal((await R.readResults(KV, "nba")).waiting, 1);
+  const i = NT.TEAMS.indexOf("DAL") % 6, j = NT.TEAMS.indexOf("GSW") % 6; sh[i].DAL["77"] = [start, "GSW", { "nba:1000": row(30, 25), "nba:1001": row(30, 31) }]; sh[j].GSW["77"] = [start, "DAL", { "nba:2000": row(30, 9) }]; m.set("nbt:g:" + i, JSON.stringify(sh[i])); m.set("nbt:g:" + j, JSON.stringify(sh[j])); m.set("nbt:i", JSON.stringify({ at: 0, todo: [], done: { 77: start }, bad: {} }));
+  assert.equal(await R.settleGames("nba", env, T + 200 * 6e4), 1); assert.equal(await R.settleGames("nba", env, T + 300 * 6e4), 0);
+  const r = await R.readResults(KV, "nba"), d = r.days["2026-12-25"]; assert.equal(r.waiting, 0); assert.deepEqual([d.prizepicks.all, d.prizepicks.o, d.underdog.all], [[1, 1], { O: [1, 0], U: [0, 1] }, [1, 0]]);
+  assert.equal((await R.readResults(KV, "nba", "2026-12-25")).games[0].rows[2][10], "dnp"); assert.ok([...m.keys()].every((k) => /^nb[tlr]:/.test(k)));
+});
+test("customers: no NBA or NHL data without an admin login, and the home card is only a sign", async () => {
+  for (const q of ["home", "props&id=1", "results", "results&day=2026-12-25", "load&id=1", "export"]) assert.equal((await handleNba(req("do=" + q, "wrong"), { PROPLINE_API_KEY: "x" }, HASH, async () => { throw new Error("asked"); })).status, 403);
+  const a = readFileSync(new URL("../app.js", import.meta.url), "utf8"), c = a.slice(a.indexOf("function soonCard"), a.indexOf("function viewDash")); assert.ok(/BETA/.test(c) && !/data-act|href|button|fetch/.test(c)); assert.match(readFileSync(new URL("../.assetsignore", import.meta.url), "utf8"), /^sport_results\.js$/m);
+});
+
+test("results page: real percentages, right totals, plain text when empty", () => {
+  const K = createRequire(import.meta.url)("../hockey.js").kit, d = { all: [3, 1], e: 2.4, g: { B: [2, 1], C: [1, 0] }, s: { pts: [3, 1] }, o: { O: [3, 1] } }, o = (res) => ({ S: { res, book: "prizepicks" }, at: "data-nb", SN: { pts: "Points" }, tm: (n) => [n] });
+  const h = K.resHtml(o({ days: { "2026-12-25": { prizepicks: d }, "2026-12-26": { prizepicks: d } }, waiting: 0 })); assert.ok(!/NaN|undefined/.test(h)); assert.match(h, /6–2/); assert.match(h, /75%/); assert.match(h, /60%<small>grader expected/); assert.match(K.resHtml(o({ days: {}, waiting: 2, picks: 90 })), /No finished games yet.*2 games \(90 picks\)/);
+});

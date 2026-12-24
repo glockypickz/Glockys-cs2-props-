@@ -8,6 +8,7 @@ import { handleWins, isWinsPath } from "./wins_api.js";
 import { handleTennis } from "./tennis_api.js";
 import { handleHockey } from "./hockey_api.js";
 import { handleNba } from "./nba_api.js";
+import { gradeGames, settleGames } from "./sport_results.js";
 import { storedGet, savingGet, refreshBoards } from "./prop_store.js";
 import { updateGames } from "./nba_teams.js";
 import { saveHockeyLines, saveNbaLines } from "./hockey_lines.js";
@@ -306,6 +307,10 @@ async function dispatch(env, wf) {
   if (!r.ok) console.log("dispatch", wf, r.status, (await r.text()).slice(0, 200));
 }
 // Lines before each game first (they cannot be collected later), then fresh copies of the boards for the pages, then past box scores while there are requests to spare.
+async function sportResults(env, ctx) { // NBA and Hockey only, own storage; reads saved copies, so it costs next to no requests
+  const get = storedGet(env, (p, ttl) => propLineGet(env, ctx, p, ttl || 0));
+  for (const s of ["nba", "nhl"]) { await gradeGames(s, env, get).catch((e) => console.log("grade", s, e.message)); await settleGames(s, env).catch((e) => console.log("settle", s, e.message)); }
+}
 async function propLineJobs(env, ctx) {
   const live = (p, ttl) => propLineGet(env, ctx, p, ttl || 0), get = savingGet(env, live), log = (n) => (e) => console.log(n, e.message), until = async (k) => Number(await env.WINS.get(k)) * 1000 > Date.now();
   await saveHockeyLines(env, get).catch(log("hockey lines"));
@@ -332,7 +337,7 @@ async function cronJobs(event, env) {
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(cronJobs(event, env));
-    ctx.waitUntil(propLineJobs(env, ctx)); // separate from the CS2 jobs
+    ctx.waitUntil(propLineJobs(env, ctx).catch((e) => console.log("propline", e.message)).then(() => (env.WINS && env.PROPLINE_API_KEY ? sportResults(env, ctx) : null))); // separate from the CS2 jobs
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);

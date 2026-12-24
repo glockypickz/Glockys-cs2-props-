@@ -358,3 +358,10 @@ h2{text-shadow:0 1px 0 #7f8a84,0 4px 7px rgba(0,0,0,.75)}
 /* dark logos (Tampa Bay, Washington, Utah) get a thin light edge so they stand off their own team color */
 .hk-lg:not(.wm) img{filter:drop-shadow(0 0 1px rgba(255,255,255,.9)) drop-shadow(0 0 1px rgba(255,255,255,.55))}
 .hk-sd .hk-lg img{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px rgba(255,255,255,.85)) drop-shadow(0 8px 7px rgba(0,0,0,.7))}
+/* coming soon (home) */
+.soon-b{font-style:normal;font-size:12px;font-weight:900;letter-spacing:.08em;color:#02140a;background:linear-gradient(#5cff9d,#00e65c);border-radius:8px;padding:4px 9px;margin-left:8px;vertical-align:middle;box-shadow:0 3px 0 #04803a}
+.soon-g{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0 12px}.soon-i{display:grid;grid-template-rows:88px auto auto;justify-items:center;align-items:center;text-align:center;gap:6px;padding:16px 8px;border-radius:16px;background:linear-gradient(#18211c,#0c110e);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 4px 0 #050806}.soon-i b{font-size:22px;font-weight:900}.soon-i small{color:var(--silver);font-size:13px}
+/* results */
+.rs-seg{grid-template-columns:1fr 1fr}.rs-top{display:flex;align-items:flex-end;gap:22px;flex-wrap:wrap;margin:4px 0 10px}.rs-top>b{font-size:38px;font-weight:900;line-height:1;text-shadow:0 3px 0 #04240f}.rs-top span{font-size:24px;font-weight:800;line-height:1.1}.rs-top small{display:block;font-size:12px;font-weight:600;color:var(--silver)}
+.rs-t td:first-child{text-align:left}.rs-g summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;min-height:44px;font-size:17px}.rs-g summary span{color:var(--silver);font-size:13px}.rs-p{display:grid;grid-template-columns:38px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid rgba(255,255,255,.08)}.rs-p small{display:block;color:var(--silver);font-size:13px}.rs-p em{font-style:normal;font-weight:800}.rs-l{text-align:center}.rs-r{font-size:13px;color:var(--silver)}.rs-r.w{color:#00ff66}.rs-r.l{color:#ff6b81}
+.sp-main .hk-seg.rs-seg{grid-template-columns:1fr 1fr}
