@@ -89,9 +89,9 @@ function pOverNP(mu,size,line){var r=nbProbs(mu,size,line);return r[0]/Math.max(
 function lineMean(line,size){var lo=0,hi=2*line+10;for(var i=0;i<50;i++){var mid=(lo+hi)/2;if(pOverNP(mid,size,line)<0.5)lo=mid;else hi=mid}return(lo+hi)/2}
 function blendMean(mu,line,size,w){return w<=0?mu:w*lineMean(line,size)+(1-w)*mu}
 function lowerBound(a,x){var lo=0,hi=a.length;while(lo<hi){var m=(lo+hi)>>1;if(a[m]<x)lo=m+1;else hi=m}return lo}
-function combos(p){var by={},order=[];(p.logs||[]).forEach(function(l){if((l.n===1||l.n===2)&&l.mid!=null){var g=by[l.mid];if(!g){g=by[l.mid]={mid:l.mid,date:l.date,opp:l.opp,ev:null,m:{},kills:0,hs:0,hsOk:true,rd:0,rdOk:true,d:0,dOk:true,adr:[]};order.push(l.mid)}
+function combos(p){var by={},order=[];(p.logs||[]).concat(p.old||[]).forEach(function(l){if((l.n===1||l.n===2)&&l.mid!=null){var g=by[l.mid];if(!g){g=by[l.mid]={mid:l.mid,date:l.date,opp:l.opp,ev:null,m:{},kills:0,hs:0,hsOk:true,rd:0,rdOk:true,d:0,dOk:true,adr:[],old:l.old};order.push(l.mid)}
   g.m[l.n]=l.map||'';if(l.n===1)g.ev=l.ev==null?null:l.ev;g.kills+=Number(l.kills)||0;if(l.hs==null)g.hsOk=false;else g.hs+=Number(l.hs)||0;if(l.d==null)g.dOk=false;else g.d+=Number(l.d)||0;if(l.rd==null||l.rd<13)g.rdOk=false;else g.rd+=Number(l.rd);if(l.adr!=null)g.adr.push(Number(l.adr))}});
- var out=[];order.forEach(function(m){var g=by[m];if(g.m[1]!=null&&g.m[2]!=null)out.push({mid:String(g.mid),date:g.date||'',opp:g.opp,ev:g.ev,kills:g.kills,hs:g.hsOk?g.hs:null,rd:g.rdOk?g.rd:null,deaths:g.dOk?g.d:null,adr:g.adr.length?g.adr.reduce(function(s,x){return s+x},0)/g.adr.length:null})});
+ var out=[];order.forEach(function(m){var g=by[m];if(g.m[1]!=null&&g.m[2]!=null)out.push({mid:String(g.mid),date:g.date||'',opp:g.opp,ev:g.ev,kills:g.kills,hs:g.hsOk?g.hs:null,rd:g.rdOk?g.rd:null,deaths:g.dOk?g.d:null,adr:g.adr.length?g.adr.reduce(function(s,x){return s+x},0)/g.adr.length:null,old:g.old})});
  out.sort(function(a,b){if(a.date!==b.date)return a.date<b.date?1:-1;return a.mid===b.mid?0:(a.mid<b.mid?1:-1)});return out}
 // team_strength.json (cito_update.py): dated ranking lists and team map stats. Same as prep_strength in grader.py.
 // players.json fmt 2 (compact, see encode_players in grader.py) -> plain {players:[{name,team,logs:[{...}]}]}. Plain data is returned as is.
@@ -173,7 +173,7 @@ function build(players,params,strength,ranks){var P={},k;for(k in PARAMS)P[k]=PA
  var maps=[],seen={},teamRows={};
  players.forEach(function(p){var t=tn(p.team);(p.logs||[]).forEach(function(l){var rd=l.rd,rw=l.rw,key=String(l.mid)+'|'+String(l.n);
    if(typeof rd==='number'&&typeof rw==='number'&&rd>=13&&rw*2!==rd&&!seen[key]){seen[key]=1;maps.push([l.date||'',Number(l.mid)||0,Number(l.n)||0,t,tn(l.opp),rw*2>rd?1:0])}});
-  series(ctx,p).forEach(function(c){(ctx.teamMids[t]=ctx.teamMids[t]||[]).push([c.date,c.mid]);if(c.rd)(teamRows[t]=teamRows[t]||[]).push([c.date,c.kills,c.hs!=null?c.hs:0,c.rd])})});
+  series(ctx,p).forEach(function(c){if(c.old)return;(ctx.teamMids[t]=ctx.teamMids[t]||[]).push([c.date,c.mid]);if(c.rd)(teamRows[t]=teamRows[t]||[]).push([c.date,c.kills,c.hs!=null?c.hs:0,c.rd])})});
  Object.keys(ctx.teamMids).forEach(function(t){ctx.teamMids[t].sort(function(a,b){if(a[0]!==b[0])return a[0]<b[0]?1:-1;return a[1]===b[1]?0:(a[1]<b[1]?1:-1)})});
  maps.sort(function(a,b){if(a[0]!==b[0])return a[0]<b[0]?-1:1;if(a[1]!==b[1])return a[1]-b[1];return a[2]-b[2]});
  var R={},K=P.elo_k;
@@ -198,7 +198,7 @@ function build(players,params,strength,ranks){var P={},k;for(k in PARAMS)P[k]=PA
  ctx.gmaps=gmaps;ctx.gdates=gmaps.map(function(x){return x[0]});ctx.teamMaps=teamMaps;ctx.matchMaps=(ctx.S&&ctx.S.match_maps)||[];
  return ctx}
 function isMap1Period(period){if(typeof GPMap1!=="undefined")return GPMap1.isMap1({period:period});var s=String(period||"Maps 1-2").toLowerCase().replace(/[\s_]/g,"");return s==="map1"||(s.indexOf("map1")===0&&s.indexOf("maps")!==0)}
-function map1Combos(p){var by={},order=[];(p.logs||[]).forEach(function(l){if(l.n!==1||l.mid==null)return;if(by[l.mid])return;
+function map1Combos(p){var by={},order=[];(p.logs||[]).concat(p.old||[]).forEach(function(l){if(l.n!==1||l.mid==null)return;if(by[l.mid])return;
   by[l.mid]={mid:l.mid,date:l.date,opp:l.opp,maps:l.map||"Map 1",ev:l.ev==null?null:l.ev,kills:l.kills==null?null:Number(l.kills),hs:l.hs==null?null:Number(l.hs),rd:(l.rd==null||l.rd<13)?null:Number(l.rd),deaths:l.d==null?null:Number(l.d),adr:l.adr==null?null:Number(l.adr)};order.push(l.mid)});
  return order.map(function(k){return by[k]}).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:(String(a.mid)<String(b.mid)?1:String(a.mid)>String(b.mid)?-1:0)})}
 function series(ctx,p,period){var map1=isMap1Period(period),cache=map1?(ctx.ser1||(ctx.ser1=new Map())):ctx.ser,s=cache.get(p);if(!s){s=map1?map1Combos(p):combos(p);cache.set(p,s)}return s}

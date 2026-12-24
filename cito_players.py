@@ -23,6 +23,15 @@ MAX_MATCHES = 60       # newest season matches kept per team
 # RECENT_DAYS, and fall back to a smaller page if the bigger one is still refused.
 RESULTS_LIMITS = (25, 10)
 RECENT_DAYS = 89
+# Players with too little history to grade (under grader.MIN_SERIES series) are looked up by name: one call lists every map of their
+# career, old teams included. Their newest matches are then read, up to HIST_SERIES. Matches older than 90 days use Cito's monthly
+# historical allowance (about 15 credits each), so they are only read until the player has HIST_OLD series, MAX_OLD matches a run.
+HIST_SERIES = 12
+HIST_OLD = 5
+MAX_OLD = 10
+MAX_HIST = 45          # matches read per run for this
+HIST_RETRY_DAYS = 7
+CITO_TEAMS = {"young27": "y27", "wxm": "weptxyloidmelancholy"}   # Cito's own team name -> the books' name, for telling players apart here only
 
 
 def _jload(p, d):
@@ -86,6 +95,88 @@ def _same_player(a, b):
 def cito_logs(mid, date):
     import h2h_fetch
     return h2h_fetch.cito_logs(mid, date)
+
+
+def _tk(team):
+    from grader import tn
+    k = tn(re.sub(r"\.gg\b", "", str(team or ""), flags=re.I))
+    k = CITO_TEAMS.get(k, k)
+    return k[2:] if k.startswith("ex") and len(k) > 5 else k
+
+
+def fill_history(store, pairs, players, now, t0):
+    """More series for wanted players the grader has fewer than MIN_SERIES of. Returns new map rows."""
+    from grader import Grader, canon, norm, MIN_SERIES
+    gr, seen, new, read, old_read, old_ok = Grader(players), {}, 0, 0, 0, True
+    hist, today = store.setdefault("hist", {}), now.date()
+    edge = (today - datetime.timedelta(days=RECENT_DAYS)).isoformat()
+    for name, team in pairs:
+        p, hk = gr.find(name, team), "%s|%s" % (canon(name), _key(team))
+        ent = next((x for x in store["players"] if x["name"] == name and _key(x["team"]) == _key(team)), None)
+        nser = lambda x: len({l.get("mid") for l in ((x or {}).get("logs") or []) + ((x or {}).get("old") or [])})
+        if max(nser(p), nser(ent)) >= MIN_SERIES:   # bo3.gg or an earlier Cito lookup already has enough
+            continue
+        if hist.get(hk) and (today - datetime.date.fromisoformat(hist[hk])).days < HIST_RETRY_DAYS:
+            continue
+        if time.time() - t0 > MAX_SECONDS or read >= MAX_HIST:
+            break
+        try:
+            rows = []
+            for c in cito_api.rows(cito_api.get("/cs2/autocomplete", {"q": name})):
+                if c.get("type") != "player" or not c.get("slug") or (norm(c.get("name")) != norm(name) and canon(c.get("name")) != canon(name)):
+                    continue
+                r = cito_api.rows(cito_api.get("/cs2/players/%s/stats" % c["slug"], {"limit": 50}), "rows")
+                if any(_tk(x.get("teamName")) == _tk(team) for x in r):   # same name AND has played for this team
+                    rows = r
+                    break
+        except Exception as e:
+            print("  history of %s failed: %s" % (name, e))
+            continue
+        have = {l["mid"] for l in (ent or {}).get("logs", []) + (ent or {}).get("old", [])}
+        mids = {}
+        for r in rows:
+            if r.get("matchId") and r.get("startsAt"):
+                mids.setdefault(r["matchId"], [str(r["startsAt"])[:10], r.get("playerId"), r.get("playerName")])
+        done = True
+        for mid, (dt, _, cname) in sorted(mids.items(), key=lambda x: x[1][0], reverse=True):
+            num = -int(re.sub(r"\D", "", str(mid).rsplit("-", 1)[-1]) or 0)
+            old = dt < edge
+            if num in have or (old and not old_ok):
+                continue
+            if len(have) >= (HIST_OLD if old else HIST_SERIES):
+                break
+            if mid not in seen:
+                if read >= MAX_HIST or time.time() - t0 > MAX_SECONDS or (old and old_read >= MAX_OLD):
+                    done = False
+                    break
+                try:
+                    seen[mid] = cito_logs(mid, dt)
+                except Exception as e:
+                    print("  history of %s: match %s failed: %s" % (name, mid, e))
+                    if "ARCHIVE" in str(e):
+                        old_ok = False
+                    seen[mid] = []
+                read += 1
+                old_read += old
+            for r in seen[mid]:
+                if norm(r["name"]) != norm(cname):
+                    continue
+                if not ent:
+                    ent = {"name": name, "team": team, "src": "cito", "logs": []}
+                    store["players"].append(ent)
+                ent.setdefault("logs" if _tk(r["team"]) == _tk(team) else "old", []).append(dict(r["log"], mid=num))
+                have.add(num)
+                new += 1
+        if ent:
+            for k in ("logs", "old"):
+                if ent.get(k):
+                    ent[k].sort(key=lambda l: (l["date"], l["mid"], -(l["n"] or 0)), reverse=True)
+        if done:
+            hist[hk] = today.isoformat()
+        print("  history of %s (%s): %d series now%s" % (name, team, len(have), "" if rows else ", not on Cito under this team"))
+    if read:
+        print("  history: %d matches read, %d of them older than 90 days" % (read, old_read))
+    return new
 
 
 def run(now=None, lines_path="lines.json", players_path="players.json"):
@@ -189,13 +280,17 @@ def run(now=None, lines_path="lines.json", players_path="players.json"):
         print("  %s (%s): read %d matches, %d left | found: %s | not on Cito yet: %s%s" % (
             team, slug, done, len(stt["pending"]), sorted(have & set(names)), left,
             (" | Cito names seen: %s" % sorted(seen_names)) if left and seen_names else ""))
+    try:
+        got_new += fill_history(store, wanted(lines), d.get("players", []), now, t0)
+    except Exception as e:
+        print("  history step skipped:", e)
     store["updated"] = now.isoformat(timespec="seconds")
     tmp = OUT + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(store, f, separators=(",", ":"), ensure_ascii=False)
     os.replace(tmp, OUT)
     print("players_cito.json: %d players, %d new map rows this run, %s credits left" % (
-        len([p for p in store["players"] if p["logs"]]), got_new, cito_api.STATS.get("left")))
+        len([p for p in store["players"] if p["logs"] or p.get("old")]), got_new, cito_api.STATS.get("left")))
 
 
 if __name__ == "__main__":

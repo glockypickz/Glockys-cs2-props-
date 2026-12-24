@@ -699,18 +699,30 @@ def merge_cito(players, path="players_cito.json"):
     except Exception:
         return players, 0
     have = {}
-    for p in players:
-        have.setdefault(canon(p["name"]), []).append(p.get("team"))
     out, n = list(players), 0
+    for i, p in enumerate(players):
+        have.setdefault(canon(p["name"]), []).append((p.get("team"), i))
+    past = lambda rows: [dict(l, old=1) for l in rows or []]
     for e in extra:
-        if not e.get("logs"):
+        if not e.get("logs") and not e.get("old"):
             continue
         # a Cito player whose name is an alias of a players.json player is the same person, not a new one
         # (otherwise its older copy would win the exact-name match over the up-to-date bo3.gg record)
         keys = [canon(e["name"])] + ([canon(ALIASES[e["name"]])] if e["name"] in ALIASES else [])
-        if any(teq(t, e.get("team")) for k in keys for t in have.get(k, [])):
+        same = [i for k in keys for t, i in have.get(k, []) if teq(t, e.get("team"))]
+        if same:
+            # Too few series in players.json to grade: add the player's older Cito series (before the first bo3.gg one, so none counts twice)
+            i = max(same, key=lambda j: len(out[j].get("logs") or []))
+            logs = out[i].get("logs") or []
+            if logs and not out[i].get("old") and len({l.get("mid") for l in logs}) < MIN_SERIES:
+                first = min(str(l.get("date") or "")[:10] for l in logs)
+                old = past(l for l in list(e.get("logs") or []) + list(e.get("old") or []) if str(l.get("date") or "9")[:10] < first)
+                if old:
+                    out[i] = dict(out[i], old=old)
             continue
-        out.append({"name": e["name"], "team": e.get("team"), "logs": e["logs"], "src": "cito"})
+        out.append({"name": e["name"], "team": e.get("team"), "logs": e.get("logs") or [], "src": "cito"})
+        if e.get("old"):
+            out[-1]["old"] = past(e["old"])
         n += 1
     return out, n
 
@@ -873,7 +885,7 @@ class Grader:
     def combos(self, p, logs=None, period=None):
         if is_map1(period):
             by = {}
-            for l in (p.get("logs") if logs is None else logs) or []:
+            for l in (list(p.get("logs") or []) + list(p.get("old") or []) if logs is None else logs) or []:
                 if l.get("n") != 1 or l.get("mid") is None:
                     continue
                 mid = l["mid"]
@@ -886,14 +898,16 @@ class Grader:
                            "rd": None if l.get("rd") is None or l["rd"] < 13 else float(l["rd"]),
                            "deaths": None if l.get("d") is None else float(l["d"]),
                            "adr": None if l.get("adr") is None else float(l["adr"])}
+                if l.get("old"):
+                    by[mid]["old"] = 1
             out = list(by.values())
             out.sort(key=lambda c: (c["date"], str(c["mid"])), reverse=True)
             return out
         by = {}
-        for l in (p.get("logs") if logs is None else logs) or []:
+        for l in (list(p.get("logs") or []) + list(p.get("old") or []) if logs is None else logs) or []:
             if l.get("n") in (1, 2) and l.get("mid") is not None:
                 g = by.setdefault(l["mid"], {"mid": l["mid"], "date": l.get("date"), "opp": l.get("opp"), "m": {}, "kills": 0, "hs": 0,
-                                             "hsOk": True, "rd": 0, "rdOk": True, "adr": [], "d": 0, "dOk": True})
+                                             "hsOk": True, "rd": 0, "rdOk": True, "adr": [], "d": 0, "dOk": True, "old": l.get("old")})
                 g["m"][l["n"]] = l.get("map")
                 if l["n"] == 1:
                     g["ev"] = l.get("ev")
@@ -919,6 +933,8 @@ class Grader:
                             "hs": g["hs"] if g["hsOk"] else None, "rd": g["rd"] if g["rdOk"] else None,
                             "deaths": g["d"] if g["dOk"] else None,
                             "adr": (sum(g["adr"]) / len(g["adr"])) if g["adr"] else None})
+                if g["old"]:
+                    out[-1]["old"] = 1
         out.sort(key=lambda c: (c["date"], c["mid"]), reverse=True)
         return out
 
@@ -998,6 +1014,8 @@ class Grader:
                     seen.add(key)
                     maps.append((l.get("date") or "", float(l.get("mid") or 0), int(l.get("n") or 0), t, tn(l.get("opp")), 1.0 if rw * 2 > rd else 0.0))
             for c in self.series(p):
+                if c.get("old"):   # history from Cito (often with another team) counts for the player only, never for the team
+                    continue
                 self.team_mids.setdefault(t, []).append((c["date"], c["mid"]))
                 if c["rd"]:
                     team_rows.setdefault(t, []).append((c["date"], c["kills"], c["hs"] if c["hs"] is not None else 0.0, c["rd"]))

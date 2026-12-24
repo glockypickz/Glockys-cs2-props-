@@ -56,12 +56,12 @@ function fmt(iso){if(!iso)return '';var d=new Date(iso);if(isNaN(d))return '';
 function ftime(iso){var d=iso?new Date(iso):new Date();return new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',hour:'numeric',minute:'2-digit',hour12:true}).format(d)}
 function toast(m){var t=$('toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(function(){t.classList.add('hide')},2600)}
 // ---- stats
-function combos(p){var by={};(p.logs||[]).forEach(function(l){if((l.n===1||l.n===2)&&l.mid!=null){var g=by[l.mid]=by[l.mid]||{mid:l.mid,date:l.date,opp:l.opp,m:{},kills:0,hs:0,hsOk:true,rd:0,rdOk:true,d:0,dOk:true,a:0,aOk:true,adr:[],ev:{},x:{}};g.m[l.n]=l.map;g.kills+=Number(l.kills)||0;if(l.n===1&&l.kills!=null)g.kills1=Number(l.kills);
+function combos(p){var by={};(p.logs||[]).concat(p.old||[]).forEach(function(l){if((l.n===1||l.n===2)&&l.mid!=null){var g=by[l.mid]=by[l.mid]||{mid:l.mid,date:l.date,opp:l.opp,m:{},kills:0,hs:0,hsOk:true,rd:0,rdOk:true,d:0,dOk:true,a:0,aOk:true,adr:[],ev:{},x:{}};g.m[l.n]=l.map;g.kills+=Number(l.kills)||0;if(l.n===1&&l.kills!=null)g.kills1=Number(l.kills);
  if(l.hs==null)g.hsOk=false;else g.hs+=Number(l.hs)||0;if(l.rd==null)g.rdOk=false;else g.rd+=Number(l.rd)||0;if(l.d==null)g.dOk=false;else g.d+=Number(l.d)||0;if(l.a==null)g.aOk=false;else g.a+=Number(l.a)||0;if(l.adr!=null)g.adr.push(Number(l.adr));if(l.ev)g.ev[l.ev]=1;
  if(l.x)for(var k in l.x){(g.x[k]=g.x[k]||[]).push(l.x[k])}}});
  return Object.keys(by).map(function(k){return by[k]}).filter(function(g){return g.m[1]&&g.m[2]}).map(function(g){var evs=Object.keys(g.ev),x={};for(var k in g.x)x[k]=g.x[k].reduce(function(a,b){return a+b},0);
   return{mid:g.mid,date:g.date,opp:g.opp,maps:g.m[1]+' + '+g.m[2],kills:g.kills,kills1:g.kills1,hs:g.hsOk?g.hs:null,rounds:g.rdOk?g.rd:null,deaths:g.dOk?g.d:null,assists:g.aOk?g.a:null,adr:g.adr.length?g.adr.reduce(function(a,b){return a+b},0)/g.adr.length:null,ev:evs.length===1?evs[0]:null,x:x}}).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:(String(a.mid)<String(b.mid)?1:String(a.mid)>String(b.mid)?-1:0)})}
-function map1Combos(p){var by={},order=[];(p.logs||[]).forEach(function(l){if(l.n!==1||l.mid==null)return;if(by[l.mid])return;
+function map1Combos(p){var by={},order=[];(p.logs||[]).concat(p.old||[]).forEach(function(l){if(l.n!==1||l.mid==null)return;if(by[l.mid])return;
   by[l.mid]={mid:l.mid,date:l.date,opp:l.opp,maps:l.map||'Map 1',kills:l.kills==null?null:Number(l.kills),hs:l.hs==null?null:Number(l.hs),rounds:(l.rd==null||l.rd<13)?null:Number(l.rd),deaths:l.d==null?null:Number(l.d),adr:l.adr==null?null:Number(l.adr),ev:l.ev||null};order.push(l.mid)});
  return order.map(function(k){return by[k]}).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:(String(a.mid)<String(b.mid)?1:String(a.mid)>String(b.mid)?-1:0)})}
 function seriesFor(p,period){return (typeof GPMap1!=='undefined'&&GPMap1.isMap1({period:period}))||(period==='Map 1')?map1Combos(p):combos(p)}
@@ -110,9 +110,13 @@ function nlogs(p){return (p.logs||[]).length}
 function pickBest(a){return a.slice().sort(function(x,y){return nlogs(y)-nlogs(x)})[0]}
 // Cito fallback players (players_cito.json, cito_players.py) that players.json has no entry for, same name + team. Same rule as
 // grader.merge_cito, so the site grades the same props the hourly job locks.
-function mergeCito(pl,c){var extra=(c&&c.players)||[];if(!extra.length)return pl;var have={};pl.forEach(function(p){(have[canon(p.name)]=have[canon(p.name)]||[]).push(p.team)});
- var out=pl.slice();extra.forEach(function(e){if(!e.logs||!e.logs.length)return;var ks=[canon(e.name)].concat(ALIASES[e.name]?[canon(ALIASES[e.name])]:[]);
-  if(ks.some(function(k){return (have[k]||[]).some(function(t){return teq(t,e.team)})}))return;out.push({name:e.name,team:e.team,logs:e.logs,src:'cito'})});return out}
+function mergeCito(pl,c){var extra=(c&&c.players)||[];if(!extra.length)return pl;var have={};pl.forEach(function(p,i){(have[canon(p.name)]=have[canon(p.name)]||[]).push([p.team,i])});
+ var past=function(a){return a.map(function(l){return Object.assign({},l,{old:1})})},day=function(l){return String(l.date||"").slice(0,10)};
+ var out=pl.slice();extra.forEach(function(e){var el=e.logs||[],eo=e.old||[];if(!el.length&&!eo.length)return;var ks=[canon(e.name)].concat(ALIASES[e.name]?[canon(ALIASES[e.name])]:[]);
+  var same=[];ks.forEach(function(k){(have[k]||[]).forEach(function(t){if(teq(t[0],e.team))same.push(t[1])})});
+  if(same.length){var i=same.reduce(function(a,b){return nlogs(out[b])>nlogs(out[a])?b:a}),L=out[i].logs||[],m={};L.forEach(function(l){m[l.mid]=1});
+   if(L.length&&!out[i].old&&Object.keys(m).length<GPModel.MIN_SERIES){var first=L.map(day).sort()[0],old=past(el.concat(eo).filter(function(l){return (day(l)||'9')<first}));if(old.length)out[i]=Object.assign({},out[i],{old:old})}return}
+  var q={name:e.name,team:e.team,logs:el,src:'cito'};if(eo.length)q.old=past(eo);out.push(q)});return out}
 function find(name,team){
  var ix=pIndex(),k=norm(name),mk=k+'|'+norm(team||'');if(mk in FM)return FM[mk];
  var r=null,ex=ix.exact[k];
