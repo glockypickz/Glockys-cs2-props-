@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-23T08:34:52-06:00",
+ "updated": "2026-12-23T18:34:29-06:00",
  "model": "v1f",
  "rule": {
   "window_days": 21,
@@ -14,12 +14,12 @@
  },
  "decision": {
   "window_days": 21,
-  "picks": 6578,
+  "picks": 6599,
   "from": 0.97,
   "to": 0.97,
   "best": 1.0,
   "changed": false,
-  "best_hit": 51.0,
+  "best_hit": 51.1,
   "cur_hit": 51.0,
   "table": [
    [
@@ -32,15 +32,15 @@
    ],
    [
     0.92,
-    50.4
+    50.3
    ],
    [
     0.93,
-    50.5
+    50.4
    ],
    [
     0.94,
-    50.6
+    50.5
    ],
    [
     0.95,
@@ -64,60 +64,370 @@
    ],
    [
     1.0,
-    51.0
+    51.1
    ]
   ],
-  "why": "best cut 0% would hit 51.0% vs 51.0% now: less than 0.5 points better, no change",
-  "regrade_tag": "tune-0.97-t0.00-0.00-m1-0.94-hl-0.97-kl-1.01-hh-0.95-pc-1.05-od-0.02-min3"
+  "why": "best cut 0% would hit 51.1% vs 51.0% now: less than 0.5 points better, no change"
  },
  "team_strength": {
   "hold_days": 4,
   "from": {
    "kills": 0.0,
-   "hs": 0.03
+   "hs": 0.0
   },
   "to": {
    "kills": 0.0,
    "hs": 0.0
   },
-  "changed": true,
+  "changed": false,
   "stats": {
    "kills": {
     "train": 3422,
-    "held_out": 109,
+    "held_out": 128,
     "from": 0.0,
     "to": 0.0,
     "best": 0.15,
-    "held_hit_best": 50.5,
-    "held_hit_now": 56.9,
-    "held_hit_off": 56.9,
-    "why": "no clear gain on the last 4 days (fitted 0.15: 50.5%, now 0.00: 56.9%, 109 picks): no change"
+    "held_hit_best": 51.6,
+    "held_hit_now": 57.0,
+    "held_hit_off": 57.0,
+    "why": "no clear gain on the last 4 days (fitted 0.15: 51.6%, now 0.00: 57.0%, 128 picks): no change"
    },
    "hs": {
     "train": 2903,
-    "held_out": 79,
-    "from": 0.03,
+    "held_out": 81,
+    "from": 0.0,
     "to": 0.0,
-    "best": 0.06,
-    "held_hit_best": 59.5,
-    "held_hit_now": 60.8,
-    "held_hit_off": 63.3,
-    "why": "off did better than 0.03 on the last 4 days (63.3% vs 60.8%): stepping down"
+    "best": 0.15,
+    "held_hit_best": 55.6,
+    "held_hit_now": 61.7,
+    "held_hit_off": 61.7,
+    "why": "no clear gain on the last 4 days (fitted 0.15: 55.6%, now 0.00: 61.7%, 81 picks): no change"
    }
   },
-  "why": "Kills: no clear gain on the last 4 days (fitted 0.15: 50.5%, now 0.00: 56.9%, 109 picks): no change; Headshots: off did better than 0.03 on the last 4 days (63.3% vs 60.8%): stepping down"
+  "why": "Kills: no clear gain on the last 4 days (fitted 0.15: 51.6%, now 0.00: 57.0%, 128 picks): no change; Headshots: no clear gain on the last 4 days (fitted 0.15: 55.6%, now 0.00: 61.7%, 81 picks): no change"
  },
  "yesterday": {
-  "since": "2026-12-22T20:41-06:00",
-  "day": null,
-  "days": [],
+  "since": "2026-12-23T08:34-06:00",
+  "day": "2026-12-23",
+  "days": [
+   "2026-12-23"
+  ],
   "record": {
-   "w": 0,
-   "l": 0,
-   "pct": null
-  }
+   "w": 9,
+   "l": 12,
+   "pct": 42.9
+  },
+  "side": [
+   {
+    "w": 7,
+    "l": 9,
+    "pct": 43.8,
+    "k": "UNDER",
+    "n": 16,
+    "vs_proj": 3.9
+   },
+   {
+    "w": 2,
+    "l": 3,
+    "pct": 40.0,
+    "k": "OVER",
+    "n": 5,
+    "vs_proj": 1.9
+   }
+  ],
+  "stat": [
+   {
+    "w": 9,
+    "l": 10,
+    "pct": 47.4,
+    "k": "Kills \u00b7 Map 1",
+    "n": 19,
+    "vs_proj": 4.1
+   },
+   {
+    "w": 0,
+    "l": 2,
+    "pct": 0.0,
+    "k": "Headshots \u00b7 Map 1",
+    "n": 2,
+    "vs_proj": -3.2
+   }
+  ],
+  "grade": [
+   {
+    "w": 5,
+    "l": 3,
+    "pct": 62.5,
+    "k": "C+",
+    "n": 8,
+    "vs_proj": -0.9
+   },
+   {
+    "w": 1,
+    "l": 3,
+    "pct": 25.0,
+    "k": "F",
+    "n": 4,
+    "vs_proj": 8.8
+   },
+   {
+    "w": 1,
+    "l": 2,
+    "pct": 33.3,
+    "k": "D",
+    "n": 3,
+    "vs_proj": 0.4
+   },
+   {
+    "w": 1,
+    "l": 2,
+    "pct": 33.3,
+    "k": "B",
+    "n": 3,
+    "vs_proj": 6.1
+   },
+   {
+    "w": 1,
+    "l": 1,
+    "pct": 50.0,
+    "k": "C",
+    "n": 2,
+    "vs_proj": 10.6
+   },
+   {
+    "w": 0,
+    "l": 1,
+    "pct": 0.0,
+    "k": "B+",
+    "n": 1,
+    "vs_proj": 2.8
+   }
+  ],
+  "ev": [
+   {
+    "w": 5,
+    "l": 10,
+    "pct": 33.3,
+    "k": "Unknown",
+    "n": 15,
+    "vs_proj": 5.8
+   },
+   {
+    "w": 4,
+    "l": 2,
+    "pct": 66.7,
+    "k": "LAN",
+    "n": 6,
+    "vs_proj": -2.5
+   }
+  ],
+  "length": [],
+  "blowout": [],
+  "match": [
+   {
+    "w": 1,
+    "l": 9,
+    "pct": 10.0,
+    "k": "WW vs Y27",
+    "n": 10,
+    "vs_proj": 9.2
+   },
+   {
+    "w": 4,
+    "l": 2,
+    "pct": 66.7,
+    "k": "Chaos Enforcers vs DEPO",
+    "n": 6,
+    "vs_proj": -2.5
+   },
+   {
+    "w": 4,
+    "l": 1,
+    "pct": 80.0,
+    "k": "DNK vs alienn academy",
+    "n": 5,
+    "vs_proj": -1.1
+   }
+  ],
+  "team": [
+   {
+    "w": 1,
+    "l": 9,
+    "pct": 10.0,
+    "k": "WW",
+    "n": 10,
+    "vs_proj": 9.2
+   },
+   {
+    "w": 3,
+    "l": 2,
+    "pct": 60.0,
+    "k": "DEPO",
+    "n": 5,
+    "vs_proj": -1.9
+   },
+   {
+    "w": 4,
+    "l": 1,
+    "pct": 80.0,
+    "k": "DNK",
+    "n": 5,
+    "vs_proj": -1.1
+   }
+  ],
+  "misses": [
+   {
+    "player": "m3wsu",
+    "team": "WW",
+    "opp": "Y27",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "C",
+    "line": 14.5,
+    "proj": 13.6,
+    "act": 33.0,
+    "rounds": null
+   },
+   {
+    "player": "tried",
+    "team": "WW",
+    "opp": "Y27",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "F",
+    "line": 16.0,
+    "proj": 15.7,
+    "act": 27.0,
+    "rounds": null
+   },
+   {
+    "player": "tried",
+    "team": "WW",
+    "opp": "Y27",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "B",
+    "line": 17.5,
+    "proj": 15.7,
+    "act": 27.0,
+    "rounds": null
+   },
+   {
+    "player": "StRoGo",
+    "team": "WW",
+    "opp": "Y27",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "D",
+    "line": 11.5,
+    "proj": 10.9,
+    "act": 18.0,
+    "rounds": null
+   },
+   {
+    "player": "StRoGo",
+    "team": "WW",
+    "opp": "Y27",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "F",
+    "line": 11.5,
+    "proj": 10.9,
+    "act": 18.0,
+    "rounds": null
+   },
+   {
+    "player": "syr1n",
+    "team": "DNK",
+    "opp": "alienn academy",
+    "stat": "Kills",
+    "pick": "OVER",
+    "grade": "C+",
+    "line": 12.5,
+    "proj": 13.6,
+    "act": 8.0,
+    "rounds": null
+   },
+   {
+    "player": "kelieN",
+    "team": "WW",
+    "opp": "Y27",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "B",
+    "line": 14.5,
+    "proj": 12.5,
+    "act": 18.0,
+    "rounds": null
+   },
+   {
+    "player": "shoxs",
+    "team": "DEPO",
+    "opp": "Chaos Enforcers",
+    "stat": "Headshots",
+    "pick": "OVER",
+    "grade": "D",
+    "line": 8.5,
+    "proj": 8.8,
+    "act": 5.0,
+    "rounds": null
+   },
+   {
+    "player": "kelieN",
+    "team": "WW",
+    "opp": "Y27",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "C+",
+    "line": 14.5,
+    "proj": 12.5,
+    "act": 18.0,
+    "rounds": null
+   },
+   {
+    "player": "sh1seido",
+    "team": "DEPO",
+    "opp": "Chaos Enforcers",
+    "stat": "Headshots",
+    "pick": "OVER",
+    "grade": "F",
+    "line": 7.5,
+    "proj": 7.5,
+    "act": 5.0,
+    "rounds": null
+   }
+  ],
+  "notes": [
+   "76% of picks were Unders and they went 7-9.",
+   "WW vs Y27 sank 9 picks (1-9).",
+   "Results came in +3.4 vs the grader's projection on average."
+  ]
  },
  "history": [
+  {
+   "date": "2026-12-23",
+   "at": "2026-12-23T18:34-06:00",
+   "from": 0.97,
+   "to": 0.97,
+   "changed": false,
+   "picks": 6599,
+   "why": "best cut 0% would hit 51.1% vs 51.0% now: less than 0.5 points better, no change",
+   "yesterday": {
+    "w": 9,
+    "l": 12,
+    "pct": 42.9
+   },
+   "manual": false,
+   "ts_from": {
+    "kills": 0.0,
+    "hs": 0.0
+   },
+   "ts_to": {
+    "kills": 0.0,
+    "hs": 0.0
+   },
+   "ts_why": "Kills: no clear gain on the last 4 days (fitted 0.15: 51.6%, now 0.00: 57.0%, 128 picks): no change; Headshots: no clear gain on the last 4 days (fitted 0.15: 55.6%, now 0.00: 61.7%, 81 picks): no change"
+  },
   {
    "date": "2026-12-23",
    "at": "2026-12-23T08:34-06:00",
