@@ -41,10 +41,11 @@ function oddsPw(rows,team,opp,player){if(!rows||!team||!opp||String(player||'').
  for(var i=0;i<rows.length;i++){var r=rows[i];if(!r||!r.p||r.dec==null)continue;var a,b;
   if(oddsSame(r.n1,team)&&oddsSame(r.n2,opp)){a=+r.p[0];b=+r.p[1]}else if(oddsSame(r.n2,team)&&oddsSame(r.n1,opp)){a=+r.p[1];b=+r.p[0]}else continue;
   return a>0&&b>0?a/(a+b):null}return null}
-function teamPace(ctx,team,before){if(!ctx.paceIdx){var agg={};ctx.players.forEach(function(p){var t=tn(p.team);(p.logs||[]).forEach(function(l){if((l.n!==1&&l.n!==2)||l.kills==null||!l.rd)return;
-  var m=(agg[t]=agg[t]||{}),d=m[l.mid]||(m[l.mid]={date:String(l.date||'').slice(0,10),maps:{},k:0,pl:{}});d.maps[l.n]=1;d.k+=l.kills;d.pl[p.name]=1})});
- var idx={};Object.keys(agg).forEach(function(t){var xs=[];Object.keys(agg[t]).forEach(function(mid){var d=agg[t][mid],np=Object.keys(d.pl).length;if(d.maps[1]&&d.maps[2]&&np>=4)xs.push([d.date,d.k/np])});
-  xs.sort(function(a,b){return a[0]<b[0]?-1:a[0]>b[0]?1:a[1]-b[1]});idx[t]=[xs.map(function(x){return x[0]}),xs.map(function(x){return x[1]})]});ctx.paceIdx=idx}
+function paceAdd(agg,p){var t=tn(p.team);(p.logs||[]).forEach(function(l){if((l.n!==1&&l.n!==2)||l.kills==null||!l.rd)return;
+  var m=(agg[t]=agg[t]||{}),d=m[l.mid]||(m[l.mid]={date:String(l.date||'').slice(0,10),maps:{},k:0,pl:{}});d.maps[l.n]=1;d.k+=l.kills;d.pl[p.name]=1})}
+function paceIndex(agg){var idx={};Object.keys(agg).forEach(function(t){var xs=[];Object.keys(agg[t]).forEach(function(mid){var d=agg[t][mid],np=Object.keys(d.pl).length;if(d.maps[1]&&d.maps[2]&&np>=4)xs.push([d.date,d.k/np])});
+  xs.sort(function(a,b){return a[0]<b[0]?-1:a[0]>b[0]?1:a[1]-b[1]});idx[t]=[xs.map(function(x){return x[0]}),xs.map(function(x){return x[1]})]});return idx}
+function teamPace(ctx,team,before){if(!ctx.paceIdx){var agg={};ctx.players.forEach(function(p){paceAdd(agg,p)});ctx.paceIdx=paceIndex(agg)}
  var e=ctx.paceIdx[tn(team)];if(!e)return null;var i=lowerBound(e[0],String(before||'9999').slice(0,10)),xs=e[1].slice(Math.max(0,i-PACE_N),i);if(xs.length<PACE_MIN_SERIES)return null;return xs.reduce(function(a,b){return a+b},0)/xs.length}
 function paceMult(ctx,team,opp,period,before){if(isMap1Period(period)||!team||!opp)return 1;var a=teamPace(ctx,team,before),b=teamPace(ctx,opp,before);return a!=null&&b!=null&&a>=PACE_AT&&b>=PACE_AT?PACE_BOOST:1}
 var MIN_SERIES=3; // extra cut for Map 1 props only (same as grader.py MAP1_SHRINK)
@@ -72,7 +73,17 @@ function capReasons(st,ev,bait,det){var out=[];if(bait)out.push('bait');if(st===
 function applyGradeCap(r,st,ev,bait,det){if(!r)return r;if(bait==null)bait=!!r.bait;if(det==null)det=r.v1;var reasons=capReasons(st,ev,bait,det),pre=r.grade,applied=!!reasons.length&&!!PLAY_GRADES[pre];
  if(applied){r.grade=CAP_LETTER;r.stake=CAP_STAKE;r.modelGrade=CAP_LETTER}
  r.gradeCap={applied:applied,reason:reasons.length?reasons.join('+'):null,preGrade:applied?pre:null};return r}
-var TEAM_ALIASES={"betm33": "33", "wraithpcific": "pcific", "lowcortisolbr": "lowcortisol", "lifesagame": "lag", "dendelecs": "dendele", "honved": "honvd", "1win": "1w", "betclicapogee": "innercircle", "nicetry": "nt", "coinstepunited": "coinstep", "fcfamalico": "famalico", "rebels": "rbls"};
+var TEAM_ALIASES={"betm33": "33", "wraithpcific": "pcific", "lowcortisolbr": "lowcortisol", "lifesagame": "lag", "dendelecs": "dendele", "honved": "honvd", "1win": "1w", "betclicapogee": "innercircle", "nicetry": "nt", "coinstepunited": "coinstep", "fcfamalico": "famalico", "rebels": "rbls", "luntiki": "upgrade", "exupgrade": "upgrade", "young27": "y27", "weptxyloidmelancholy": "wxm"};
+// One team that changed its name: each player's records are joined into one, under the newest name. Same as RENAMED and join_renamed in grader.py.
+var RENAMED={"upgrade":1};
+function fullSeries(a){var m={};(a||[]).forEach(function(l){(m[l.mid]=m[l.mid]||{})[l.n]=1});return Object.keys(m).filter(function(k){return m[k][1]&&m[k][2]}).length}
+function joinRenamed(pl){var at={},out=[],nm=function(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'')},newest=function(p){return (p.logs||[]).reduce(function(m,l){var d=String(l.date||'');return d>m?d:m},'')};
+ (pl||[]).forEach(function(p){var t=tn(p.team),k=RENAMED[t]===1?nm(p.name)+'|'+t:null;
+  if(k===null||!(k in at)){if(k!==null)at[k]=out.length;out.push(p);return}
+  var a=out[at[k]],b=p,x,seen={};if(newest(a)<newest(p)){x=a;a=p;b=x}
+  (a.logs||[]).forEach(function(l){seen[l.mid+'|'+l.n]=1});
+  out[at[k]]=Object.assign({},a,{logs:(a.logs||[]).concat((b.logs||[]).filter(function(l){return !seen[l.mid+'|'+l.n]}))})});
+ return out}
 var SKIP={team:1,esports:1,esport:1,gaming:1,club:1,clan:1};
 function norm(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'')}
 function tn(s){var k=String(s||'').toLowerCase().split(/[^a-z0-9]+/).filter(function(w){return w&&!SKIP[w]}).join('');return Object.prototype.hasOwnProperty.call(TEAM_ALIASES,k)?TEAM_ALIASES[k]:k}
@@ -390,7 +401,7 @@ function shadowDaily(hist,key,dayOf,nowMs,opts){var maps12Only=!!(opts&&opts.map
   [row,tot].forEach(function(r){r.n++;if(hit)r.w++;if(lh!=null){r.ln++;if(lh)r.lw++}if(STAKED_LETTERS[x.grade]){r.pn++;if(hit)r.pw++}
    if(st==='h'){r.hn++;if(hit)r.hw++}else{r.kn++;if(hit)r.kw++}if(over){r.on++;if(hit)r.ow++}else{r.un++;if(hit)r.uw++}})});
  return{days:Object.keys(by).sort().reverse().map(function(d){return by[d]}),total:tot}}
-var api={oddsMult:oddsMult,oddsPw:oddsPw,ODDS_STR:ODDS_STR,paceMult:paceMult,teamPace:teamPace,PACE_AT:PACE_AT,PACE_BOOST:PACE_BOOST,HIGH_LINE_AT:HIGH_LINE_AT,HIGH_LINE_SHRINK:HIGH_LINE_SHRINK,KILLS_LOW_LIFT:KILLS_LOW_LIFT,HS_HIGH_AT:HS_HIGH_AT,HS_HIGH_PCT:HS_HIGH_PCT,HS_HIGH_SHRINK:HS_HIGH_SHRINK,hsPct:hsPct,highLineMult:highLineMult,MIN_SERIES:MIN_SERIES,MAP1_SHRINK:MAP1_SHRINK,OPP_ADJ_STAT:OPP_ADJ_STAT,TEAM_STR:TEAM_STR,PARAMS:PARAMS,OPP_ADJ_TAG:OPP_ADJ_TAG,OPP_ADJ_W:OPP_ADJ_W,OPP_ADJ_W_UNKNOWN:OPP_ADJ_W_UNKNOWN,OPP_ADJ_PRIOR:OPP_ADJ_PRIOR,OPP_ADJ_MIN_MAPS:OPP_ADJ_MIN_MAPS,eventTier:eventTier,oaDay:oaDay,oppFactor:oppFactor,oaPlayerMaps:oaPlayerMaps,matchTier:matchTier,oppAdjust:oppAdjust,VERSION:VERSION,PROJ_SHRINK:PROJ_SHRINK,v1Result:v1Result,TEAM_ALIASES:TEAM_ALIASES,CALIB:CALIB,GRADE_SCALE:GRADE_SCALE,FIT_CUTOFF:FIT_CUTOFF,PLAY_GRADES:PLAY_GRADES,CAP_LETTER:CAP_LETTER,tn:tn,teq:teq,norm:norm,breakEven:breakEven,americanBe:americanBe,nbProbs:nbProbs,lineMean:lineMean,erfAs:erfAs,normCdf:normCdf,laplaceCdf:laplaceCdf,residualProbs:residualProbs,letterFromEdge:letterFromEdge,calibOf:calibOf,applyGradeCap:applyGradeCap,capReasons:capReasons,
+var api={RENAMED:RENAMED,paceAdd:paceAdd,paceIndex:paceIndex,fullSeries:fullSeries,joinRenamed:joinRenamed,oddsMult:oddsMult,oddsPw:oddsPw,ODDS_STR:ODDS_STR,paceMult:paceMult,teamPace:teamPace,PACE_AT:PACE_AT,PACE_BOOST:PACE_BOOST,HIGH_LINE_AT:HIGH_LINE_AT,HIGH_LINE_SHRINK:HIGH_LINE_SHRINK,KILLS_LOW_LIFT:KILLS_LOW_LIFT,HS_HIGH_AT:HS_HIGH_AT,HS_HIGH_PCT:HS_HIGH_PCT,HS_HIGH_SHRINK:HS_HIGH_SHRINK,hsPct:hsPct,highLineMult:highLineMult,MIN_SERIES:MIN_SERIES,MAP1_SHRINK:MAP1_SHRINK,OPP_ADJ_STAT:OPP_ADJ_STAT,TEAM_STR:TEAM_STR,PARAMS:PARAMS,OPP_ADJ_TAG:OPP_ADJ_TAG,OPP_ADJ_W:OPP_ADJ_W,OPP_ADJ_W_UNKNOWN:OPP_ADJ_W_UNKNOWN,OPP_ADJ_PRIOR:OPP_ADJ_PRIOR,OPP_ADJ_MIN_MAPS:OPP_ADJ_MIN_MAPS,eventTier:eventTier,oaDay:oaDay,oppFactor:oppFactor,oaPlayerMaps:oaPlayerMaps,matchTier:matchTier,oppAdjust:oppAdjust,VERSION:VERSION,PROJ_SHRINK:PROJ_SHRINK,v1Result:v1Result,TEAM_ALIASES:TEAM_ALIASES,CALIB:CALIB,GRADE_SCALE:GRADE_SCALE,FIT_CUTOFF:FIT_CUTOFF,PLAY_GRADES:PLAY_GRADES,CAP_LETTER:CAP_LETTER,tn:tn,teq:teq,norm:norm,breakEven:breakEven,americanBe:americanBe,nbProbs:nbProbs,lineMean:lineMean,erfAs:erfAs,normCdf:normCdf,laplaceCdf:laplaceCdf,residualProbs:residualProbs,letterFromEdge:letterFromEdge,calibOf:calibOf,applyGradeCap:applyGradeCap,capReasons:capReasons,
  build:build,decodePlayers:decodePlayers,hitrates:hitrates,isBait:isBait,prepStrength:prepStrength,pRank:pRank,pwin:pwin,mapRounds:mapRounds,series:series,map1Combos:map1Combos,paceMult:paceMult,teamPace:teamPace,PACE_AT:PACE_AT,PACE_BOOST:PACE_BOOST,isMap1Period:isMap1Period,elo:elo,project:project,v1Project:v1Project,v1ProjectParts:v1ProjectParts,matchEv:matchEv,normMap:normMap,confirmedMaps:confirmedMaps,mapBlend:mapBlend,vetoWeights:vetoWeights,filters:filters,finish:finish,grade:grade,gradeCombo:gradeCombo,shadowDaily:shadowDaily};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.GPModel=api;
 })(typeof window!=='undefined'?window:this);

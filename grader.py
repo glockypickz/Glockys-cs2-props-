@@ -277,7 +277,9 @@ H2H_EXTRA_LIVE = True   # live v1 blend also sees the older meetings in h2h.json
 
 ALIASES = {"4Z": "EP.-4Z", "Ag1l": "agl", "koala": "koaLx", "EmiliaQAQ": "Emilia-3-", "abizz": "abz", "npl": "nipl", "Jee": "NHJee-"}
 # Book / bo3.gg team-name variants (keys and values are tn() keys). Same table in model.js.
-TEAM_ALIASES = {"betm33": "33", "wraithpcific": "pcific", "lowcortisolbr": "lowcortisol", "lifesagame": "lag", "dendelecs": "dendele", "honved": "honvd", "1win": "1w", "betclicapogee": "innercircle", "nicetry": "nt", "coinstepunited": "coinstep", "fcfamalico": "famalico", "rebels": "rbls"}
+TEAM_ALIASES = {"betm33": "33", "wraithpcific": "pcific", "lowcortisolbr": "lowcortisol", "lifesagame": "lag", "dendelecs": "dendele", "honved": "honvd", "1win": "1w", "betclicapogee": "innercircle", "nicetry": "nt", "coinstepunited": "coinstep", "fcfamalico": "famalico", "rebels": "rbls", "luntiki": "upgrade", "exupgrade": "upgrade", "young27": "y27", "weptxyloidmelancholy": "wxm"}
+# One team that changed its name (same five players, no overlap): each player's records are joined into one. Same list in model.js.
+RENAMED = {"upgrade"}   # UPGRADE until Oct 18 -> ex-UPGRADE -> LUNTIKI from Nov 14, 2026
 
 PERIOD_12 = "Maps 1-2"
 PERIOD_MAP1 = "Map 1"
@@ -689,10 +691,38 @@ def load_players(path="players.json"):
         return decode_players(json.load(f))
 
 
+def full_series(logs):
+    """How many series have both Map 1 and Map 2 saved: the ones a Maps 1-2 grade can use. Same as fullSeries in model.js."""
+    by = {}
+    for l in logs or []:
+        by.setdefault(l.get("mid"), set()).add(l.get("n"))
+    return sum(1 for v in by.values() if 1 in v and 2 in v)
+
+
+def join_renamed(players):
+    """One record per player of a RENAMED team, all games in it, under the newest name. Same as joinRenamed in model.js."""
+    at, out = {}, []
+    newest = lambda p: max([str(l.get("date") or "") for l in p.get("logs") or []] or [""])
+    for p in players:
+        t = tn(p.get("team"))
+        k = (norm(p.get("name")), t) if t in RENAMED else None
+        if k is None or k not in at:
+            if k:
+                at[k] = len(out)
+            out.append(p)
+            continue
+        a = out[at[k]]
+        a, b = (a, p) if newest(a) >= newest(p) else (p, a)
+        seen = {(l.get("mid"), l.get("n")) for l in a.get("logs") or []}
+        out[at[k]] = dict(a, logs=list(a.get("logs") or []) + [l for l in b.get("logs") or [] if (l.get("mid"), l.get("n")) not in seen])
+    return out
+
+
 def merge_cito(players, path="players_cito.json"):
     """players + the Cito fallback players (players_cito.json) that players.json has no entry for (same name and team).
     Only for the grader's own copy: players.json itself is never changed. Returns (players, count_added)."""
     import json
+    players = join_renamed(players)
     try:
         with open(path, encoding="utf-8") as f:
             extra = json.load(f).get("players") or []
@@ -714,7 +744,7 @@ def merge_cito(players, path="players_cito.json"):
             # Too few series in players.json to grade: add the player's older Cito series (before the first bo3.gg one, so none counts twice)
             i = max(same, key=lambda j: len(out[j].get("logs") or []))
             logs = out[i].get("logs") or []
-            if logs and not out[i].get("old") and len({l.get("mid") for l in logs}) < MIN_SERIES:
+            if logs and not out[i].get("old") and full_series(logs) < MIN_SERIES:
                 first = min(str(l.get("date") or "")[:10] for l in logs)
                 old = past(l for l in list(e.get("logs") or []) + list(e.get("old") or []) if str(l.get("date") or "9")[:10] < first)
                 if old:

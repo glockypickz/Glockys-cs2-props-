@@ -110,12 +110,12 @@ function nlogs(p){return (p.logs||[]).length}
 function pickBest(a){return a.slice().sort(function(x,y){return nlogs(y)-nlogs(x)})[0]}
 // Cito fallback players (players_cito.json, cito_players.py) that players.json has no entry for, same name + team. Same rule as
 // grader.merge_cito, so the site grades the same props the hourly job locks.
-function mergeCito(pl,c){var extra=(c&&c.players)||[];if(!extra.length)return pl;var have={};pl.forEach(function(p,i){(have[canon(p.name)]=have[canon(p.name)]||[]).push([p.team,i])});
+function mergeCito(pl,c){pl=GPModel.joinRenamed(pl);var extra=(c&&c.players)||[];if(!extra.length)return pl;var have={};pl.forEach(function(p,i){(have[canon(p.name)]=have[canon(p.name)]||[]).push([p.team,i])});
  var past=function(a){return a.map(function(l){return Object.assign({},l,{old:1})})},day=function(l){return String(l.date||"").slice(0,10)};
  var out=pl.slice();extra.forEach(function(e){var el=e.logs||[],eo=e.old||[];if(!el.length&&!eo.length)return;var ks=[canon(e.name)].concat(ALIASES[e.name]?[canon(ALIASES[e.name])]:[]);
   var same=[];ks.forEach(function(k){(have[k]||[]).forEach(function(t){if(teq(t[0],e.team))same.push(t[1])})});
-  if(same.length){var i=same.reduce(function(a,b){return nlogs(out[b])>nlogs(out[a])?b:a}),L=out[i].logs||[],m={};L.forEach(function(l){m[l.mid]=1});
-   if(L.length&&!out[i].old&&Object.keys(m).length<GPModel.MIN_SERIES){var first=L.map(day).sort()[0],old=past(el.concat(eo).filter(function(l){return (day(l)||'9')<first}));if(old.length)out[i]=Object.assign({},out[i],{old:old})}return}
+  if(same.length){var i=same.reduce(function(a,b){return nlogs(out[b])>nlogs(out[a])?b:a}),L=out[i].logs||[];
+   if(L.length&&!out[i].old&&GPModel.fullSeries(L)<GPModel.MIN_SERIES){var first=L.map(day).sort()[0],old=past(el.concat(eo).filter(function(l){return (day(l)||'9')<first}));if(old.length)out[i]=Object.assign({},out[i],{old:old})}return}
   var q={name:e.name,team:e.team,logs:el,src:'cito'};if(eo.length)q.old=past(eo);out.push(q)});return out}
 function find(name,team){
  var ix=pIndex(),k=norm(name),mk=k+'|'+norm(team||'');if(mk in FM)return FM[mk];

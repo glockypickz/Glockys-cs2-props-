@@ -198,7 +198,7 @@ function buildCtx(store) {
   const seen = {};
   const teamRows = {};
   const tmp = { P, ser: new Map(), ser1: new Map() };
-  const allMaps = {}, teamUniq = {}, teamEv = {};
+  const allMaps = {}, teamUniq = {}, teamEv = {}, pace = {};
   for (const stub of store.players) {
     const t = GM.tn(stub.team);
     const rows = (stub._src && stub._src.rows) || [];
@@ -217,6 +217,7 @@ function buildCtx(store) {
     }
     const hyd = decodeStub(store, stub);
     if (hyd && hyd.logs) {
+      GM.paceAdd(pace, hyd);
       // Same scout-map data GPModel.build makes (one row per (mid, n), rounds >= 13): used by the per-map term and match-type lookup.
       hyd.logs.forEach(function (l) {
         if ((l.ev === "lan" || l.ev === "online") && l.date) {
@@ -244,6 +245,7 @@ function buildCtx(store) {
       tmp.ser1.clear();
     }
   }
+  ctx.paceIdx = GM.paceIndex(pace);   // high-kill matchup boost: the stubs in store.players have no logs to work it out from
   Object.keys(ctx.teamMids).forEach(function (t) {
     ctx.teamMids[t].sort(function (a, b) {
       if (a[0] !== b[0]) return a[0] < b[0] ? 1 : -1;
@@ -1027,6 +1029,22 @@ export function answerQuestion(question, store, parsed) {
   };
 }
 
+// GPModel.joinRenamed for the compact rows: one entry per player of a renamed team, under the newest name.
+function joinRenamedRows(compact, GM) {
+  const S = compact.s || [], cols = compact.cols || [], di = cols.indexOf("date"), mi = cols.indexOf("mid"), ni = cols.indexOf("n");
+  const newest = (p) => (p.rows || []).reduce((m, r) => { const d = String(S[r[di]] || ""); return d > m ? d : m; }, "");
+  const at = {}, out = [];
+  for (const p of compact.players || []) {
+    const t = GM.tn(p.team), k = GM.RENAMED[t] === 1 ? GM.norm(p.name) + "|" + t : null;
+    if (k === null || !(k in at)) { if (k !== null) at[k] = out.length; out.push(p); continue; }
+    let a = out[at[k]], b = p;
+    if (newest(a) < newest(p)) { b = a; a = p; }
+    const seen = new Set((a.rows || []).map((r) => r[mi] + "|" + r[ni]));
+    out[at[k]] = Object.assign({}, a, { rows: (a.rows || []).concat((b.rows || []).filter((r) => !seen.has(r[mi] + "|" + r[ni]))) });
+  }
+  return out;
+}
+
 export function makeStore(raw) {
   const GM = M();
   const strength = raw.strength || null;
@@ -1038,7 +1056,7 @@ export function makeStore(raw) {
   if (compact) {
     // Keep the compact fmt-2 rows as-is. Decoding all 1,800+ players at once
     // blows the Worker's 128 MB memory limit and Ask Glocky fails to load data.
-    players = (compact.players || []).map(function (p) {
+    players = joinRenamedRows(compact, GM).map(function (p) {
       return { name: p.name, team: p.team, _src: p };
     });
     ranks = compact.ranks || {};
@@ -1046,7 +1064,7 @@ export function makeStore(raw) {
     updated = compact.updated || null;
   } else {
     const decoded = GM.decodePlayers(src) || src || {};
-    players = decoded.players || [];
+    players = GM.joinRenamed(decoded.players || []);
     ranks = decoded.ranks || {};
     seasonStart = decoded.season_start || "2026-01-01";
     updated = decoded.updated || null;

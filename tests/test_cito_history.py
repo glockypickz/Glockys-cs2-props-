@@ -21,6 +21,11 @@ class History(unittest.TestCase):
         self.assertEqual(len(g.series(out[0], "Map 1")), 4)
         self.assertEqual(len(g.team_mids["new"]), 2); self.assertNotIn("old", thin)
 
+    def test_a_series_with_one_map_saved_does_not_count(self):
+        p = {"name": "Al", "team": "New", "logs": maps("2026-12-20", 9) + maps("2026-12-10", 8) + maps("2026-12-05", 7)[:1]}
+        extra = [{"name": "Al", "team": "New", "logs": maps("2026-11-01", -5)}]; g = Grader(self.merged([p], extra), ranks={})
+        self.assertEqual(len(g.series(g.players[0])), 3)
+
     def test_player_with_enough_series_is_not_changed(self):
         p = {"name": "Al", "team": "New", "logs": maps("2026-12-20", 9) + maps("2026-12-10", 8) + maps("2026-12-05", 7)}
         self.assertIs(self.merged([p], [{"name": "Al", "team": "New", "logs": [], "old": maps("2026-11-01", -5)}])[0], p)

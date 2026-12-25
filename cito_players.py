@@ -106,14 +106,14 @@ def _tk(team):
 
 def fill_history(store, pairs, players, now, t0):
     """More series for wanted players the grader has fewer than MIN_SERIES of. Returns new map rows."""
-    from grader import Grader, canon, norm, MIN_SERIES
+    from grader import Grader, canon, norm, MIN_SERIES, full_series
     gr, seen, new, read, old_read, old_ok = Grader(players), {}, 0, 0, 0, True
     hist, today = store.setdefault("hist", {}), now.date()
     edge = (today - datetime.timedelta(days=RECENT_DAYS)).isoformat()
     for name, team in pairs:
         p, hk = gr.find(name, team), "%s|%s" % (canon(name), _key(team))
         ent = next((x for x in store["players"] if x["name"] == name and _key(x["team"]) == _key(team)), None)
-        nser = lambda x: len({l.get("mid") for l in ((x or {}).get("logs") or []) + ((x or {}).get("old") or [])})
+        nser = lambda x: full_series(((x or {}).get("logs") or []) + ((x or {}).get("old") or []))
         if max(nser(p), nser(ent)) >= MIN_SERIES:   # bo3.gg or an earlier Cito lookup already has enough
             continue
         if hist.get(hk) and (today - datetime.date.fromisoformat(hist[hk])).days < HIST_RETRY_DAYS:

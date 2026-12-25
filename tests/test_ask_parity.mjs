@@ -21,6 +21,7 @@ const raw = { players: rd("players.json"), strength: rd("team_strength.json"), g
 const store = L.makeStore(raw);
 // The site's own context and options (app.js: mctx(), grade(), knownMaps()).
 const dec = GM.decodePlayers(raw.players);
+dec.players = GM.joinRenamed(dec.players);   // as app.js mergeCito does
 const ctxSite = GM.build(dec.players, null, raw.strength, dec.ranks || {});
 const GAMES = raw.games.games || raw.games;
 
