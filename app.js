@@ -510,6 +510,14 @@ function viewGames(){if(!GAMES.length)return '<div class="card"><h2>Games</h2><d
  return h+gList(up,true)+foot}
 function lineDays(ls){var t=cday(),set={};set[t]=1;set[addDays(t,1)]=1;ls.forEach(function(l){if(l.start)set[cday(l.start)]=1});return Object.keys(set).sort().filter(function(d){return d>=t})}
 var LPAGE=25;
+// ---- Lines > Trends: how often a player went over or under this exact line before (trends.js). Display only, never touches a grade.
+function trendFor(l){if(isCombo(l.player)||typeof GPTrends==='undefined')return null;var p=find(l.player,l.team);if(!p)return null;var ev=null;try{ev=evFor(l.team||p.team,l.opp,l.start)[0]}catch(e){}
+ var t=GPTrends.find(seriesFor(p,l.period),l.stat,l.line,{before:l.start?String(l.start).slice(0,10):'',ev:ev,same:l.opp?function(o){return teq(o,l.opp)}:null});return t[0]||null}
+function trendsHtml(rows){var by={},L=[];rows.forEach(function(a){var l=a[0],t;if(l.start&&new Date(l.start).getTime()<NOW())return;t=trendFor(l);if(!t)return;var k=[norm(l.player),l.stat,l.period,l.line].join('|');if(by[k]){if(l.book&&by[k].bk.indexOf(l.book)<0)by[k].bk.push(l.book);return}L.push(by[k]={l:l,i:a[1],t:t,bk:l.book?[l.book]:[]})});
+ L.sort(function(a,b){return GPTrends.score(b.t)-GPTrends.score(a.t)||String(a.l.start).localeCompare(String(b.l.start))});var max=LPAGE*(sel.lmore||1);
+ return '<div class="card lnlist"><h2>Trends</h2><div class="muted">Players who usually land on the same side of the current line. Strongest first.</div>'+(L.length?L.slice(0,max).map(function(r){var l=r.l,t=r.t,u=t.pick==='UNDER',w=u?'Under':'Over',g=l.g,m=l.period==='Map 1'?'Map 1 ':'maps 1-2 ',one=t.key==='h2h'?'against this team':'';
+  return '<button type="button" class="tr-r'+(u?' u':'')+'" data-act="lg" data-raw="1" data-i="'+r.i+'"><span class="tr-t"><b>'+esc(l.player)+'</b><small>'+esc(l.team)+(l.opp?' vs '+esc(l.opp):'')+'</small></span><span class="tr-n"><b>'+Math.round(100*t.rate)+'%</b><small>'+t.hit+' of '+t.n+'</small></span><strong>'+w+' '+l.line+' '+esc(sname(l.stat,l.period))+'</strong><span class="tr-s">'+(u?'Stayed under ':'Went over ')+l.line+' '+m+(l.stat==='hs'?'headshots':'kills')+' in '+t.hit+' of the '+esc(t.label)+' ('+t.avg.toFixed(1)+' average).</span><span class="tr-b"><i style="width:'+Math.round(100*t.rate)+'%"></i></span><small class="tr-f">'+esc(r.bk.join(' + '))+(l.start?' · '+esc(fmt(l.start)):'')+(g&&g.pick?' · <em class="'+(g.pick===t.pick?'y':'n')+'">Grader '+(g.pick===t.pick?'agrees':'says '+(g.pick==='OVER'?'Over':'Under'))+' ('+esc(g.grade)+')</em>':'')+'</small></button>'}).join('')+(L.length>max?'<button class="g more" data-act="lmore">Show more · '+(L.length-max)+' left</button>':''):'<div class="muted tr-e">No strong trends on these lines right now. A trend needs at least 70% one way.</div>')
+  +'<div class="muted tr-w">Trends show past results, not a prediction. Lines already account for a lot of this, so check the grade too.</div></div>'}
 function viewLines(){var ls=allLines(true);
  if(boardEmpty()&&!ls.length)return '<div class="card"><h2>Lines</h2>'+emptyBoardHtml()+'</div>';
  var days=lineDays(ls),cnt={},t0=cday();
@@ -522,12 +530,13 @@ function viewLines(){var ls=allLines(true);
  var GR={'A+':0,'A':1,'B+':2,'B':3,'C+':4,'C':5,'D':6,'F':7},grk=function(l){return l.g&&GR[l.g.grade]!=null?GR[l.g.grade]:99},gf=sel.lgr||'all',gOK=function(l){var r=grk(l);return gf==='best'?r<=3:gf==='worst'?(r===6||r===7):true},gc={all:0,best:0,worst:0};
  var tot=0;cnt={};ls.forEach(function(l){if(!pOK(l))return;var k=l.start?cday(l.start):t0;tot++;cnt[k]=(cnt[k]||0)+1;if(d==='all'||k===d){bc.all++;if(bkey(l)==='pp')bc.pp++;else if(bkey(l)==='ud')bc.ud++;if(bf==='all'||bkey(l)===bf){var r=grk(l);gc.all++;if(r<=3)gc.best++;else if(r===6||r===7)gc.worst++}}});
  var chip=function(on,act,k,v,lab,n){return '<button class="fchip'+(on?' on':'')+'" data-act="'+act+'" data-'+k+'="'+v+'">'+lab+'<em>'+n+'</em></button>'},fg=function(lab,inner){return '<div class="fgrp"><span class="flab">'+lab+'</span><div class="fchips">'+inner+'</div></div>'};
- var h='<div class="card fbar">'+fg('Day',days.map(function(x){return chip(d===x,'lday','d',x,esc(dayLabel(x)),cnt[x]||0)}).join('')+chip(d==='all','lday','d','all','All',tot));
+ var trOn=sel.lv==='trends',h='<div class="hk-seg ln-seg" role="group" aria-label="View">'+[['props','Props'],['trends','Trends']].map(function(v){var on=(v[0]==='trends')===trOn;return '<button type="button" data-act="lview" data-v="'+v[0]+'" aria-pressed="'+on+'" class="'+(on?'on':'')+'">'+v[1]+'</button>'}).join('')+'</div><div class="card fbar">'+fg('Day',days.map(function(x){return chip(d===x,'lday','d',x,esc(dayLabel(x)),cnt[x]||0)}).join('')+chip(d==='all','lday','d','all','All',tot));
  h+=fg('Book',[['all','All'],['pp','PrizePicks'],['ud','Underdog']].map(function(x){return chip(bf===x[0],'lbook','b',x[0],x[1],bc[x[0]])}).join(''));
  if(pc.show)h+=fg('Maps',[['all','All'],['12','Maps 1-2'],['m1','Map 1']].map(function(x){return chip(pc.mode===x[0],'lper','p',x[0],x[1],pc.n[x[0]])}).join(''));
- h+=fg('Grades',[['all','All'],['best','Best'],['worst','Worst']].map(function(x){return chip(gf===x[0],'lgr','g',x[0],x[1],gc[x[0]])}).join(''));
+ if(!trOn)h+=fg('Grades',[['all','All'],['best','Best'],['worst','Worst']].map(function(x){return chip(gf===x[0],'lgr','g',x[0],x[1],gc[x[0]])}).join(''));
  h+='</div>';
- var dayBook=[];ls.forEach(function(l,i){var k=l.start?cday(l.start):t0;if(pOK(l)&&gOK(l)&&(d==='all'||k===d)&&(bf==='all'||bkey(l)===bf))dayBook.push([l,i])});
+ var dayBook=[];ls.forEach(function(l,i){var k=l.start?cday(l.start):t0;if(pOK(l)&&(trOn||gOK(l))&&(d==='all'||k===d)&&(bf==='all'||bkey(l)===bf))dayBook.push([l,i])});
+ if(trOn)return h+trendsHtml(dayBook);
  var vis=dayBook;
  if(gf!=='all')vis.sort(function(a,b){var ra=grk(a[0]),rb=grk(b[0]);if(ra!==rb)return gf==='best'?ra-rb:rb-ra;var ea=a[0].g?a[0].g.edgePP:-999,eb=b[0].g?b[0].g.edgePP:-999;return gf==='best'?eb-ea:ea-eb});else
  vis.sort(function(a,b){var x=a[0].start||'9',y=b[0].start||'9';if(x!==y)return x<y?-1:1;var ea=a[0].g?a[0].g.edgePP:-999,eb=b[0].g?b[0].g.edgePP:-999;return eb-ea});
@@ -1347,6 +1356,7 @@ document.addEventListener('click',function(e){var b=e.target.closest('[data-act]
  else if(a==='gopen'){var gi=b.dataset.i;sel.gopen=String(sel.gopen)===gi?null:gi;sel.gcito=null;render();pollLive(true)}
  else if(a==='gcito'){sel.gcito=String(sel.gcito)===b.dataset.i?null:b.dataset.i;render()}
  else if(a==='watch'){var id=b.dataset.i,si=+b.dataset.s;if(sel.watch&&String(sel.watch.id)===String(id)&&+sel.watch.s===si)sel.watch=null;else sel.watch={id:id,s:si};render()}
+ else if(a==='lview'){sel.lv=b.dataset.v;sel.lmore=1;render()}
  else if(a==='lday'){sel.ld=b.dataset.d;sel.lmore=1;render()}
  else if(a==='lbook'){sel.lb=b.dataset.b;sel.lmore=1;render()}
  else if(a==='lbest'){sel.lgr='best';sel.lmore=1;go('lines')}
