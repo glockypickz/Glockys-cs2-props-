@@ -3,7 +3,7 @@
 import { isAdmin } from "./beta_auth.js";
 import { age } from "./hockey_api.js";
 import { savedSummary, savedPage } from "./hockey_lines.js";
-import { readResults } from "./sport_results.js";
+import { readResults, readBest } from "./sport_results.js";
 import { oddsPath } from "./prop_store.js";
 import { pastScores, pastGames } from "./past_scores.js";
 import { readGame, quickLoad, addQuick, teamGames, COL, group, TEAMS } from "./nba_teams.js";
@@ -92,6 +92,7 @@ export async function handleNba(request, env, keyHash, get, now = Date.now(), pe
     }
     if (what === "saved") return json(await savedSummary(env.WINS, "nba"));
     if (what === "results") return /^(\d{4}-\d\d-\d\d)?$/.test(u.get("day") || "") ? json(await readResults(env.WINS, "nba", u.get("day"))) : json({ error: "unknown day" }, 400);
+    if (what === "best") { const b = await readBest(env.WINS, "nba", now); b.pics = {}; b.picks.forEach((r) => { b.pics[r[2]] ??= pic(r[2]); }); return json(b); }
     if (what === "export") return env.WINS ? json(await savedPage(env.WINS, u.get("cursor"), "nba")) : json({ error: "storage is not set up" }, 503);
     if (what === "props") {
       if (!EV.test(id)) return json({ error: "unknown game" }, 400);

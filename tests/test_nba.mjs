@@ -149,13 +149,15 @@ test("results: grades lock before the start, settle once from saved box scores, 
   assert.equal(await R.gradeGames("nba", env, get, T - 40 * 6e4), 0); assert.equal(await R.gradeGames("nba", env, get, T + 6e4), 0); assert.equal(await R.gradeGames("nba", env, get, T - 20 * 6e4), 1); assert.equal(await R.gradeGames("nba", env, get, T - 10 * 6e4), 0);
   const f = JSON.parse(m.get("nbr:g:2026-12-25:77")); assert.deepEqual(f.rows.map((r) => [r[1], r[6]]), [["nba:1000", "O"], ["nba:1001", "U"], ["nba:1002", "O"], ["nba:1000", "O"]]);
   assert.equal(await R.settleGames("nba", env, T + 200 * 6e4), 0); assert.equal((await R.readResults(KV, "nba")).waiting, 1);
+  const none = async () => { throw new Error("asked"); }, bp = await (await handleNba(req("do=best"), env, HASH, none, T - 6e5)).json(), good = f.rows.filter((r) => /^(A|B)/.test(r[8])); assert.ok(good.length); assert.equal(bp.total, 1); assert.equal(bp.picks.length, good.length);
+  const bh = createRequire(import.meta.url)("../hockey.js").kit.bestHtml(bp, "prizepicks", T - 6e5, { at: "data-nb", SN: { pts: "Points" }, tm: (n) => [n], lg: "NBA" }); assert.match(bh, /1 of 1 game graded/); assert.ok(/data-nb="open"/.test(bh) && !/data-hk|NaN|undefined|NHL/.test(bh));
   const i = NT.TEAMS.indexOf("DAL") % 6, j = NT.TEAMS.indexOf("GSW") % 6; sh[i].DAL["77"] = [start, "GSW", { "nba:1000": row(30, 25), "nba:1001": row(30, 31) }]; sh[j].GSW["77"] = [start, "DAL", { "nba:2000": row(30, 9) }]; m.set("nbt:g:" + i, JSON.stringify(sh[i])); m.set("nbt:g:" + j, JSON.stringify(sh[j])); m.set("nbt:i", JSON.stringify({ at: 0, todo: [], done: { 77: start }, bad: {} }));
   assert.equal(await R.settleGames("nba", env, T + 200 * 6e4), 1); assert.equal(await R.settleGames("nba", env, T + 300 * 6e4), 0);
   const r = await R.readResults(KV, "nba"), d = r.days["2026-12-25"]; assert.equal(r.waiting, 0); assert.deepEqual([d.prizepicks.all, d.prizepicks.o, d.underdog.all], [[1, 1], { O: [1, 0], U: [0, 1] }, [1, 0]]);
   assert.equal((await R.readResults(KV, "nba", "2026-12-25")).games[0].rows[2][10], "dnp"); assert.ok([...m.keys()].every((k) => /^nb[tlr]:/.test(k)));
 });
 test("customers: no NBA or NHL data without an admin login, and the home card is only a sign", async () => {
-  for (const q of ["home", "props&id=1", "results", "results&day=2026-12-25", "load&id=1", "export"]) assert.equal((await handleNba(req("do=" + q, "wrong"), { PROPLINE_API_KEY: "x" }, HASH, async () => { throw new Error("asked"); })).status, 403);
+  for (const q of ["home", "best", "props&id=1", "results", "results&day=2026-12-25", "load&id=1", "export"]) assert.equal((await handleNba(req("do=" + q, "wrong"), { PROPLINE_API_KEY: "x" }, HASH, async () => { throw new Error("asked"); })).status, 403);
   const a = readFileSync(new URL("../app.js", import.meta.url), "utf8"), c = a.slice(a.indexOf("function soonCard"), a.indexOf("function viewDash")); assert.ok(/BETA/.test(c) && !/data-act|href|button|fetch/.test(c)); assert.match(readFileSync(new URL("../.assetsignore", import.meta.url), "utf8"), /^sport_results\.js$/m);
 });
 
