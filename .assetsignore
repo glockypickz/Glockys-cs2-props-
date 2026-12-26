@@ -36,6 +36,8 @@ match_meta.json
 match_meta.py
 tennis_api.js
 tennis_props.js
+tennis_proj.js
+tennis_model.js
 # saved tennis lines: for testing a grader, not part of the site
 tennis_data
 hockey_api.js

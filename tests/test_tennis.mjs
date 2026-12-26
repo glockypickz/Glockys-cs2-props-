@@ -75,7 +75,22 @@ test("PropLine board: regular lines only, saved privately, pages ask nobody", as
   const day = JSON.parse(kv["tnl:d:2026-12-27"])["11"]; assert.deepEqual(day.rows["prizepicks|Ann B|games_won"], [12.5, 13.5, now, now + 180 * 6e4]); assert.ok(!JSON.stringify(kv).includes("9.5"));
   bad = true; assert.equal(await T.saveTennisLines(env2, get, now + 360 * 6e4), "error"); assert.equal(JSON.parse(kv["tnl:board"]).props.length, 2); assert.equal(await T.saveTennisLines(env2, get, now + 370 * 6e4), "wait");
   const asked = [], home = async (at) => (await handleTennis(req("do=home"), env2, HASH, async (p) => { asked.push(p); return {}; }, at)).json(), h = await home(now + 370 * 6e4);
-  assert.equal(h.props.length, 2); assert.equal(h.propsOk, true); assert.equal(h.props[0].opp, "Cy D"); assert.ok(h.propsAt && !asked.some((p) => /props/.test(p)));
+  assert.equal(h.props.length, 2); assert.equal(h.propsOk, true); assert.equal(h.props[0].opp, "Cy D"); assert.ok(!("p1" in h.props[0])); assert.ok(h.propsAt && !asked.some((p) => /props/.test(p)));
   await home(now + 2000 * 6e4); assert.ok(asked.some((p) => /props/.test(p))); // an old copy is not trusted: back to Cito
   assert.equal(T.readBoard(mk(1.5, "2026-12-26T17:00:00Z"), now).length + T.readBoard(mk(1.5, undefined, true), now).length, 0);
+});
+
+test("projections: sane maths, blank stats are unknown, calls reach the page", async () => {
+  const M = await import("../tennis_model.js"), J = await import("../tennis_proj.js"), sum = (d) => d.reduce((a, b) => a + b, 0), flat = M.profile([]);
+  const e = M.project({ tour: "ATP", surface: "Hard", z: 0, a: flat, b: flat }), f = M.project({ tour: "ATP", surface: "Hard", z: 2, a: flat, b: flat }); assert.ok(Math.abs(e.win - .5) < 1e-3 && f.win > .8);
+  for (const d of [e.total_games, e.sets_played, e.tiebreakers_played, e.a.games_won, e.a.aces, e.b.break_points_won]) assert.ok(Math.abs(sum(d) - 1) < .01);
+  assert.ok(M.mean(f.total_games) < M.mean(e.total_games) && M.mean(f.a.games_won) > M.mean(f.b.games_won) && M.mean(f.a.break_points_won) > M.mean(f.b.break_points_won));
+  const row = { tour: "ATP", surface: "Hard", sp: 80, spw: 50, osp: 80, ospw: 50, ace: 12, df: 2, oace: 4 }; assert.equal(M.profile([row, row]).ace, M.profile([row, row, { ...row, ace: null }]).ace);
+  assert.ok(M.call(e, "a", "total_games", 20.5).toss && !M.call(f, "a", "games_won", 8.5).toss); assert.equal(M.call(f, "a", "games_won", 8.5).pick, "O"); assert.equal(M.call(e, "a", "nothing", 1), null);
+  const now = Date.parse("2026-12-26T18:00:00Z"), start = "2026-12-27T16:30:00Z", kv = { "tnl:board": JSON.stringify({ at: now, next: now, props: [{ id: "1", p1: "Cy Dee", p2: "Ann Bo", player: "Ann Bo", opp: "Cy Dee", market: "games_won", line: 9.5, book: "prizepicks", start, event: "Six Kings Slam" }, { id: "2", p1: "No One", p2: "At All", player: "At All", market: "aces", line: 3.5, book: "underdog", start }] }) };
+  const KV = { get: async (k) => (kv[k] ? JSON.parse(kv[k]) : null), put: async (k, v) => { kv[k] = v; } }, env2 = { ...env, WINS: KV }, asked = [], el = (o) => ({ overall: o, hard: o, matches_rated: 90 });
+  const st = (a) => ({ serve_points: 80, service_points_won: 50, aces: a, double_faults: 2 }), hist = (id) => ({ items: Array.from({ length: 8 }, () => ({ tour: "ATP", surface: "Hard", outcome: "COMPLETED", winner_id: id, player1: { id }, player2: { id: "x" }, stats: { player1: st(5), player2: st(3) } })) });
+  const get = async (p) => { asked.push(p); return /upcoming/.test(p) ? { items: [{ scheduled_at: start, tour: "ATP", surface: "Hard", best_of: 3, tournament_name: "Six Kings Slam", player1: { id: "atp_1", name: "Ann Bo", elo: el(2200) }, player2: { id: "atp_2", name: "Cy Dee", elo: el(1900) } }] } : /atp_1/.test(p) ? hist("atp_1") : hist("atp_2"); };
+  assert.equal(await J.projectTennis(env2, get, now), 2); assert.equal(asked.length, 3); assert.equal(await J.projectTennis(env2, get, now + 6e5), 0); assert.equal(asked.length, 3);
+  const h = await (await handleTennis(req("do=home"), env2, HASH, async () => ({}), now)).json(), [x, y] = h.props; assert.equal(x.call.pick, "O"); assert.equal(x.pid, "atp_1"); assert.equal(x.ex, 1); assert.ok(x.call.p > .55 && x.call.m > 9.5); assert.equal(y.why, "no match"); assert.ok(!y.call);
 });

@@ -86,7 +86,7 @@ def predict(m, api, events, itf=False):
     a, b, st = m.get("player1") or {}, m.get("player2") or {}, ts(m.get("scheduled_at"))
     if m.get("is_doubles") or not a.get("id") or not b.get("id") or not st or (is_itf(m) and not itf):
         return None
-    if re.search(r"exhib|\butr\b|\blegends\b", str(m.get("tournament_name") or ""), re.I):
+    if re.search(r"exhib|six kings|\butr\b|\blegends\b", str(m.get("tournament_name") or ""), re.I):
         return None
     ra, rb = ratings(a, m.get("surface")), ratings(b, m.get("surface"))
     if not ra or not rb:

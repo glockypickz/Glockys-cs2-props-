@@ -1,7 +1,7 @@
 // Tennis lines from PropLine for the admin Tennis tab. One request returns every match; the site's 10-minute timer (worker.js) asks every 3 hours,
 // pages only read the saved copy. Regular lines only. Private: Cloudflare KV, never the public repo. Nothing to do with CS2.
-// tnl:board = {at, next, err, props: [{player, opp, market, line, book, start, event}]}
-// tnl:d:<Central day of the match> = {<match id>: {start, p1, p2, event, rows: {"book|player|stat": [first line, latest line, first seen, last seen]}}}: kept to test a grader later
+// tnl:board = {at, next, err, props: [{id, p1, p2, player, opp, market, line, book, start, event}]}
+// tnl:d:<Central day of the match> = {<match id>: {start, p1, p2, event, rows: {"book|player|stat": [first line, latest line, first seen, last seen]}, in: what the projection used}}: kept to test a grader later
 const MIN = 6e4, EVERY = 180, BOOKS = ["prizepicks", "underdog"], MAX_AGE = 12 * 60;
 export const STATS = { player_aces: "aces", player_double_faults: "double_faults", player_games_won: "games_won", player_break_points_won: "break_points_won", total_games: "total_games", total_sets: "sets_played", total_tiebreaks: "tiebreakers_played" };
 export const PATH = "/sports/tennis/odds?" + new URLSearchParams({ bookmakers: BOOKS.join(","), markets: Object.keys(STATS).join(",") });
@@ -24,17 +24,17 @@ export function readBoard(d, now) {
 const dayOf = (s) => new Date(Date.parse(s) - 6 * 36e5).toISOString().slice(0, 10);
 export async function saveTennisLines(env, get, now = Date.now()) {
   const KV = env.WINS; if (!KV || !env.PROPLINE_API_KEY) return "off";
-  const was = (await KV.get("tnl:board", "json")) || { at: 0, next: 0, props: [] }; if (now < was.next - MIN) return "wait";
+  const was = (await KV.get("tnl:board", "json")) || { at: 0, next: 0, props: [] }; if (now < was.next - MIN && !was.props.some((p) => !p.id)) return "wait"; // a board without match ids is from before the projections: renew it now
   try {
     const d = await get(PATH); if (!Array.isArray(d)) throw new Error("bad answer");
-    const L = readBoard(d, now), days = {};
+    const L = readBoard(d, now), days = {}, st = (await KV.get("tnl:in", "json")) || {};
     for (const p of L) (days[dayOf(p.start)] ||= []).push(p);
     for (const day in days) { // one file a day, so a busy slate is still only a couple of writes
       const key = "tnl:d:" + day, f = (await KV.get(key, "json")) || {};
-      for (const p of days[day]) { const m = (f[p.id] ||= { p1: p.p1, p2: p.p2, event: p.event, rows: {} }), k = [p.book, p.player, p.market].join("|"), o = m.rows[k]; m.start = p.start; m.rows[k] = [o ? o[0] : p.line, p.line, o ? o[2] : now, now]; }
+      for (const p of days[day]) { const m = (f[p.id] ||= { p1: p.p1, p2: p.p2, event: p.event, rows: {} }), k = [p.book, p.player, p.market].join("|"), o = m.rows[k]; m.start = p.start; if (st[p.id] && !st[p.id].why) m.in = st[p.id]; m.rows[k] = [o ? o[0] : p.line, p.line, o ? o[2] : now, now]; }
       await KV.put(key, JSON.stringify(f));
     }
-    await KV.put("tnl:board", JSON.stringify({ at: now, next: now + EVERY * MIN, err: "", props: L.map(({ id, p1, p2, ...p }) => p) }));
+    await KV.put("tnl:board", JSON.stringify({ at: now, next: now + EVERY * MIN, err: "", props: L }));
     return L.length;
   } catch (e) { await KV.put("tnl:board", JSON.stringify({ ...was, next: now + 30 * MIN, err: String(e.message || e).slice(0, 80) })); return "error"; }
 }

@@ -3,6 +3,7 @@
 // Head-to-head costs about 5 archive credits, so it loads only when asked for and is kept for days. `get` is worker.js citoGet (edge-cached).
 import { isAdmin } from "./beta_auth.js";
 import { savedBoard } from "./tennis_props.js";
+import { withCalls } from "./tennis_proj.js";
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const ID = /^(?:atp|wta)_[a-z0-9]{1,24}$/i;
 const DAY = 864e5, num = (v) => (v === null || v === undefined || v === "" || isNaN(v) ? null : Number(v));
@@ -71,7 +72,7 @@ export async function handleTennis(request, env, keyHash, get, now = Date.now(),
   const u = new URL(request.url).searchParams, what = u.get("do");
   try {
     const all = await photos().catch(() => ({})), pic = (o, age) => { if (o && o.name) o.pic = photoOf(all, o.name, age, now); return o; };
-    if (what === "home") { const h = await home(get, await savedBoard(env.WINS, now)); h.atp.forEach((x) => pic(x)); h.wta.forEach((x) => pic(x)); h.props.forEach((x) => { x.pic = photoOf(all, x.player); });
+    if (what === "home") { const board = await savedBoard(env.WINS, now); if (board) board.props = withCalls(board.props, await env.WINS.get("tnl:in", "json").catch(() => null)); const h = await home(get, board); h.atp.forEach((x) => pic(x)); h.wta.forEach((x) => pic(x)); h.props.forEach((x) => { x.pic = photoOf(all, x.player); });
       const k = await picks().catch(() => null);
       if (k) { for (const p of [...(k.picks || []), ...(k.recent || [])]) { pic(p.p1); pic(p.p2); } k.picks = (k.picks || []).filter((p) => Date.parse(p.start) > now - 6 * 36e5).slice(0, 60); h.winners = k; }
       return json(h); }
