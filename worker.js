@@ -8,6 +8,7 @@ import { handleWins, isWinsPath } from "./wins_api.js";
 import { handleTennis } from "./tennis_api.js";
 import { saveTennisLines } from "./tennis_props.js";
 import { projectTennis } from "./tennis_proj.js";
+import { settleTennis } from "./tennis_results.js";
 import { handleHockey } from "./hockey_api.js";
 import { handleNba } from "./nba_api.js";
 import { gradeGames, settleGames } from "./sport_results.js";
@@ -321,6 +322,7 @@ async function propLineJobs(env, ctx) {
   const some = () => PL.left === null || Date.now() > PL.reset * 1000 || PL.left > 40;
   if (some()) await saveTennisLines(env, live).catch(log("tennis lines"));
   await projectTennis(env, (p, ttl) => citoGet(env, ctx, p, ttl)).catch(log("tennis projections")); // Cito, not PropLine
+  if (new Date().getUTCMinutes() % 30 < 10) await settleTennis(env, (p, ttl) => citoGet(env, ctx, p, ttl)).catch(log("tennis results"));
   await refreshBoards(env, get, Date.now(), some).catch(log("boards"));
   if (!some()) return void (await env.WINS.put("pl:out", String(PL.reset)));
   if (await until("pl:low")) return;

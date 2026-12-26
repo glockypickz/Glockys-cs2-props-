@@ -4,6 +4,7 @@
 import { isAdmin } from "./beta_auth.js";
 import { savedBoard } from "./tennis_props.js";
 import { withCalls } from "./tennis_proj.js";
+import { readTennisResults } from "./tennis_results.js";
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const ID = /^(?:atp|wta)_[a-z0-9]{1,24}$/i;
 const DAY = 864e5, num = (v) => (v === null || v === undefined || v === "" || isNaN(v) ? null : Number(v));
@@ -76,6 +77,7 @@ export async function handleTennis(request, env, keyHash, get, now = Date.now(),
       const k = await picks().catch(() => null);
       if (k) { for (const p of [...(k.picks || []), ...(k.recent || [])]) { pic(p.p1); pic(p.p2); } k.picks = (k.picks || []).filter((p) => Date.parse(p.start) > now - 6 * 36e5).slice(0, 60); h.winners = k; }
       return json(h); }
+    if (what === "results") return /^(\d{4}-\d\d-\d\d)?$/.test(u.get("day") || "") ? json(await readTennisResults(env.WINS, u.get("day"), now)) : json({ error: "unknown day" }, 400);
     if (what === "search") {
       const s = String(u.get("q") || "").trim().slice(0, 40);
       if (s.length < 2) return json({ players: [] });

@@ -94,3 +94,16 @@ test("projections: sane maths, blank stats are unknown, calls reach the page", a
   assert.equal(await J.projectTennis(env2, get, now), 2); assert.equal(asked.length, 3); assert.equal(await J.projectTennis(env2, get, now + 6e5), 0); assert.equal(asked.length, 3);
   const h = await (await handleTennis(req("do=home"), env2, HASH, async () => ({}), now)).json(), [x, y] = h.props; assert.equal(x.call.pick, "O"); assert.equal(x.pid, "atp_1"); assert.equal(x.ex, 1); assert.ok(x.call.p > .55 && x.call.m > 9.5); assert.equal(y.why, "no match"); assert.ok(!y.call);
 });
+
+test("results: checked against the real match, retirements left out, only calls from before the start", async () => {
+  const X = await import("../tennis_results.js"), { createRequire } = await import("node:module"), start = "2026-12-27T16:30:00Z", T0 = Date.parse(start), H = 36e5, kv = {}, KV = { get: async (k) => (kv[k] ? JSON.parse(kv[k]) : null), put: async (k, v) => { kv[k] = v; } }, env2 = { ...env, WINS: KV };
+  const pf = { n: 9, style: 0, ace: 1, df: 1, ret: 1 }, inp = (at, ids) => ({ at, start, names: ["Ann Bo", "Cy Dee"], ids, tour: "ATP", surface: "Hard", bo: 3, z: 2, a: pf, b: pf, ex: 0 }), rows = { "prizepicks|Ann Bo|games_won": [9.5, 9.5, 1, 2], "prizepicks|Cy Dee|aces": [4.5, 5.5, 1, 2], "underdog|Ann Bo|total_games": [21.5, 21.5, 1, 2] };
+  const mt = (o) => ({ p1: "Ann Bo", p2: "Cy Dee", start, rows, ...o }); kv["tnl:d:2026-12-27"] = JSON.stringify({ 1: mt({ in: inp(T0 - H, ["atp_1", "atp_2"]) }), 2: mt({ in: inp(T0 - H, ["atp_3", "atp_4"]) }), 3: mt({ in: inp(T0 + H, ["atp_5", "atp_6"]) }), 4: mt({ in: inp(T0 - H, ["atp_7", "atp_8"]) }) });
+  const g = (a, b) => ({ player1_games: a, player2_games: b }), res = (a, b, outcome) => ({ match_date: "2026-12-27", outcome, winner_id: a, player1: { id: b }, player2: { id: a }, sets: [g(3, 6), g(6, 7)], stats: { player1: { aces: 7 }, player2: { aces: 2 } } }); let asked = 0;
+  const get = async (p) => { asked++; return { items: /atp_1\//.test(p) ? [res("atp_1", "atp_2", "COMPLETED")] : /atp_3\//.test(p) ? [res("atp_3", "atp_4", "RETIREMENT")] : [] }; };
+  assert.equal(await X.settleTennis(env2, get, T0 + H), 0); assert.equal(asked, 0); assert.equal(await X.settleTennis(env2, get, T0 + 3 * H), 1); assert.equal(asked, 3); assert.equal(await X.settleTennis(env2, get, T0 + 3.5 * H), 0); assert.equal(asked, 3);
+  const f = JSON.parse(kv["tnl:d:2026-12-27"]); assert.deepEqual([f[1].done, f[2].done, f[3].done, f[4].done], [1, 2, -1, undefined]); assert.deepEqual(f[1].res.map((r) => r[10]), [13, 7, 22]); assert.equal(f[1].res[1][5], 5.5);
+  const go = async (s) => (await handleTennis(req("do=results" + s), env2, HASH, async () => { throw new Error("asked"); }, T0 + 4 * H)).json(), all = await go(""), day = await go("&day=2026-12-27");
+  assert.deepEqual(all.days["2026-12-27"].prizepicks.g.Strong, [1, 0]); assert.equal(all.waiting, 1); assert.equal(day.games.length, 3); assert.equal((await handleTennis(req("do=results", "bad"), env2, HASH, get)).status, 403);
+  const V = createRequire(import.meta.url)("../tennis.js"); Object.assign(V.state, { res: all, rday: day, rd: "2026-12-27" }); const h = V.resHtml(); assert.match(h, /By strength/); assert.match(h, /Ann Bo vs Cy Dee/); assert.match(h, /Won, 13/); assert.match(h, /Not counted/); assert.doesNotMatch(h, /NaN|undefined|letter|box score/);
+});
