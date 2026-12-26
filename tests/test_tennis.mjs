@@ -63,3 +63,19 @@ test("winner picks: only through the admin route, started matches drop off, miss
   assert.deepEqual((await go(async () => ({ picks: [P(-9), P(3)], recent: [], record: {} }))).winners.picks.map((p) => p.id), ["x3"]);
   assert.equal((await go(async () => { throw new Error("no"); })).winners, undefined);
 });
+
+test("PropLine board: regular lines only, saved privately, pages ask nobody", async () => {
+  const T = await import("../tennis_props.js"), now = Date.parse("2026-12-26T18:00:00Z"), kv = {}, KV = { get: async (k) => (kv[k] ? JSON.parse(kv[k]) : null), put: async (k, v) => { kv[k] = v; } };
+  const o = (n, who, pt, t) => ({ name: n, description: who, point: pt, dfs_odds_type: t }), mk = (pt, start = "2026-12-27T16:30:00Z", live = false) => [{ id: "11", home_team: "Ann B", away_team: "Cy D", commence_time: start, live, tournament: "Cup", bookmakers: [
+    { key: "prizepicks", markets: [{ key: "player_games_won", outcomes: [o("Over", "Ann B", pt, "standard"), o("Under", "Ann B", pt, "standard")] }, { key: "player_games_won", outcomes: [o("Over", "Cy D", 9.5, "demon")] }, { key: "h2h", outcomes: [o("Over", "Cy D", 1, null)] }] },
+    { key: "underdog", markets: [{ key: "total_sets", outcomes: [o("Over", "Cy D", 2.5, null)] }] }, { key: "sleeper", markets: [{ key: "total_sets", outcomes: [o("Over", "Cy D", 2.5, null)] }] }] }];
+  let n = 0, pt = 12.5, bad = false; const env2 = { ...env, WINS: KV, PROPLINE_API_KEY: "x" }, get = async (p) => { n++; assert.equal(p, T.PATH); if (bad) throw new Error("down"); return mk(pt); };
+  assert.equal(await T.saveTennisLines(env2, get, now), 2); assert.equal(await T.saveTennisLines(env2, get, now + 600e3), "wait"); assert.equal(n, 1);
+  pt = 13.5; assert.equal(await T.saveTennisLines(env2, get, now + 180 * 6e4), 2); assert.equal(n, 2);
+  const day = JSON.parse(kv["tnl:d:2026-12-27"])["11"]; assert.deepEqual(day.rows["prizepicks|Ann B|games_won"], [12.5, 13.5, now, now + 180 * 6e4]); assert.ok(!JSON.stringify(kv).includes("9.5"));
+  bad = true; assert.equal(await T.saveTennisLines(env2, get, now + 360 * 6e4), "error"); assert.equal(JSON.parse(kv["tnl:board"]).props.length, 2); assert.equal(await T.saveTennisLines(env2, get, now + 370 * 6e4), "wait");
+  const asked = [], home = async (at) => (await handleTennis(req("do=home"), env2, HASH, async (p) => { asked.push(p); return {}; }, at)).json(), h = await home(now + 370 * 6e4);
+  assert.equal(h.props.length, 2); assert.equal(h.propsOk, true); assert.equal(h.props[0].opp, "Cy D"); assert.ok(h.propsAt && !asked.some((p) => /props/.test(p)));
+  await home(now + 2000 * 6e4); assert.ok(asked.some((p) => /props/.test(p))); // an old copy is not trusted: back to Cito
+  assert.equal(T.readBoard(mk(1.5, "2026-12-26T17:00:00Z"), now).length + T.readBoard(mk(1.5, undefined, true), now).length, 0);
+});

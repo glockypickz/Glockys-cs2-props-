@@ -6,6 +6,7 @@ import { handleSupport, handleSupportAdmin, isSupportAdminPath } from "./support
 import { handleAsk, isAskPath } from "./ask_ai.js";
 import { handleWins, isWinsPath } from "./wins_api.js";
 import { handleTennis } from "./tennis_api.js";
+import { saveTennisLines } from "./tennis_props.js";
 import { handleHockey } from "./hockey_api.js";
 import { handleNba } from "./nba_api.js";
 import { gradeGames, settleGames } from "./sport_results.js";
@@ -317,6 +318,7 @@ async function propLineJobs(env, ctx) {
   await saveNbaLines(env, get).catch(log("nba lines"));
   if (!env.WINS || (await until("pl:out"))) return; // the last requests of the day belong to the line saver
   const some = () => PL.left === null || Date.now() > PL.reset * 1000 || PL.left > 40;
+  if (some()) await saveTennisLines(env, live).catch(log("tennis lines"));
   await refreshBoards(env, get, Date.now(), some).catch(log("boards"));
   if (!some()) return void (await env.WINS.put("pl:out", String(PL.reset)));
   if (await until("pl:low")) return;

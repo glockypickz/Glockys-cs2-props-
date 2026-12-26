@@ -2,6 +2,7 @@
 // Credits: player pages ask for the last 88 days only (1 credit; older rows are billed from the 2,500 a month archive allowance).
 // Head-to-head costs about 5 archive credits, so it loads only when asked for and is kept for days. `get` is worker.js citoGet (edge-cached).
 import { isAdmin } from "./beta_auth.js";
+import { savedBoard } from "./tennis_props.js";
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const ID = /^(?:atp|wta)_[a-z0-9]{1,24}$/i;
 const DAY = 864e5, num = (v) => (v === null || v === undefined || v === "" || isNaN(v) ? null : Number(v));
@@ -39,13 +40,14 @@ export function propRow(p) {
   return { player, pid: ID.test(p.player_id || "") ? p.player_id : "", market: String(p.market || p.stat_type || ""), line, book: String(p.provider || p.bookmaker || ""),
     opp: p.opponent_name || (typeof p.opponent === "string" ? p.opponent : (p.opponent && p.opponent.name) || ""), start: p.scheduled_at || p.start_time || p.starts_at || "" };
 }
-async function home(get) {
+// Props come from the saved PropLine board; Cito is only asked when there is no recent copy.
+async function home(get, board) {
   const safe = (p, ttl) => get(p, ttl).catch(() => null);
-  const [ud, pp, atp, wta] = await Promise.all([safe("/tennis/odds/props" + q({ provider: "underdog", limit: 200 }), 600), safe("/tennis/odds/props" + q({ provider: "prizepicks", limit: 200 }), 600),
+  const [ud, pp, atp, wta] = await Promise.all([board ? null : safe("/tennis/odds/props" + q({ provider: "underdog", limit: 200 }), 600), board ? null : safe("/tennis/odds/props" + q({ provider: "prizepicks", limit: 200 }), 600),
     safe("/tennis/rankings/top" + q({ tour: "ATP", limit: 20 }), 43200), safe("/tennis/rankings/top" + q({ tour: "WTA", limit: 20 }), 43200)]);
   const raw = [ud, pp].flatMap((b) => (b && b.data && b.data.props) || []), props = raw.map(propRow).filter(Boolean);
   const rk = (b) => ((b && b.items) || []).map((x) => ({ rank: x.rank, id: x.player_id, name: x.player_name, ioc: x.ioc }));
-  return { props, unread: raw.length - props.length, propsOk: !!(ud && pp), atp: rk(atp), wta: rk(wta), rankDate: (atp && atp.ranking_date) || "" };
+  return { props: board ? board.props : props, propsAt: board ? board.at : 0, unread: raw.length - props.length, propsOk: !!(board || (ud && pp)), atp: rk(atp), wta: rk(wta), rankDate: (atp && atp.ranking_date) || "" };
 }
 async function player(get, id, now) {
   const P = "/tennis/players/" + id, from = new Date(now - 88 * DAY).toISOString().slice(0, 10);
@@ -69,7 +71,7 @@ export async function handleTennis(request, env, keyHash, get, now = Date.now(),
   const u = new URL(request.url).searchParams, what = u.get("do");
   try {
     const all = await photos().catch(() => ({})), pic = (o, age) => { if (o && o.name) o.pic = photoOf(all, o.name, age, now); return o; };
-    if (what === "home") { const h = await home(get); h.atp.forEach((x) => pic(x)); h.wta.forEach((x) => pic(x)); h.props.forEach((x) => { x.pic = photoOf(all, x.player); });
+    if (what === "home") { const h = await home(get, await savedBoard(env.WINS, now)); h.atp.forEach((x) => pic(x)); h.wta.forEach((x) => pic(x)); h.props.forEach((x) => { x.pic = photoOf(all, x.player); });
       const k = await picks().catch(() => null);
       if (k) { for (const p of [...(k.picks || []), ...(k.recent || [])]) { pic(p.p1); pic(p.p2); } k.picks = (k.picks || []).filter((p) => Date.parse(p.start) > now - 6 * 36e5).slice(0, 60); h.winners = k; }
       return json(h); }
