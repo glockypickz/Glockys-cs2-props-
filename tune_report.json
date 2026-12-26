@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-26T00:20:58-06:00",
+ "updated": "2026-12-26T10:31:53-06:00",
  "model": "v1f",
  "rule": {
   "window_days": 21,
@@ -14,13 +14,13 @@
  },
  "decision": {
   "window_days": 21,
-  "picks": 5005,
+  "picks": 5036,
   "from": 0.97,
   "to": 0.97,
   "best": 1.0,
   "changed": false,
-  "best_hit": 51.4,
-  "cur_hit": 50.7,
+  "best_hit": 51.3,
+  "cur_hit": 50.5,
   "table": [
    [
     0.9,
@@ -40,34 +40,34 @@
    ],
    [
     0.94,
-    49.6
+    49.5
    ],
    [
     0.95,
-    49.9
+    49.8
    ],
    [
     0.96,
-    50.3
+    50.2
    ],
    [
     0.97,
-    50.7
+    50.5
    ],
    [
     0.98,
-    50.9
+    50.8
    ],
    [
     0.99,
-    51.2
+    51.1
    ],
    [
     1.0,
-    51.4
+    51.3
    ]
   ],
-  "why": "Held at 3% by the owner (Dec 18, 2026). The rule would have moved to 1%: best cut 0% would hit 51.4% vs 50.7% now (last 21 days, 5005 picks): moving 3% -> 1%"
+  "why": "Held at 3% by the owner (Dec 18, 2026). The rule would have moved to 1%: best cut 0% would hit 51.3% vs 50.5% now (last 21 days, 5036 picks): moving 3% -> 1%"
  },
  "team_strength": {
   "hold_days": 4,
@@ -83,330 +83,377 @@
   "stats": {
    "kills": {
     "train": 2647,
-    "held_out": 77,
+    "held_out": 97,
     "from": 0.0,
     "to": 0.0,
     "best": 0.15,
-    "held_hit_best": 50.6,
-    "held_hit_now": 53.2,
-    "held_hit_off": 53.2,
-    "why": "no clear gain on the last 4 days (fitted 0.15: 50.6%, now 0.00: 53.2%, 77 picks): no change"
+    "held_hit_best": 48.5,
+    "held_hit_now": 51.5,
+    "held_hit_off": 51.5,
+    "why": "no clear gain on the last 4 days (fitted 0.15: 48.5%, now 0.00: 51.5%, 97 picks): no change"
    },
    "hs": {
     "train": 2199,
-    "held_out": 51,
+    "held_out": 62,
     "from": 0.0,
     "to": 0.0,
     "best": 0.15,
-    "held_hit_best": 56.9,
-    "held_hit_now": 49.0,
-    "held_hit_off": 49.0,
-    "why": "no clear gain on the last 4 days (fitted 0.15: 56.9%, now 0.00: 49.0%, 51 picks): no change"
+    "held_hit_best": 54.8,
+    "held_hit_now": 46.8,
+    "held_hit_off": 46.8,
+    "why": "no clear gain on the last 4 days (fitted 0.15: 54.8%, now 0.00: 46.8%, 62 picks): no change"
    }
   },
-  "why": "Kills: no clear gain on the last 4 days (fitted 0.15: 50.6%, now 0.00: 53.2%, 77 picks): no change; Headshots: no clear gain on the last 4 days (fitted 0.15: 56.9%, now 0.00: 49.0%, 51 picks): no change"
+  "why": "Kills: no clear gain on the last 4 days (fitted 0.15: 48.5%, now 0.00: 51.5%, 97 picks): no change; Headshots: no clear gain on the last 4 days (fitted 0.15: 54.8%, now 0.00: 46.8%, 62 picks): no change"
  },
  "yesterday": {
-  "since": "2026-12-25T11:18-06:00",
-  "day": "2026-12-25",
+  "since": "2026-12-26T00:20-06:00",
+  "day": "2026-12-26",
   "days": [
-   "2026-12-25"
+   "2026-12-25",
+   "2026-12-26"
   ],
   "record": {
-   "w": 35,
-   "l": 16,
-   "pct": 68.6
+   "w": 16,
+   "l": 15,
+   "pct": 51.6
   },
   "side": [
    {
-    "w": 35,
-    "l": 4,
-    "pct": 89.7,
+    "w": 12,
+    "l": 8,
+    "pct": 60.0,
     "k": "OVER",
-    "n": 39,
-    "vs_proj": 10.0
+    "n": 20,
+    "vs_proj": -1.1
    },
    {
-    "w": 0,
-    "l": 12,
-    "pct": 0.0,
+    "w": 4,
+    "l": 7,
+    "pct": 36.4,
     "k": "UNDER",
-    "n": 12,
-    "vs_proj": 16.6
+    "n": 11,
+    "vs_proj": 4.3
    }
   ],
   "stat": [
    {
-    "w": 21,
-    "l": 13,
-    "pct": 61.8,
+    "w": 12,
+    "l": 8,
+    "pct": 60.0,
     "k": "Kills \u00b7 Maps 1-2",
-    "n": 34,
-    "vs_proj": 13.3
+    "n": 20,
+    "vs_proj": 0.3
    },
    {
-    "w": 14,
-    "l": 3,
-    "pct": 82.4,
+    "w": 4,
+    "l": 7,
+    "pct": 36.4,
     "k": "Headshots \u00b7 Maps 1-2",
-    "n": 17,
-    "vs_proj": 7.9
+    "n": 11,
+    "vs_proj": 1.8
    }
   ],
   "grade": [
    {
-    "w": 10,
+    "w": 3,
     "l": 6,
-    "pct": 62.5,
+    "pct": 33.3,
     "k": "F",
-    "n": 16,
-    "vs_proj": 12.7
+    "n": 9,
+    "vs_proj": 1.7
    },
    {
-    "w": 12,
-    "l": 3,
-    "pct": 80.0,
+    "w": 6,
+    "l": 2,
+    "pct": 75.0,
     "k": "C+",
-    "n": 15,
-    "vs_proj": 7.4
+    "n": 8,
+    "vs_proj": -1.2
+   },
+   {
+    "w": 5,
+    "l": 2,
+    "pct": 71.4,
+    "k": "C",
+    "n": 7,
+    "vs_proj": -0.4
+   },
+   {
+    "w": 1,
+    "l": 3,
+    "pct": 25.0,
+    "k": "D",
+    "n": 4,
+    "vs_proj": -1.2
+   },
+   {
+    "w": 1,
+    "l": 2,
+    "pct": 33.3,
+    "k": "B",
+    "n": 3,
+    "vs_proj": 8.8
+   }
+  ],
+  "ev": [
+   {
+    "w": 16,
+    "l": 15,
+    "pct": 51.6,
+    "k": "LAN",
+    "n": 31,
+    "vs_proj": 0.8
+   }
+  ],
+  "length": [
+   {
+    "w": 15,
+    "l": 9,
+    "pct": 62.5,
+    "k": "Normal (40-49 rounds)",
+    "n": 24,
+    "vs_proj": -0.2
+   },
+   {
+    "w": 1,
+    "l": 6,
+    "pct": 14.3,
+    "k": "Long (50+ rounds, overtime likely)",
+    "n": 7,
+    "vs_proj": 4.4
+   }
+  ],
+  "blowout": [
+   {
+    "w": 16,
+    "l": 15,
+    "pct": 51.6,
+    "k": "No blowout map",
+    "n": 31,
+    "vs_proj": 0.8
+   }
+  ],
+  "match": [
+   {
+    "w": 9,
+    "l": 5,
+    "pct": 64.3,
+    "k": "Y27 vs ex-UPGRADE",
+    "n": 14,
+    "vs_proj": -1.4
    },
    {
     "w": 6,
     "l": 4,
     "pct": 60.0,
-    "k": "C",
+    "k": "Lynn Vision Gaming vs Morningstar",
     "n": 10,
-    "vs_proj": 13.7
+    "vs_proj": 1.5
    },
    {
-    "w": 4,
-    "l": 2,
-    "pct": 66.7,
-    "k": "D",
-    "n": 6,
-    "vs_proj": 17.3
-   },
-   {
-    "w": 3,
-    "l": 1,
-    "pct": 75.0,
-    "k": "B",
-    "n": 4,
-    "vs_proj": 8.1
-   }
-  ],
-  "ev": [
-   {
-    "w": 35,
-    "l": 16,
-    "pct": 68.6,
-    "k": "LAN",
-    "n": 51,
-    "vs_proj": 11.5
-   }
-  ],
-  "length": [
-   {
-    "w": 29,
-    "l": 8,
-    "pct": 78.4,
-    "k": "Long (50+ rounds, overtime likely)",
-    "n": 37,
-    "vs_proj": 13.9
-   }
-  ],
-  "blowout": [
-   {
-    "w": 29,
-    "l": 8,
-    "pct": 78.4,
-    "k": "Had a blowout map (13-5 or wider)",
-    "n": 37,
-    "vs_proj": 13.9
-   }
-  ],
-  "match": [
-   {
-    "w": 29,
-    "l": 8,
-    "pct": 78.4,
-    "k": "WW vs ex-UPGRADE",
-    "n": 37,
-    "vs_proj": 13.9
-   },
-   {
-    "w": 6,
-    "l": 8,
-    "pct": 42.9,
+    "w": 1,
+    "l": 6,
+    "pct": 14.3,
     "k": "Nemesis vs Y27",
-    "n": 14,
-    "vs_proj": 5.2
+    "n": 7,
+    "vs_proj": 4.4
    }
   ],
   "team": [
    {
     "w": 1,
-    "l": 8,
-    "pct": 11.1,
+    "l": 6,
+    "pct": 14.3,
     "k": "Nemesis",
-    "n": 9,
-    "vs_proj": 4.2
-   },
-   {
-    "w": 14,
-    "l": 4,
-    "pct": 77.8,
-    "k": "WW",
-    "n": 18,
-    "vs_proj": 12.3
-   },
-   {
-    "w": 15,
-    "l": 4,
-    "pct": 78.9,
-    "k": "ex-UPGRADE",
-    "n": 19,
-    "vs_proj": 15.5
+    "n": 7,
+    "vs_proj": 4.4
    },
    {
     "w": 5,
-    "l": 0,
-    "pct": 100.0,
+    "l": 4,
+    "pct": 55.6,
+    "k": "ex-UPGRADE",
+    "n": 9,
+    "vs_proj": -3.8
+   },
+   {
+    "w": 3,
+    "l": 2,
+    "pct": 60.0,
+    "k": "Morningstar",
+    "n": 5,
+    "vs_proj": -0.4
+   },
+   {
+    "w": 3,
+    "l": 2,
+    "pct": 60.0,
+    "k": "Lynn Vision Gaming",
+    "n": 5,
+    "vs_proj": 3.4
+   },
+   {
+    "w": 4,
+    "l": 1,
+    "pct": 80.0,
     "k": "Y27",
     "n": 5,
-    "vs_proj": 6.8
+    "vs_proj": 2.8
    }
   ],
   "misses": [
    {
-    "player": "pleynnn",
+    "player": "SynyX",
     "team": "ex-UPGRADE",
-    "opp": "WW",
-    "stat": "Kills",
-    "pick": "UNDER",
-    "grade": "F",
-    "line": 33.0,
-    "proj": 31.9,
-    "act": 57.0,
-    "rounds": 74
-   },
-   {
-    "player": "pleynnn",
-    "team": "ex-UPGRADE",
-    "opp": "WW",
-    "stat": "Kills",
-    "pick": "UNDER",
-    "grade": "C",
-    "line": 33.5,
-    "proj": 31.9,
-    "act": 57.0,
-    "rounds": 74
-   },
-   {
-    "player": "tried",
-    "team": "WW",
-    "opp": "ex-UPGRADE",
-    "stat": "Kills",
-    "pick": "UNDER",
-    "grade": "F",
-    "line": 31.5,
-    "proj": 31.4,
-    "act": 55.0,
-    "rounds": 74
-   },
-   {
-    "player": "tried",
-    "team": "WW",
-    "opp": "ex-UPGRADE",
-    "stat": "Kills",
-    "pick": "UNDER",
-    "grade": "C",
-    "line": 32.5,
-    "proj": 31.4,
-    "act": 55.0,
-    "rounds": 74
-   },
-   {
-    "player": "mag1k3Y",
-    "team": "Nemesis",
     "opp": "Y27",
     "stat": "Kills",
-    "pick": "UNDER",
-    "grade": "F",
-    "line": 30.5,
-    "proj": 30.2,
-    "act": 47.0,
-    "rounds": null
-   },
-   {
-    "player": "mag1k3Y",
-    "team": "Nemesis",
-    "opp": "Y27",
-    "stat": "Kills",
-    "pick": "UNDER",
-    "grade": "F",
-    "line": 30.5,
-    "proj": 30.2,
-    "act": 47.0,
-    "rounds": null
-   },
-   {
-    "player": "tw1sterzaza",
-    "team": "ex-UPGRADE",
-    "opp": "WW",
-    "stat": "Kills",
-    "pick": "UNDER",
+    "pick": "OVER",
     "grade": "C",
-    "line": 31.5,
-    "proj": 30.2,
-    "act": 46.0,
-    "rounds": 74
-   },
-   {
-    "player": "kelieN",
-    "team": "WW",
-    "opp": "ex-UPGRADE",
-    "stat": "Headshots",
-    "pick": "UNDER",
-    "grade": "D",
-    "line": 15.5,
-    "proj": 15.0,
-    "act": 30.0,
-    "rounds": 74
-   },
-   {
-    "player": "synyx",
-    "team": "ex-UPGRADE",
-    "opp": "WW",
-    "stat": "Headshots",
-    "pick": "UNDER",
-    "grade": "B",
-    "line": 16.0,
-    "proj": 13.7,
-    "act": 28.0,
-    "rounds": 74
+    "line": 30.5,
+    "proj": 31.5,
+    "act": 18.0,
+    "rounds": 45
    },
    {
     "player": "Sdaim",
     "team": "Nemesis",
     "opp": "Y27",
+    "stat": "Headshots",
+    "pick": "UNDER",
+    "grade": "B",
+    "line": 17.5,
+    "proj": 15.6,
+    "act": 28.0,
+    "rounds": 51
+   },
+   {
+    "player": "relaxxie",
+    "team": "Y27",
+    "opp": "ex-UPGRADE",
     "stat": "Kills",
     "pick": "UNDER",
-    "grade": "C",
-    "line": 30.5,
-    "proj": 28.9,
-    "act": 39.0,
-    "rounds": null
+    "grade": "F",
+    "line": 26.5,
+    "proj": 26.1,
+    "act": 37.0,
+    "rounds": 45
+   },
+   {
+    "player": "Sdaim",
+    "team": "Nemesis",
+    "opp": "Y27",
+    "stat": "Headshots",
+    "pick": "UNDER",
+    "grade": "B",
+    "line": 18.0,
+    "proj": 15.6,
+    "act": 28.0,
+    "rounds": 51
+   },
+   {
+    "player": "Westmelon",
+    "team": "Lynn Vision Gaming",
+    "opp": "Morningstar",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "D",
+    "line": 31.5,
+    "proj": 30.7,
+    "act": 38.0,
+    "rounds": 44
+   },
+   {
+    "player": "kenz1",
+    "team": "Morningstar",
+    "opp": "Lynn Vision Gaming",
+    "stat": "Kills",
+    "pick": "OVER",
+    "grade": "C+",
+    "line": 26.5,
+    "proj": 31.6,
+    "act": 20.0,
+    "rounds": 44
+   },
+   {
+    "player": "tw1sterzaza",
+    "team": "ex-UPGRADE",
+    "opp": "Y27",
+    "stat": "Headshots",
+    "pick": "OVER",
+    "grade": "D",
+    "line": 15.5,
+    "proj": 15.9,
+    "act": 9.0,
+    "rounds": 45
+   },
+   {
+    "player": "r3salt",
+    "team": "Nemesis",
+    "opp": "Y27",
+    "stat": "Headshots",
+    "pick": "UNDER",
+    "grade": "F",
+    "line": 15.5,
+    "proj": 15.3,
+    "act": 21.0,
+    "rounds": 51
+   },
+   {
+    "player": "r3salt",
+    "team": "Nemesis",
+    "opp": "Y27",
+    "stat": "Headshots",
+    "pick": "UNDER",
+    "grade": "F",
+    "line": 15.5,
+    "proj": 15.3,
+    "act": 21.0,
+    "rounds": 51
+   },
+   {
+    "player": "z4kr",
+    "team": "Lynn Vision Gaming",
+    "opp": "Morningstar",
+    "stat": "Kills",
+    "pick": "OVER",
+    "grade": "D",
+    "line": 31.5,
+    "proj": 32.1,
+    "act": 26.0,
+    "rounds": 44
    }
   ],
   "notes": [
-   "76% of picks were Overs and they went 35-4.",
-   "Long/overtime series: 37 picks went 29-8, results +13.9 vs projection.",
-   "Series with a blowout map: 37 picks went 29-8.",
-   "Results came in +11.5 vs the grader's projection on average."
+   "Long/overtime series: 7 picks went 1-6, results +4.4 vs projection.",
+   "Results came in +0.8 vs the grader's projection on average."
   ]
  },
  "history": [
+  {
+   "date": "2026-12-26",
+   "at": "2026-12-26T10:31-06:00",
+   "from": 0.97,
+   "to": 0.97,
+   "changed": false,
+   "picks": 5036,
+   "why": "Held at 3% by the owner (Dec 18, 2026). The rule would have moved to 1%: best cut 0% would hit 51.3% vs 50.5% now (last 21 days, 5036 picks): moving 3% -> 1%",
+   "yesterday": {
+    "w": 16,
+    "l": 15,
+    "pct": 51.6
+   },
+   "manual": false,
+   "ts_from": {
+    "kills": 0.0,
+    "hs": 0.0
+   },
+   "ts_to": {
+    "kills": 0.0,
+    "hs": 0.0
+   },
+   "ts_why": "Kills: no clear gain on the last 4 days (fitted 0.15: 48.5%, now 0.00: 51.5%, 97 picks): no change; Headshots: no clear gain on the last 4 days (fitted 0.15: 54.8%, now 0.00: 46.8%, 62 picks): no change"
+  },
   {
    "date": "2026-12-26",
    "at": "2026-12-26T00:20-06:00",
