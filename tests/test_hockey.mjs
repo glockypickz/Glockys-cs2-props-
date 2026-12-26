@@ -140,3 +140,16 @@ test("line saver: a schedule that will not load is retried about every 30 minute
   for (let m = -900; m < -780; m += 10) await saveHockeyLines(e, get, at(m)); assert.ok(n >= 3 && n <= 5, String(n)); assert.equal((await savedSummary(WINS)).err, "schedule: error 504");
   down = false; for (let m = -780; m < -740; m += 10) await saveHockeyLines(e, get, at(m)); assert.equal((await savedSummary(WINS)).err, "");
 });
+
+test("best plays: B or better from today's saved grades, one per player and stat, admin only, no requests", async () => {
+  const { readBest } = await import("../sport_results.js"), now = Date.parse("2026-12-26T23:50:00Z"), m = new Map(), KV = { get: async (k) => (m.has(k) ? structuredClone(m.get(k)) : null), list: async ({ prefix }) => ({ keys: [...m.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })) }) };
+  const row = (b, i, st, line, p, g, act) => [b, "nhl:" + i, "Player " + i, "Boston Bruins", st, line, "O", p, g, 3.1].concat(act === undefined ? [] : [act]);
+  m.set("hkl:state", { games: [{ id: "1", start: "2026-12-26T23:00:00Z" }, { id: "2", start: "2026-12-27T00:00:00Z" }, { id: "3", start: "2026-12-27T03:00:00Z" }, { id: "4", start: "2026-12-27T20:00:00Z" }], saved: {} });
+  m.set("hkr:g:2026-12-26:1", { id: "1", start: "2026-12-26T23:00:00Z", away: "New York Islanders", home: "Boston Bruins", rows: [row("prizepicks", 1, "sog", 2.5, 0.7, "A+", 4), row("prizepicks", 2, "sog", 2.5, 0.9, "C+")] });
+  m.set("hkr:g:2026-12-26:2", { id: "2", start: "2026-12-27T00:00:00Z", away: "New York Islanders", home: "Boston Bruins", rows: [row("prizepicks", 3, "sog", 1.5, 0.61, "B"), row("prizepicks", 3, "sog", 2.5, 0.6, "A"), row("prizepicks", 3, "pts", 0.5, 0.62, "B+"), row("underdog", 3, "sog", 2.5, 0.66, "A")] });
+  m.set("hkr:g:2026-12-25:9", { id: "9", start: "2026-12-26T01:00:00Z", away: "a", home: "b", rows: [row("prizepicks", 9, "sog", 2.5, 0.9, "A+")] });
+  const b = await readBest(KV, "nhl", now); assert.equal(b.total, 3); assert.equal(b.games.length, 2); assert.deepEqual(b.picks.map((r) => [r[1], r[2], r[5], r[6], r[9]]), [["prizepicks", "nhl:1", "sog", 2.5, "A+"], ["underdog", "nhl:3", "sog", 2.5, "A"], ["prizepicks", "nhl:3", "sog", 2.5, "A"], ["prizepicks", "nhl:3", "pts", 0.5, "B+"]]);
+  const h = H.bestHtml(b, "prizepicks", now), open = h.slice(0, h.indexOf("Already started")); assert.match(h, /2 of 3 games graded/); assert.ok(!/NaN|undefined/.test(h)); assert.ok(open.includes("Player 3") && !open.includes("Player 1")); assert.match(h, /Won, 4/);
+  assert.match(H.bestHtml({ total: 11, games: [], picks: [] }, "underdog", now), /0 of 11 games graded.*Nothing locked yet/); assert.match(H.bestHtml({ total: 0, games: [], picks: [] }, "underdog", now), /No NHL games today/);
+  const none = async () => { throw new Error("asked"); }, r = await handleHockey(req("do=best"), { ...env, WINS: KV }, HASH, none, now); assert.equal(r.status, 200); assert.equal((await r.json()).picks.length, 4); assert.equal((await handleHockey(req("do=best", "wrong"), { ...env, WINS: KV }, HASH, none, now)).status, 403);
+});

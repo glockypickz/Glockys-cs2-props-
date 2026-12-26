@@ -60,6 +60,23 @@ export async function settleGames(sport, env, now = Date.now()) {
   if (n) { for (const id in st.games) if (st.games[id].d && now - Date.parse(st.games[id].s) > 30 * 1440 * MIN) delete st.games[id]; await KV.put(c.K + "state", JSON.stringify(st)); }
   return n;
 }
+// Best plays today: the strongest locked grades (B or better) from every game, one per player, stat and book. Reads saved grades only, no requests.
+const TOP = ["A+", "A", "B+", "B"];
+export async function readBest(KV, sport, now = Date.now()) {
+  const day = dayOf(new Date(now).toISOString()), out = { day, total: 0, games: [], picks: [] }; if (!KV) return out;
+  const c = CF[sport], lines = await KV.get(c.L + "state", "json"), { games } = await readResults(KV, sport, day), all = new Set(games.map((g) => String(g.id)));
+  for (const g of (lines && lines.games) || []) if (dayOf(g.start) === day) all.add(String(g.id));
+  const st = await load(KV, c.K); for (const id in st.games) if (st.games[id].day === day) all.add(id);
+  out.total = all.size;
+  games.forEach((g, i) => {
+    out.games.push({ id: g.id, start: g.start, away: g.away, home: g.home });
+    const best = {};
+    for (const r of g.rows) { const k = r[0] + "|" + r[1] + "|" + r[4], b = best[k], t = TOP.indexOf(r[8]); if (t >= 0 && (!b || t < TOP.indexOf(b[8]) || (r[8] === b[8] && r[7] > b[7]))) best[k] = r; }
+    for (const k in best) out.picks.push([i, ...best[k]]);
+  });
+  out.picks.sort((a, b) => TOP.indexOf(a[9]) - TOP.indexOf(b[9]) || b[8] - a[8]);
+  return out;
+}
 export async function readResults(KV, sport, day) {
   if (!KV) return { days: {}, games: [] };
   const K = CF[sport].K;
