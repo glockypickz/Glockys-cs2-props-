@@ -32,7 +32,7 @@ function blowPropLine(g,extra){if(typeof GPWarn==='undefined'||!g)return '';retu
 function gradePill(g){return gradeTag(g)+baitBadge(g)+blowBadge(g)+warnIcon(g)}
 function pickChance(g){if(!g||g.pPick==null||isNaN(g.pPick))return '';return '<div class="pick-pct'+(g.pick==='UNDER'?' u':'')+'" title="Model chance that this pick hits. This is the same number the letter uses.">'+esc(g.pick)+' '+pc1(g.pPick)+'</div>'}
 function glabel(m){return GLABEL[m.grade]+' · '+m.pick+' '+pc1(m.pPick)+(m.reasons&&m.reasons.length?' · ⚑ '+m.reasons.join('; '):'')}
-function oldG(lk){return !lk?'':(lk.model==='v2'||lk.model==='v1be'||lk.model==='v1e')?lk.grade:lk.grade+' (old)'} // pre-v2 letters meant something else; v2, v1be, and current v1e locks keep their stored letter
+function oldG(lk){return !lk?'':(lk.model==='v2'||lk.model==='v1be'||/^v1[ef]/.test(lk.model))?lk.grade:lk.grade+' (old)'} // pre-v2 letters meant something else; v2, v1be, v1e and current v1f locks keep their stored letter
 function gradesIn(rows){var all=['A+','B','C','D','F','A+ (old)','B (old)','C (old)','D (old)','F (old)'];rows.forEach(function(x){if(all.indexOf(x.grade)<0)all.push(x.grade)});return all.filter(function(G){return rows.some(function(x){return x.grade===G})})}
 var MCTX=null,MCTXN=-1;
 function mctx(){if(!MCTX||MCTXN!==DB.length){MCTX=GPModel.build(DB,null,STRENGTH,RANK);MCTXN=DB.length}return MCTX} // STRENGTH = team_strength.json (Cito-derived), null if absent; RANK = players.json ordinal ranks for the v1 same-tier term
@@ -560,30 +560,25 @@ function avgRounds(team,before){var a=teamSeries(team).filter(function(x){return
 function roundsProj(past,st,opp,team,date){var cs=combos(past).filter(function(c){return c.rounds&&c[st]!=null}).slice(0,10);if(cs.length<4)return null;var k=0,r=0;cs.forEach(function(c){k+=c[st];r+=c.rounds});var e1=avgRounds(team,date),e2=opp?avgRounds(opp,date):null;if(e1==null&&e2==null)return null;var E=e1==null?e2:e2==null?e1:(e1+e2)/2;return Math.round(k/r*E*10)/10}
 // one pick per player/stat/day: a locked entry wins over an unlocked one (e.g. a second entry made when a book moved the start time); otherwise file order
 function lockFirst(h){return h.map(function(e,i){return[e,i]}).sort(function(a,b){var la=a[0].lock&&a[0].lock.grade?0:1,lb=b[0].lock&&b[0].lock.grade?0:1;return la-lb||a[1]-b[1]}).map(function(x){return x[0]})}
-function recordData(){TS_CACHE={};var rows=[],pending=0,nodata=0,seen={},pushes=0,voids=0,bo1Pushes=0;
+// Track record: every graded pick once, from the result the lines job saved with it (lines_history.json). The same prop on both apps counts once
+// (the first one saved); a second match the same day counts on its own. Props that never got a grade are left out.
+var REC_C=null; // kept until the saved picks or player stats reload (or a minute passes)
+function recordData(){var m=Math.floor(NOW()/6e4);if(REC_C&&REC_C.h===HIST&&REC_C.db===DB&&REC_C.m===m)return REC_C.r;TS_CACHE={};var rows=[],pending=0,open=0,ungraded=0,seen={},pushes=0,voids=0,bo1Pushes=0;
  lockFirst(HIST||[]).forEach(function(e){var st=normStat(e.stat);if(!st||!e.start)return;var t=new Date(e.start).getTime();if(isNaN(t))return;
   if(t>NOW()-1*3600000){pending++;return}
-  var rs=e.result||null;if(rs&&rs.outcome==='void'){voids++;return}
-  if(isCombo(e.player)){ // combo: needs the locked pick, and every player's result for that match added up
-   if(!(e.lock&&e.lock.grade)){nodata++;return}
-   var d1=cday(e.start),per=typeof GPMap1!=='undefined'?GPMap1.periodOf(e):(e.period||'Maps 1-2'),k1=norm(e.player)+st+d1+per;if(seen[k1])return;var tot=0,okc=true;
-   e.player.split('+').forEach(function(n){var pc=find(n.trim(),e.team),bc=null;if(!pc){okc=false;return}
-    seriesFor(pc,per).forEach(function(c){if(!c.date||!teq(c.opp,e.opponent))return;var dd=Math.abs((new Date(c.date+'T12:00:00Z')-new Date(d1+'T12:00:00Z'))/864e5);if(dd<=1&&(!bc||dd<bc.dd))bc={c:c,dd:dd}});
-    if(!bc||bc.c[st]==null)okc=false;else tot+=bc.c[st]});
-   if(!okc){nodata++;return}
-   var lc=+e.lock.line;if(tot===lc){if(!seen[k1]){pushes++;if(rs&&rs.bo1)bo1Pushes++}seen[k1]=1;return}seen[k1]=1;
-   rows.push({team:e.team,opp:e.opponent,player:e.player,stat:st,line:lc,act:tot,pick:e.lock.pick,grade:oldG(e.lock),proj:e.lock.proj,locked:true,lat:e.lock.at||'',hit:e.lock.pick==='OVER'?tot>lc:tot<lc,start:e.start,period:per,bo1:!!(rs&&rs.bo1)});return}
-  var p=find(e.player,e.team);if(!p){nodata++;return}
-  var d0=cday(e.start),per=typeof GPMap1!=='undefined'?GPMap1.periodOf(e):(e.period||'Maps 1-2'),key=norm(e.player)+st+d0+per;if(seen[key])return;
-  var best=null;seriesFor(p,per).forEach(function(c){if(!c.date||!teq(c.opp,e.opponent))return;var dd=Math.abs((new Date(c.date+'T12:00:00Z')-new Date(d0+'T12:00:00Z'))/864e5);if(dd<=1&&(!best||dd<best.dd))best={c:c,dd:dd}});
-  if(!best||best.c[st]==null){nodata++;return}
-  var past={name:p.name,team:p.team,logs:(p.logs||[]).filter(function(l){return l.date&&l.date<best.c.date})};
-  var lk=e.lock&&e.lock.grade?e.lock:null; // locked in when the line was first seen: the exact grade, projection and pick the app gave then
-  var line=lk?+lk.line:+e.line,g=lk?{grade:oldG(lk),proj:lk.proj,pick:lk.pick}:grade(p,st,line,e.opponent,{team:e.team,book:e.book,odds:e.odds,before:best.c.date,period:per,shrink:1});if(!g){nodata++;return}
-  var act=best.c[st];if(act===line){pushes++;if(rs&&rs.bo1)bo1Pushes++;seen[key]=1;return}seen[key]=1;
-  var pick=lk?lk.pick:(g.pick||((g.grade==='D'||g.grade==='F')?'UNDER':'OVER'));
-  rows.push({team:e.team,opp:e.opponent,player:e.player,stat:st,line:line,act:act,rproj:roundsProj(past,st,e.opponent,p.team,best.c.date),pick:pick,grade:g.grade,proj:g.proj,locked:!!lk,lat:lk?(lk.at||''):'',hit:pick==='OVER'?act>line:act<line,model:lk?(lk.model||'v1'):'v2',pOver:lk?lk.p_over:g.pOver,start:e.start,period:per,bo1:!!(rs&&rs.bo1),bait:(seriesFor(p,per).filter(function(c){return c.date<best.c.date&&c[st]!=null}).slice(0,5).filter(function(c){return c[st]>=line}).length===5)})});
- rows.forEach(function(r){r.day=cday(r.start)});rows.sort(function(a,b){return a.start<b.start?1:-1});return{rows:rows,pending:pending,nodata:nodata,pushes:pushes,voids:voids,bo1Pushes:bo1Pushes,total:(HIST||[]).length}}
+  var rs=e.result||null,lk=e.lock&&e.lock.grade?e.lock:null;
+  if(!lk){ungraded++;return}
+  if(rs&&rs.outcome==='void'){voids++;return}
+  if(!rs||rs.act==null||['hit','miss','push'].indexOf(rs.outcome)<0){open++;return}
+  var day=cday(e.start),per=typeof GPMap1!=='undefined'?GPMap1.periodOf(e):(e.period||'Maps 1-2'),key=norm(e.player)+'|'+st+'|'+day+'|'+per,had=seen[key]||(seen[key]=[]);
+  if(had.some(function(x){return teq(x.opp,e.opponent)||Math.abs(x.t-t)<90*6e4}))return; // same match on the other app (names and start times can differ a little)
+  had.push({opp:e.opponent,t:t});
+  if(rs.outcome==='push'){pushes++;if(rs.bo1)bo1Pushes++;return}
+  var line=+lk.line,act=+rs.act,rproj=null,bait=false,p=isCombo(e.player)?null:find(e.player,e.team);
+  if(p){var past={name:p.name,team:p.team,logs:(p.logs||[]).filter(function(l){return l.date&&l.date<day})};rproj=roundsProj(past,st,e.opponent,p.team,day);
+   bait=seriesFor(p,per).filter(function(c){return c.date<day&&c[st]!=null}).slice(0,5).filter(function(c){return c[st]>=line}).length===5}
+  rows.push({team:e.team,opp:e.opponent,player:e.player,stat:st,line:line,act:act,rproj:rproj,pick:lk.pick,grade:oldG(lk),proj:lk.proj,locked:true,lat:lk.at||'',hit:rs.outcome==='hit',model:lk.model||'v1',pOver:lk.p_over,start:e.start,day:day,period:per,bo1:!!rs.bo1,bait:bait})});
+ rows.sort(function(a,b){return a.start<b.start?1:-1});REC_C={h:HIST,db:DB,m:m,r:{rows:rows,pending:pending,open:open,ungraded:ungraded,pushes:pushes,voids:voids,bo1Pushes:bo1Pushes,total:(HIST||[]).length}};return REC_C.r}
 // Collapses each deep-dive section of a card into a tap-to-open panel. Open/closed state survives re-renders (FOLD).
 var FOLD={'Latest results':1,'All picks that day':1};
 function foldSecs(h){var parts=h.split(/<h2 style="margin-top:1[26]px">/);if(parts.length<2)return h;
@@ -607,7 +602,7 @@ function tuneCard(){if(!TUNE||!HIST)return '';var t=TUNE,d=t.decision||{},y=t.ye
 function recordCard(){if(HIST==null)return '';var h='<div class="card" style="margin-top:12px"><h2>Track record</h2>';
  if(HIST==null)return h+'<div class="warn">No line history yet. It starts saving after the next "Update CS2 lines" run with the new script.</div></div>';
  var R=recordData(),allRows=R.rows,map1Rows=allRows.filter(function(r){return r.period==='Map 1'}),rows=allRows.filter(function(r){return r.period!=='Map 1'});
- if(!rows.length&&!map1Rows.length)return h+'<div class="muted">'+R.total+' lines saved so far. '+R.pending+' waiting for their matches to finish, '+R.nodata+' finished but not matched to results yet (player stats refresh once a day). The record fills in by itself.</div></div>';
+ if(!rows.length&&!map1Rows.length)return h+'<div class="muted">'+R.total+' lines saved so far. '+R.pending+' waiting for their matches to finish, '+R.open+' finished and waiting for their results. The record fills in by itself.</div></div>';
  if(!rows.length){h+='<div class="muted" style="margin-bottom:8px">No settled Maps 1-2 picks in this record yet. Map 1 results (kept separate) are below.</div>';rows=[];}
  var dm={},dl=[];rows.forEach(function(r){if(!dm[r.day]){dm[r.day]=[];dl.push(r.day)}dm[r.day].push(r)});dl.sort().reverse();
  var D=sel.rd&&dm[sel.rd]?sel.rd:'all',vis=D==='all'?rows:dm[D];
@@ -670,7 +665,7 @@ function recordCard(){if(HIST==null)return '';var h='<div class="card" style="ma
   if(bo1Rows.length){h+='<div class="scroll"><table><tr><th>Grade</th><th>Picks</th><th>Record</th></tr>'+gradesIn(bo1Rows).map(function(G){var r=bo1Rows.filter(function(x){return x.grade===G}),w=r.filter(function(x){return x.hit}).length;return '<tr><td>'+G+'</td><td>'+r.length+'</td><td>'+w+'-'+(r.length-w)+' ('+Math.round(w/r.length*100)+'%)</td></tr>'}).join('')+'</table></div>';
   h+=(sel.rd?bo1Rows.filter(function(r){return r.day===sel.rd}):bo1Rows.slice(0,10)).map(function(r){return '<div class="item"><div><b>'+esc(r.player)+'</b> <span class="muted">'+sname(r.stat,r.period)+' · '+r.pick+' '+r.line+' · got '+r.act+' · proj '+r.proj+(r.locked?' · locked':'')+'</span></div><div><span class="pill '+(r.hit?'':'u')+'">'+(r.hit?'HIT':'MISS')+' · '+r.grade+'</span></div></div>'}).join('')}}
  h=foldSecs(h);
- return h+'<div class="muted" style="margin-top:8px">'+rows.filter(function(r){return r.locked}).length+' of '+rows.length+' Maps 1-2 picks are locked in: the exact line, grade, projection and pick the app gave when the line first appeared. Older ones were re-graded afterwards with stats from before their match. Pushes ('+R.pushes+') and voids ('+R.voids+', match not played, forfeit, or Maps 1-2 on a Bo1) are left out of the hit rate. Genuine Bo1 Map 1 props count in the record and have their own box above. Grades A, B, C (Over) and D, F (Under) are grader v2; grades marked (old) were locked by the old grader and mean something else. '+R.pending+' pending, '+R.nodata+' not matched yet. Small samples mean little: wait for a few hundred picks before changing any weights. Map 1 results are listed separately above when any exist.</div></div>'}
+ return h+'<div class="muted" style="margin-top:8px">'+'Each graded pick counts once, with the exact line, grade, projection and pick the app gave when the line first appeared. The same prop on PrizePicks and Underdog is one pick. Props we never graded ('+R.ungraded+') are left out. Pushes ('+R.pushes+') and voids ('+R.voids+', match not played, forfeit, or Maps 1-2 on a Bo1) are left out of the hit rate. Genuine Bo1 Map 1 props count in the record and have their own box above. Grades A, B, C (Over) and D, F (Under) are grader v2; grades marked (old) were locked by the old grader and mean something else. '+R.pending+' pending, '+R.open+' waiting for results. Small samples mean little: wait for a few hundred picks before changing any weights. Map 1 results are listed separately above when any exist.</div></div>'}
 // Separate admin-only sheet for picks locked after the Nov 24 2026 2:09 AM CT deploy.
 // Hidden when HIST is missing (customers never receive lines_history.json). Does not change recordCard or old locks.
 function updateSheetCard(){if(HIST==null||typeof GPTrackSheet==='undefined')return '';return GPTrackSheet.html(GPTrackSheet.fromEntries(HIST,NOW()),esc)}
