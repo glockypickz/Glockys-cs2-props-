@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-28T01:03:35-06:00",
+ "updated": "2026-12-28T11:39:11-06:00",
  "model": "v1f",
  "rule": {
   "window_days": 21,
@@ -107,339 +107,40 @@
   "why": "Kills: no clear gain on the last 4 days (fitted 0.09: 44.4%, now 0.00: 48.5%, 99 picks): no change; Headshots: no clear gain on the last 4 days (fitted 0.15: 52.2%, now 0.00: 50.7%, 69 picks): no change"
  },
  "yesterday": {
-  "since": "2026-12-27T11:03-06:00",
-  "day": "2026-12-27",
-  "days": [
-   "2026-12-25",
-   "2026-12-26",
-   "2026-12-27"
-  ],
+  "since": "2026-12-28T01:03-06:00",
+  "day": null,
+  "days": [],
   "record": {
-   "w": 30,
-   "l": 21,
-   "pct": 58.8
-  },
-  "side": [
-   {
-    "w": 25,
-    "l": 4,
-    "pct": 86.2,
-    "k": "OVER",
-    "n": 29,
-    "vs_proj": 3.2
-   },
-   {
-    "w": 5,
-    "l": 17,
-    "pct": 22.7,
-    "k": "UNDER",
-    "n": 22,
-    "vs_proj": 4.7
-   }
-  ],
-  "stat": [
-   {
-    "w": 14,
-    "l": 12,
-    "pct": 53.8,
-    "k": "Headshots \u00b7 Maps 1-2",
-    "n": 26,
-    "vs_proj": 2.5
-   },
-   {
-    "w": 16,
-    "l": 9,
-    "pct": 64.0,
-    "k": "Kills \u00b7 Maps 1-2",
-    "n": 25,
-    "vs_proj": 5.3
-   }
-  ],
-  "grade": [
-   {
-    "w": 10,
-    "l": 5,
-    "pct": 66.7,
-    "k": "C+",
-    "n": 15,
-    "vs_proj": 6.0
-   },
-   {
-    "w": 8,
-    "l": 6,
-    "pct": 57.1,
-    "k": "C",
-    "n": 14,
-    "vs_proj": 3.3
-   },
-   {
-    "w": 4,
-    "l": 4,
-    "pct": 50.0,
-    "k": "F",
-    "n": 8,
-    "vs_proj": 5.4
-   },
-   {
-    "w": 4,
-    "l": 3,
-    "pct": 57.1,
-    "k": "B",
-    "n": 7,
-    "vs_proj": 0.3
-   },
-   {
-    "w": 2,
-    "l": 1,
-    "pct": 66.7,
-    "k": "D",
-    "n": 3,
-    "vs_proj": 3.1
-   },
-   {
-    "w": 1,
-    "l": 1,
-    "pct": 50.0,
-    "k": "A+",
-    "n": 2,
-    "vs_proj": 4.5
-   },
-   {
-    "w": 0,
-    "l": 1,
-    "pct": 0.0,
-    "k": "A",
-    "n": 1,
-    "vs_proj": -3.1
-   },
-   {
-    "w": 1,
-    "l": 0,
-    "pct": 100.0,
-    "k": "B+",
-    "n": 1,
-    "vs_proj": 0.5
-   }
-  ],
-  "ev": [
-   {
-    "w": 30,
-    "l": 21,
-    "pct": 58.8,
-    "k": "LAN",
-    "n": 51,
-    "vs_proj": 3.9
-   }
-  ],
-  "length": [
-   {
-    "w": 27,
-    "l": 14,
-    "pct": 65.9,
-    "k": "Long (50+ rounds, overtime likely)",
-    "n": 41,
-    "vs_proj": 3.6
-   },
-   {
-    "w": 3,
-    "l": 3,
-    "pct": 50.0,
-    "k": "Normal (40-49 rounds)",
-    "n": 6,
-    "vs_proj": 4.7
-   }
-  ],
-  "blowout": [
-   {
-    "w": 30,
-    "l": 17,
-    "pct": 63.8,
-    "k": "No blowout map",
-    "n": 47,
-    "vs_proj": 3.7
-   }
-  ],
-  "match": [
-   {
-    "w": 26,
-    "l": 14,
-    "pct": 65.0,
-    "k": "Nemesis vs ex-UPGRADE",
-    "n": 40,
-    "vs_proj": 3.7
-   },
-   {
-    "w": 2,
-    "l": 6,
-    "pct": 25.0,
-    "k": "Beast Gaming vs Wept Xyloid Melancholy",
-    "n": 8,
-    "vs_proj": 3.9
-   }
-  ],
-  "team": [
-   {
-    "w": 0,
-    "l": 4,
-    "pct": 0.0,
-    "k": "Beast Gaming",
-    "n": 4,
-    "vs_proj": 5.8
-   },
-   {
-    "w": 2,
-    "l": 2,
-    "pct": 50.0,
-    "k": "Wept Xyloid Melancholy",
-    "n": 4,
-    "vs_proj": 2.0
-   },
-   {
-    "w": 12,
-    "l": 11,
-    "pct": 52.2,
-    "k": "Nemesis",
-    "n": 23,
-    "vs_proj": 5.4
-   },
-   {
-    "w": 16,
-    "l": 4,
-    "pct": 80.0,
-    "k": "ex-UPGRADE",
-    "n": 20,
-    "vs_proj": 2.1
-   }
-  ],
-  "misses": [
-   {
-    "player": "tex1y",
-    "team": "Nemesis",
-    "opp": "ex-UPGRADE",
-    "stat": "Headshots",
-    "pick": "UNDER",
-    "grade": "F",
-    "line": 18.0,
-    "proj": 17.5,
-    "act": 29.0,
-    "rounds": 54
-   },
-   {
-    "player": "tex1y",
-    "team": "Nemesis",
-    "opp": "WW",
-    "stat": "Headshots",
-    "pick": "UNDER",
-    "grade": "C",
-    "line": 17.5,
-    "proj": 16.5,
-    "act": 28.0,
-    "rounds": 47
-   },
-   {
-    "player": "Sdaim",
-    "team": "Nemesis",
-    "opp": "ex-UPGRADE",
-    "stat": "Headshots",
-    "pick": "UNDER",
-    "grade": "F",
-    "line": 16.5,
-    "proj": 16.1,
-    "act": 23.0,
-    "rounds": 54
-   },
-   {
-    "player": "Siyi",
-    "team": "Beast Gaming",
-    "opp": "Wept Xyloid Melancholy",
-    "stat": "Headshots",
-    "pick": "UNDER",
-    "grade": "A+",
-    "line": 16.5,
-    "proj": 13.5,
-    "act": 22.0,
-    "rounds": null
-   },
-   {
-    "player": "mag1k3Y",
-    "team": "Nemesis",
-    "opp": "ex-UPGRADE",
-    "stat": "Kills",
-    "pick": "UNDER",
-    "grade": "C",
-    "line": 30.5,
-    "proj": 29.1,
-    "act": 36.0,
-    "rounds": 54
-   },
-   {
-    "player": "Sdaim",
-    "team": "Nemesis",
-    "opp": "ex-UPGRADE",
-    "stat": "Headshots",
-    "pick": "UNDER",
-    "grade": "D",
-    "line": 18.0,
-    "proj": 16.9,
-    "act": 23.0,
-    "rounds": 54
-   },
-   {
-    "player": "mag1k3Y",
-    "team": "Nemesis",
-    "opp": "ex-UPGRADE",
-    "stat": "Kills",
-    "pick": "UNDER",
-    "grade": "C+",
-    "line": 31.5,
-    "proj": 27.9,
-    "act": 36.0,
-    "rounds": 54
-   },
-   {
-    "player": "Sdaim",
-    "team": "Nemesis",
-    "opp": "ex-UPGRADE",
-    "stat": "Kills",
-    "pick": "UNDER",
-    "grade": "F",
-    "line": 31.0,
-    "proj": 29.9,
-    "act": 35.0,
-    "rounds": 54
-   },
-   {
-    "player": "Siyi",
-    "team": "Beast Gaming",
-    "opp": "Wept Xyloid Melancholy",
-    "stat": "Kills",
-    "pick": "UNDER",
-    "grade": "C+",
-    "line": 30.5,
-    "proj": 25.2,
-    "act": 34.0,
-    "rounds": null
-   },
-   {
-    "player": "tutu",
-    "team": "Wept Xyloid Melancholy",
-    "opp": "Beast Gaming",
-    "stat": "Headshots",
-    "pick": "UNDER",
-    "grade": "C",
-    "line": 15.5,
-    "proj": 14.5,
-    "act": 19.0,
-    "rounds": 47
-   }
-  ],
-  "notes": [
-   "Long/overtime series: 41 picks went 27-14, results +3.6 vs projection.",
-   "Beast Gaming vs Wept Xyloid Melancholy sank 6 picks (2-6).",
-   "Results came in +3.9 vs the grader's projection on average."
-  ]
+   "w": 0,
+   "l": 0,
+   "pct": null
+  }
  },
  "history": [
+  {
+   "date": "2026-12-28",
+   "at": "2026-12-28T11:39-06:00",
+   "from": 0.97,
+   "to": 0.97,
+   "changed": false,
+   "picks": 4098,
+   "why": "Held at 3% by the owner (Dec 18, 2026). The rule would have moved to 1%: best cut 0% would hit 51.7% vs 50.7% now (last 21 days, 4098 picks): moving 3% -> 1%",
+   "yesterday": {
+    "w": 0,
+    "l": 0,
+    "pct": null
+   },
+   "manual": false,
+   "ts_from": {
+    "kills": 0.0,
+    "hs": 0.0
+   },
+   "ts_to": {
+    "kills": 0.0,
+    "hs": 0.0
+   },
+   "ts_why": "Kills: no clear gain on the last 4 days (fitted 0.09: 44.4%, now 0.00: 48.5%, 99 picks): no change; Headshots: no clear gain on the last 4 days (fitted 0.15: 52.2%, now 0.00: 50.7%, 69 picks): no change"
+  },
   {
    "date": "2026-12-28",
    "at": "2026-12-28T01:03-06:00",
