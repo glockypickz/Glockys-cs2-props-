@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-30T06:05:26-06:00",
+ "updated": "2026-12-30T19:12:02-06:00",
  "model": "v1f",
  "rule": {
   "window_days": 21,
@@ -14,13 +14,13 @@
  },
  "decision": {
   "window_days": 21,
-  "picks": 3693,
+  "picks": 3719,
   "from": 0.97,
   "to": 0.97,
   "best": 1.0,
   "changed": false,
-  "best_hit": 52.0,
-  "cur_hit": 51.2,
+  "best_hit": 52.1,
+  "cur_hit": 51.3,
   "table": [
    [
     0.9,
@@ -40,23 +40,23 @@
    ],
    [
     0.94,
-    49.9
+    50.0
    ],
    [
     0.95,
-    50.2
+    50.4
    ],
    [
     0.96,
-    50.7
+    50.9
    ],
    [
     0.97,
-    51.2
+    51.3
    ],
    [
     0.98,
-    51.5
+    51.6
    ],
    [
     0.99,
@@ -64,10 +64,10 @@
    ],
    [
     1.0,
-    52.0
+    52.1
    ]
   ],
-  "why": "Held at 3% by the owner (Dec 18, 2026). The rule would have moved to 1%: best cut 0% would hit 52.0% vs 51.2% now (last 21 days, 3693 picks): moving 3% -> 1%"
+  "why": "Held at 3% by the owner (Dec 18, 2026). The rule would have moved to 1%: best cut 0% would hit 52.1% vs 51.3% now (last 21 days, 3719 picks): moving 3% -> 1%"
  },
  "team_strength": {
   "hold_days": 4,
@@ -83,353 +83,311 @@
   "stats": {
    "kills": {
     "train": 1969,
-    "held_out": 66,
+    "held_out": 82,
     "from": 0.0,
     "to": 0.0,
-    "best": 0.0,
-    "held_hit_best": 54.5,
-    "held_hit_now": 54.5,
-    "held_hit_off": 54.5,
-    "why": "no clear gain on the last 4 days (fitted 0.00: 54.5%, now 0.00: 54.5%, 66 picks): no change"
+    "best": 0.09,
+    "held_hit_best": 57.3,
+    "held_hit_now": 58.5,
+    "held_hit_off": 58.5,
+    "why": "no clear gain on the last 4 days (fitted 0.09: 57.3%, now 0.00: 58.5%, 82 picks): no change"
    },
    "hs": {
     "train": 1587,
-    "held_out": 57,
+    "held_out": 67,
     "from": 0.0,
     "to": 0.0,
     "best": 0.15,
-    "held_hit_best": 66.7,
-    "held_hit_now": 66.7,
-    "held_hit_off": 66.7,
-    "why": "no clear gain on the last 4 days (fitted 0.15: 66.7%, now 0.00: 66.7%, 57 picks): no change"
+    "held_hit_best": 64.2,
+    "held_hit_now": 61.2,
+    "held_hit_off": 61.2,
+    "why": "no clear gain on the last 4 days (fitted 0.15: 64.2%, now 0.00: 61.2%, 67 picks): no change"
    }
   },
-  "why": "Kills: no clear gain on the last 4 days (fitted 0.00: 54.5%, now 0.00: 54.5%, 66 picks): no change; Headshots: no clear gain on the last 4 days (fitted 0.15: 66.7%, now 0.00: 66.7%, 57 picks): no change"
+  "why": "Kills: no clear gain on the last 4 days (fitted 0.09: 57.3%, now 0.00: 58.5%, 82 picks): no change; Headshots: no clear gain on the last 4 days (fitted 0.15: 64.2%, now 0.00: 61.2%, 67 picks): no change"
  },
  "yesterday": {
-  "since": "2026-12-28T11:39-06:00",
-  "day": "2026-12-28",
+  "since": "2026-12-30T06:05-06:00",
+  "day": "2026-12-29",
   "days": [
-   "2026-12-27",
-   "2026-12-28"
+   "2026-12-29"
   ],
   "record": {
-   "w": 48,
-   "l": 35,
-   "pct": 57.8
+   "w": 16,
+   "l": 10,
+   "pct": 61.5
   },
   "side": [
    {
-    "w": 33,
-    "l": 14,
-    "pct": 70.2,
+    "w": 8,
+    "l": 6,
+    "pct": 57.1,
     "k": "UNDER",
-    "n": 47,
-    "vs_proj": -0.3
+    "n": 14,
+    "vs_proj": 2.9
    },
    {
-    "w": 15,
-    "l": 21,
-    "pct": 41.7,
+    "w": 8,
+    "l": 4,
+    "pct": 66.7,
     "k": "OVER",
-    "n": 36,
-    "vs_proj": -2.5
+    "n": 12,
+    "vs_proj": 0.4
    }
   ],
   "stat": [
    {
-    "w": 27,
-    "l": 19,
-    "pct": 58.7,
+    "w": 12,
+    "l": 4,
+    "pct": 75.0,
     "k": "Kills \u00b7 Maps 1-2",
-    "n": 46,
-    "vs_proj": -0.8
+    "n": 16,
+    "vs_proj": 2.4
    },
    {
-    "w": 21,
-    "l": 16,
-    "pct": 56.8,
+    "w": 4,
+    "l": 6,
+    "pct": 40.0,
     "k": "Headshots \u00b7 Maps 1-2",
-    "n": 37,
-    "vs_proj": -1.8
+    "n": 10,
+    "vs_proj": 0.6
    }
   ],
   "grade": [
    {
-    "w": 25,
-    "l": 17,
-    "pct": 59.5,
-    "k": "F",
-    "n": 42,
-    "vs_proj": -1.3
-   },
-   {
-    "w": 9,
+    "w": 11,
     "l": 7,
-    "pct": 56.2,
-    "k": "C+",
-    "n": 16,
-    "vs_proj": -0.2
-   },
-   {
-    "w": 8,
-    "l": 5,
-    "pct": 61.5,
-    "k": "C",
-    "n": 13,
-    "vs_proj": -0.7
-   },
-   {
-    "w": 4,
-    "l": 5,
-    "pct": 44.4,
-    "k": "D",
-    "n": 9,
-    "vs_proj": -3.2
+    "pct": 61.1,
+    "k": "F",
+    "n": 18,
+    "vs_proj": 1.9
    },
    {
     "w": 2,
-    "l": 1,
-    "pct": 66.7,
-    "k": "B",
+    "l": 3,
+    "pct": 40.0,
+    "k": "D",
+    "n": 5,
+    "vs_proj": 2.6
+   },
+   {
+    "w": 3,
+    "l": 0,
+    "pct": 100.0,
+    "k": "C+",
     "n": 3,
-    "vs_proj": -3.2
+    "vs_proj": -0.6
    }
   ],
   "ev": [
    {
-    "w": 48,
-    "l": 35,
-    "pct": 57.8,
+    "w": 16,
+    "l": 10,
+    "pct": 61.5,
     "k": "LAN",
-    "n": 83,
-    "vs_proj": -1.3
+    "n": 26,
+    "vs_proj": 1.7
    }
   ],
   "length": [
    {
-    "w": 39,
-    "l": 25,
-    "pct": 60.9,
-    "k": "Short (under 40 rounds)",
-    "n": 64,
-    "vs_proj": -1.9
-   },
-   {
-    "w": 9,
+    "w": 16,
     "l": 10,
-    "pct": 47.4,
+    "pct": 61.5,
     "k": "Normal (40-49 rounds)",
-    "n": 19,
-    "vs_proj": 1.0
+    "n": 26,
+    "vs_proj": 1.7
    }
   ],
   "blowout": [
    {
-    "w": 39,
-    "l": 25,
-    "pct": 60.9,
-    "k": "Had a blowout map (13-5 or wider)",
-    "n": 64,
-    "vs_proj": -1.9
-   },
-   {
-    "w": 9,
+    "w": 16,
     "l": 10,
-    "pct": 47.4,
+    "pct": 61.5,
     "k": "No blowout map",
-    "n": 19,
-    "vs_proj": 1.0
+    "n": 26,
+    "vs_proj": 1.7
    }
   ],
   "match": [
    {
-    "w": 24,
-    "l": 9,
-    "pct": 72.7,
-    "k": "Morningstar vs Wept Xyloid Melancholy",
-    "n": 33,
-    "vs_proj": -0.7
-   },
-   {
-    "w": 15,
-    "l": 16,
-    "pct": 48.4,
-    "k": "Lynn Vision Gaming vs Wept Xyloid Melancholy",
-    "n": 31,
-    "vs_proj": -3.3
-   },
-   {
-    "w": 9,
+    "w": 16,
     "l": 10,
-    "pct": 47.4,
-    "k": "5star vs Lynn Vision Gaming",
-    "n": 19,
-    "vs_proj": 1.0
+    "pct": 61.5,
+    "k": "Lynn Vision Gaming vs Wept Xyloid Melancholy",
+    "n": 26,
+    "vs_proj": 1.7
    }
   ],
   "team": [
    {
-    "w": 3,
+    "w": 7,
     "l": 6,
-    "pct": 33.3,
-    "k": "5star",
-    "n": 9,
-    "vs_proj": 3.5
-   },
-   {
-    "w": 13,
-    "l": 14,
-    "pct": 48.1,
-    "k": "Wept Xyloid Melancholy",
-    "n": 27,
-    "vs_proj": -1.4
-   },
-   {
-    "w": 17,
-    "l": 12,
-    "pct": 58.6,
+    "pct": 53.8,
     "k": "Lynn Vision Gaming",
-    "n": 29,
-    "vs_proj": -1.7
+    "n": 13,
+    "vs_proj": 2.3
    },
    {
-    "w": 15,
-    "l": 3,
-    "pct": 83.3,
-    "k": "Morningstar",
-    "n": 18,
-    "vs_proj": -2.8
+    "w": 9,
+    "l": 4,
+    "pct": 69.2,
+    "k": "Wept Xyloid Melancholy",
+    "n": 13,
+    "vs_proj": 1.2
    }
   ],
   "misses": [
    {
-    "player": "Liesr",
+    "player": "EmiliaQAQ",
+    "team": "Lynn Vision Gaming",
+    "opp": "Wept Xyloid Melancholy",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "F",
+    "line": 28.5,
+    "proj": 27.7,
+    "act": 43.0,
+    "rounds": 44
+   },
+   {
+    "player": "EmiliaQAQ",
+    "team": "Lynn Vision Gaming",
+    "opp": "Wept Xyloid Melancholy",
+    "stat": "Kills",
+    "pick": "UNDER",
+    "grade": "D",
+    "line": 28.5,
+    "proj": 27.7,
+    "act": 43.0,
+    "rounds": 44
+   },
+   {
+    "player": "EmiliaQAQ",
+    "team": "Lynn Vision Gaming",
+    "opp": "Wept Xyloid Melancholy",
+    "stat": "Headshots",
+    "pick": "UNDER",
+    "grade": "F",
+    "line": 18.5,
+    "proj": 17.5,
+    "act": 26.0,
+    "rounds": 44
+   },
+   {
+    "player": "Starry",
+    "team": "Lynn Vision Gaming",
+    "opp": "Wept Xyloid Melancholy",
+    "stat": "Headshots",
+    "pick": "OVER",
+    "grade": "F",
+    "line": 18.5,
+    "proj": 18.7,
+    "act": 12.0,
+    "rounds": 44
+   },
+   {
+    "player": "1romma",
     "team": "Wept Xyloid Melancholy",
     "opp": "Lynn Vision Gaming",
     "stat": "Kills",
-    "pick": "OVER",
+    "pick": "UNDER",
     "grade": "F",
-    "line": 28.5,
-    "proj": 29.5,
-    "act": 18.0,
-    "rounds": 39
+    "line": 25.5,
+    "proj": 24.8,
+    "act": 30.0,
+    "rounds": 44
    },
    {
-    "player": "clouden",
-    "team": "5star",
-    "opp": "Lynn Vision Gaming",
-    "stat": "Kills",
-    "pick": "UNDER",
-    "grade": "C",
-    "line": 27.5,
-    "proj": 24.9,
-    "act": 37.0,
-    "rounds": 43
+    "player": "C4LLM3SU3",
+    "team": "Lynn Vision Gaming",
+    "opp": "Wept Xyloid Melancholy",
+    "stat": "Headshots",
+    "pick": "OVER",
+    "grade": "F",
+    "line": 14.5,
+    "proj": 15.2,
+    "act": 10.0,
+    "rounds": 44
    },
    {
     "player": "Westmelon",
     "team": "Lynn Vision Gaming",
     "opp": "Wept Xyloid Melancholy",
-    "stat": "Kills",
-    "pick": "OVER",
+    "stat": "Headshots",
+    "pick": "UNDER",
     "grade": "F",
-    "line": 30.5,
-    "proj": 30.9,
-    "act": 22.0,
-    "rounds": 39
-   },
-   {
-    "player": "Westmelon",
-    "team": "Lynn Vision Gaming",
-    "opp": "5star",
-    "stat": "Kills",
-    "pick": "OVER",
-    "grade": "C+",
-    "line": 27.5,
-    "proj": 30.4,
-    "act": 19.0,
-    "rounds": 43
+    "line": 17.5,
+    "proj": 17.1,
+    "act": 21.0,
+    "rounds": 44
    },
    {
     "player": "Kinatie",
     "team": "Wept Xyloid Melancholy",
     "opp": "Lynn Vision Gaming",
-    "stat": "Kills",
-    "pick": "OVER",
-    "grade": "F",
-    "line": 28.5,
-    "proj": 28.9,
-    "act": 21.0,
-    "rounds": 39
-   },
-   {
-    "player": "Westmelon",
-    "team": "Lynn Vision Gaming",
-    "opp": "Wept Xyloid Melancholy",
-    "stat": "Kills",
-    "pick": "OVER",
-    "grade": "D",
-    "line": 29.0,
-    "proj": 30.9,
-    "act": 22.0,
-    "rounds": 39
-   },
-   {
-    "player": "Westmelon",
-    "team": "Lynn Vision Gaming",
-    "opp": "Wept Xyloid Melancholy",
     "stat": "Headshots",
     "pick": "OVER",
-    "grade": "F",
-    "line": 18.0,
-    "proj": 18.3,
+    "grade": "D",
+    "line": 12.5,
+    "proj": 13.7,
     "act": 11.0,
-    "rounds": 39
+    "rounds": 44
    },
    {
-    "player": "outccc",
+    "player": "Liesr",
     "team": "Wept Xyloid Melancholy",
     "opp": "Lynn Vision Gaming",
     "stat": "Kills",
-    "pick": "OVER",
-    "grade": "F",
-    "line": 25.5,
-    "proj": 26.1,
-    "act": 19.0,
-    "rounds": 39
-   },
-   {
-    "player": "outccc",
-    "team": "Wept Xyloid Melancholy",
-    "opp": "Lynn Vision Gaming",
-    "stat": "Kills",
-    "pick": "OVER",
+    "pick": "UNDER",
     "grade": "D",
-    "line": 25.5,
-    "proj": 26.1,
-    "act": 19.0,
-    "rounds": 39
+    "line": 27.5,
+    "proj": 25.8,
+    "act": 28.0,
+    "rounds": 44
    },
    {
-    "player": "z4kr",
-    "team": "Lynn Vision Gaming",
-    "opp": "Wept Xyloid Melancholy",
+    "player": "outccc",
+    "team": "Wept Xyloid Melancholy",
+    "opp": "Lynn Vision Gaming",
     "stat": "Headshots",
     "pick": "OVER",
-    "grade": "C",
-    "line": 10.5,
-    "proj": 11.1,
-    "act": 4.0,
-    "rounds": 39
+    "grade": "F",
+    "line": 14.5,
+    "proj": 14.5,
+    "act": 14.0,
+    "rounds": 44
    }
   ],
   "notes": [
-   "Series with a blowout map: 64 picks went 39-25.",
-   "Results came in -1.3 vs the grader's projection on average."
+   "Results came in +1.7 vs the grader's projection on average."
   ]
  },
  "history": [
+  {
+   "date": "2026-12-30",
+   "at": "2026-12-30T19:12-06:00",
+   "from": 0.97,
+   "to": 0.97,
+   "changed": false,
+   "picks": 3719,
+   "why": "Held at 3% by the owner (Dec 18, 2026). The rule would have moved to 1%: best cut 0% would hit 52.1% vs 51.3% now (last 21 days, 3719 picks): moving 3% -> 1%",
+   "yesterday": {
+    "w": 16,
+    "l": 10,
+    "pct": 61.5
+   },
+   "manual": false,
+   "ts_from": {
+    "kills": 0.0,
+    "hs": 0.0
+   },
+   "ts_to": {
+    "kills": 0.0,
+    "hs": 0.0
+   },
+   "ts_why": "Kills: no clear gain on the last 4 days (fitted 0.09: 57.3%, now 0.00: 58.5%, 82 picks): no change; Headshots: no clear gain on the last 4 days (fitted 0.15: 64.2%, now 0.00: 61.2%, 67 picks): no change"
+  },
   {
    "date": "2026-12-30",
    "at": "2026-12-30T06:05-06:00",
