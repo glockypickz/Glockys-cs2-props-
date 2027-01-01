@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-31T12:01:12-06:00",
+ "updated": "2027-01-01T01:24:03-06:00",
  "model": "v1f",
  "rule": {
   "window_days": 21,
@@ -14,13 +14,13 @@
  },
  "decision": {
   "window_days": 21,
-  "picks": 3536,
+  "picks": 3228,
   "from": 0.97,
   "to": 0.97,
   "best": 1.0,
   "changed": false,
-  "best_hit": 52.1,
-  "cur_hit": 51.3,
+  "best_hit": 52.2,
+  "cur_hit": 51.4,
   "table": [
    [
     0.9,
@@ -32,7 +32,7 @@
    ],
    [
     0.92,
-    49.1
+    49.2
    ],
    [
     0.93,
@@ -44,30 +44,30 @@
    ],
    [
     0.95,
-    50.3
+    50.5
    ],
    [
     0.96,
-    50.9
+    51.0
    ],
    [
     0.97,
-    51.3
+    51.4
    ],
    [
     0.98,
-    51.6
+    51.7
    ],
    [
     0.99,
-    51.8
+    52.0
    ],
    [
     1.0,
-    52.1
+    52.2
    ]
   ],
-  "why": "Held at 3% by the owner (Dec 18, 2026). The rule would have moved to 1%: best cut 0% would hit 52.1% vs 51.3% now (last 21 days, 3536 picks): moving 3% -> 1%"
+  "why": "Held at 3% by the owner (Dec 18, 2026). The rule would have moved to 1%: best cut 0% would hit 52.2% vs 51.4% now (last 21 days, 3228 picks): moving 3% -> 1%"
  },
  "team_strength": {
   "hold_days": 4,
@@ -82,32 +82,32 @@
   "changed": false,
   "stats": {
    "kills": {
-    "train": 1907,
-    "held_out": 45,
+    "train": 1774,
+    "held_out": 16,
     "from": 0.0,
     "to": 0.0,
     "best": 0.0,
-    "held_hit_best": 64.4,
-    "held_hit_now": 64.4,
-    "held_hit_off": 64.4,
-    "why": "no clear gain on the last 4 days (fitted 0.00: 64.4%, now 0.00: 64.4%, 45 picks): no change"
+    "held_hit_best": 75.0,
+    "held_hit_now": 75.0,
+    "held_hit_off": 75.0,
+    "why": "no clear gain on the last 4 days (fitted 0.00: 75.0%, now 0.00: 75.0%, 16 picks): no change"
    },
    "hs": {
-    "train": 1537,
-    "held_out": 33,
+    "train": 1418,
+    "held_out": 10,
     "from": 0.0,
     "to": 0.0,
     "best": 0.15,
-    "held_hit_best": 72.7,
-    "held_hit_now": 57.6,
-    "held_hit_off": 57.6,
-    "why": "no clear gain on the last 4 days (fitted 0.15: 72.7%, now 0.00: 57.6%, 33 picks): no change"
+    "held_hit_best": 50.0,
+    "held_hit_now": 30.0,
+    "held_hit_off": 30.0,
+    "why": "no clear gain on the last 4 days (fitted 0.15: 50.0%, now 0.00: 30.0%, 10 picks): no change"
    }
   },
-  "why": "Kills: no clear gain on the last 4 days (fitted 0.00: 64.4%, now 0.00: 64.4%, 45 picks): no change; Headshots: no clear gain on the last 4 days (fitted 0.15: 72.7%, now 0.00: 57.6%, 33 picks): no change"
+  "why": "Kills: no clear gain on the last 4 days (fitted 0.00: 75.0%, now 0.00: 75.0%, 16 picks): no change; Headshots: no clear gain on the last 4 days (fitted 0.15: 50.0%, now 0.00: 30.0%, 10 picks): no change"
  },
  "yesterday": {
-  "since": "2026-12-30T19:12-06:00",
+  "since": "2026-12-31T12:01-06:00",
   "day": null,
   "days": [],
   "record": {
@@ -117,6 +117,30 @@
   }
  },
  "history": [
+  {
+   "date": "2027-01-01",
+   "at": "2027-01-01T01:24-06:00",
+   "from": 0.97,
+   "to": 0.97,
+   "changed": false,
+   "picks": 3228,
+   "why": "Held at 3% by the owner (Dec 18, 2026). The rule would have moved to 1%: best cut 0% would hit 52.2% vs 51.4% now (last 21 days, 3228 picks): moving 3% -> 1%",
+   "yesterday": {
+    "w": 0,
+    "l": 0,
+    "pct": null
+   },
+   "manual": false,
+   "ts_from": {
+    "kills": 0.0,
+    "hs": 0.0
+   },
+   "ts_to": {
+    "kills": 0.0,
+    "hs": 0.0
+   },
+   "ts_why": "Kills: no clear gain on the last 4 days (fitted 0.00: 75.0%, now 0.00: 75.0%, 16 picks): no change; Headshots: no clear gain on the last 4 days (fitted 0.15: 50.0%, now 0.00: 30.0%, 10 picks): no change"
+  },
   {
    "date": "2026-12-31",
    "at": "2026-12-31T12:01-06:00",
